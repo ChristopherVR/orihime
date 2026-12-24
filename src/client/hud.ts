@@ -96,6 +96,8 @@ export class Hud {
   private area = '';
   private craft = '';
   private hintUntil = 0;
+  /** Pressing Use would do something here. */
+  canUse = false;
 
   constructor(root: HTMLElement, icons: Icons) {
     this.root = root;
@@ -201,7 +203,7 @@ export class Hud {
       this.craft = craft;
       this.hintUntil = now + (stage.mode === 'hub' ? 0 : 22000);
       const { device } = session.locals[0]!;
-      const keys = [...(stage.rule ? RULES[stage.rule] : []), ...HINTS[me.craft]];
+      const keys = [...(stage.rule ? RULES[stage.rule] : []), ...(device === 'touch' ? [] : HINTS[me.craft])];
       this.hints.replaceChildren(...keys.map(([k, what]) => el('span', '', '', el('kbd', '', withKeys(k, device)), document.createTextNode(what))));
     }
     this.hints.classList.toggle('on', now < this.hintUntil && !bosses.length);
@@ -214,14 +216,16 @@ export class Hud {
     this.sight.className = `sight${quiet ? ' on' : ''}${view.alarm ? ' alarm' : gaze > 0.05 ? ' seen' : ''}`;
     write(this.sight, view.alarm ? 'Alarm' : gaze > 0.05 ? 'Careful' : 'Unseen');
 
-    this.compass(view, me, project);
-    const tip = session.lost ? 'Connection lost. Getting you back in…' : now < this.noticeUntil ? this.notice : this.hint(view, session);
+    this.compass(view, session, me, project);
+    this.canUse = stage.rule === 'stealth';
+    const help = this.hint(view, session);
+    const tip = session.lost ? 'Connection lost. Getting you back in…' : now < this.noticeUntil ? this.notice : help;
     this.prompt.hidden = !tip;
     write(this.prompt, tip);
   }
 
   /** Points at whatever comes next when it is off the screen. */
-  private compass(view: View, me: Player | undefined, project: (x: number, y: number, h?: number) => { x: number; y: number; seen: boolean }): void {
+  private compass(view: View, session: Session, me: Player | undefined, project: (x: number, y: number, h?: number) => { x: number; y: number; seen: boolean }): void {
     const stage = STAGES[view.stage];
     let goal: { x: number; y: number; what: string } | null = null;
     if (me && view.active < 0 && !view.wipe) {
@@ -249,7 +253,9 @@ export class Hud {
     const l = Math.hypot(dx, dy) || 1;
     this.mark.hidden = at.seen;
     if (at.seen) return;
-    const [w, h] = [innerWidth / 2 - 90, innerHeight / 2 - 110];
+    // Sideways on a phone, stay clear of the buttons.
+    const side = session.locals[0]?.device === 'touch' && innerWidth > innerHeight ? 270 : 90;
+    const [w, h] = [Math.max(60, innerWidth / 2 - side), innerHeight / 2 - 110];
     const k = Math.min(w / Math.abs(dx || 1e-6), h / Math.abs(dy || 1e-6));
     this.mark.style.transform = `translate(${(innerWidth / 2 + dx * k).toFixed(0)}px, ${(innerHeight / 2 + dy * k).toFixed(0)}px)`;
     (this.mark.firstElementChild as HTMLElement).style.rotate = `${Math.atan2(dy, dx)}rad`;
@@ -264,6 +270,7 @@ export class Hud {
       const key = { interact: keyFor(l.device, 'interact'), special: keyFor(l.device, 'special'), bag: keyFor(l.device, 'bag') };
       if (p.state === 'down') return view.players.length > 1 ? `${p.name} is down. A friend can hold ${key.interact} beside them.` : '';
       const pal = view.players.find((o) => o.state === 'down' && Math.hypot(o.x - p.x, o.y - p.y) < 85 * (p.craft === 'ship' ? 2.4 : 1));
+      if (pal) this.canUse = true;
       if (pal) return `Hold ${key.interact} to revive ${pal.name}`;
       if (view.active >= 0) {
         if (p.craft === 'ship' && p.meter >= 100 && p.state === 'free') return `${key.special}: fire the Dawn Cannon (${Math.round(SHIP.charge / 60)} s to charge)`;
@@ -271,9 +278,11 @@ export class Hud {
       }
       const spot = stage.spots?.find((s) => Math.hypot(s.x - p.x, s.y - p.y) < 115);
       if (spot) {
+        this.canUse = true;
         if (spot.kind === 'crew') return view.players.some((o) => o.hero === spot.who) ? '' : `${key.interact}: talk to ${castOf(spot.who!).name}`;
         return `${key.interact}: ${{ helm: 'star chart', bench: 'ship workshop', dj: 'jukebox', trials: 'difficulty' }[spot.kind]}`;
       }
+      if (nearLamp(view, p)) this.canUse = true;
       if (nearLamp(view, p)) return `${key.interact}: rest   ${key.bag}: loadout and training`;
       if (view.complete && stage.exits.some((x) => x.secret === undefined && Math.hypot(x.x - p.x, x.y - p.y) < 420)) return view.players.length > 1 ? 'Everyone to the exit' : '';
       if (p.state === 'thread' && !view.players.some((o) => o !== p && o.state === 'thread')) return view.players.length > 1 ? 'The line needs a friend holding the other end' : 'The line needs a second player';

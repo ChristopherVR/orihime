@@ -39,6 +39,8 @@ export class Screen {
   private readonly pass: RenderPass;
   private readonly bloom: UnrealBloomPass;
   private slow = 0;
+  /** Phones pack more pixels than their graphics chips can shade this way, and nobody sees the difference. */
+  private readonly sharp = matchMedia('(pointer: coarse)').matches ? 1.5 : 2;
   /** 2 = everything, 1 = lower resolution, 0 = no bloom either. */
   quality = 2;
 
@@ -67,7 +69,7 @@ export class Screen {
     return innerWidth / Math.max(1, innerHeight);
   }
   resize(): void {
-    const ratio = this.quality === 2 ? Math.min(2, devicePixelRatio || 1) : this.quality === 1 ? 1 : 0.8;
+    const ratio = this.quality === 2 ? Math.min(this.sharp, devicePixelRatio || 1) : this.quality === 1 ? 1 : 0.8;
     this.gl.setPixelRatio(ratio);
     this.gl.setSize(innerWidth, innerHeight);
     this.composer.setPixelRatio(ratio);

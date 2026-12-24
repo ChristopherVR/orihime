@@ -641,10 +641,10 @@ export class Renderer {
     const pts = [...focus, ...(boss ? [boss] : [])];
     const [x0, x1, z0, z1] = [min(...pts.map((p) => p.x)), max(...pts.map((p) => p.x)), min(...pts.map((p) => p.y)), max(...pts.map((p) => p.y))];
     const wide = focus.some((p) => p.craft === 'strider' || p.craft === 'skiff') ? 1.24 : 1;
-    const near = wide * (space ? (focus.some((p) => p.craft === 'ship') ? 1150 : 950) : 700) * (this.screen.aspect < 1.3 ? 1.25 : 1);
+    const near = wide * (space ? (focus.some((p) => p.craft === 'ship') ? 1150 : 950) : 700) * (this.screen.aspect < 1.3 ? max(1.25, 0.88 / this.screen.aspect) : 1);
     const pad = space ? 620 : 420;
     const fit = max((x1 - x0 + pad) / this.screen.aspect, (z1 - z0 + pad) * sin(pitch));
-    const h = clamp(fit, near, near * (space ? 1.75 : 1.65));
+    const h = clamp(fit, near, near * (this.screen.aspect < 0.8 ? 1.3 : space ? 1.75 : 1.65));
     const [px, pz] = [focus.reduce((s, p) => s + p.x, 0) / focus.length, focus.reduce((s, p) => s + p.y, 0) / focus.length];
     // Look a little where one person is aiming; look between everyone when there are more.
     const lead = focus.length === 1 ? (space ? 130 : 46) : 0;

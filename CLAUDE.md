@@ -9,6 +9,7 @@ Co-op action RPG in the browser. Space-opera anime look in 2.5D (Three.js, cel-s
 - `pnpm shots`: plays the game in headless Chrome (first launch, ship menus, two-browser online), fails on any page error, writes `shots/*.png`. Run it after touching `src/client`, and look at the pictures.
 - `pnpm pads`: the same with pretend gamepads: menus by pad, four players on one screen, frame times.
 - `node scripts/gallery.ts <sheet>`: contact sheets without playing: `cast`, `moves`, `vessels`, `grunts`, `bosses`, `busts`, `film&id=0|1|2`, and any moment of a mission, e.g. `'stage&id=mars&x=0&y=-1750&n=230&done=3'` (`done` = bitmask of cleared rooms, `n` = ticks to run).
+- `pnpm build:artifact`: the game as a lone page with no server (no online play), in `dist-artifact`, for publishing as a Claude Artifact and trying on a phone.
 - `pnpm start`: production build and server on one port (8787, or `PORT`). To host it: `docs/hosting.md`.
 
 Node runs the TypeScript directly, so imports need `.ts` extensions and syntax must be erasable (no enums, no parameter properties).
@@ -36,6 +37,11 @@ Node runs the TypeScript directly, so imports need `.ts` extensions and syntax m
 - Anything from a socket or a save goes through the cleaners in `src/net/protocol.ts`. Player names reach the DOM through `textContent` only.
 - Bump `PROTOCOL` when message shapes or sim behaviour change.
 - Loot is never competitive: everyone rolls their own.
+
+## Phones
+
+- Thumb controls are the `touch` device: `client/touch.ts` (buttons), `client/aim.ts` (which enemy a touch player faces). They only make input; the sim does not know about them.
+- Small-screen styles are at the end of `style.css`. `.touching` is on `body` while someone plays by touch. Check 390x780 and 800x360 after changing the HUD or a menu.
 
 ## Adding things
 

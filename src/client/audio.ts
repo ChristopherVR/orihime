@@ -42,8 +42,14 @@ export function startAudio(): void {
 }
 export function setVolumes(v: Partial<Volumes>): void {
   Object.assign(volumes, v);
-  localStorage.setItem(KEY, JSON.stringify(volumes));
+  try {
+    localStorage.setItem(KEY, JSON.stringify(volumes));
+  } catch { /* Storage is off: the volumes last until the page closes. */ }
   if (ctx) for (const k of Object.keys(bus) as (keyof Volumes)[]) bus[k].gain.setTargetAtTime(volumes[k] ** 1.5, ctx.currentTime, 0.05);
+}
+/** A phone keeps playing a page that is out of sight, so fall silent there. */
+export function hushWhileAway(away: boolean): void {
+  if (ctx) void (away ? ctx.suspend() : ctx.resume());
 }
 let quiet = false;
 export function toggleMute(): boolean {
@@ -55,7 +61,7 @@ export function toggleMute(): boolean {
 function load(path: string): Promise<AudioBuffer | null> {
   let b = buffers.get(path);
   if (!b) {
-    b = fetch(`/audio/${path}.ogg`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(path)))).then((d) => ctx!.decodeAudioData(d)).catch(() => null);
+    b = fetch(`${import.meta.env.BASE_URL}audio/${path}.ogg`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(path)))).then((d) => ctx!.decodeAudioData(d)).catch(() => null);
     buffers.set(path, b);
   }
   return b;
@@ -65,7 +71,8 @@ function load(path: string): Promise<AudioBuffer | null> {
 
 let track: TrackId | null = null;
 let playing: { gain: GainNode; src: AudioBufferSourceNode } | null = null;
-/** Decoded songs are large, so only the last few are kept. */
+/** Decoded songs are large (about 60 MB each), so only the last few are kept, and fewer on a phone. */
+const KEEP = matchMedia('(pointer: coarse)').matches ? 2 : 3;
 const songs: string[] = [];
 
 export function music(id: TrackId | null): void {
@@ -79,7 +86,7 @@ export function music(id: TrackId | null): void {
   if (!id) return;
   const path = `music/${id}`;
   songs.splice(0, songs.length, ...songs.filter((s) => s !== path), path);
-  while (songs.length > 3) buffers.delete(songs.shift()!);
+  while (songs.length > KEEP) buffers.delete(songs.shift()!);
   void load(path).then((buffer) => {
     if (!buffer || track !== id || playing) return;
     const gain = ctx!.createGain();

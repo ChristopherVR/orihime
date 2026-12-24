@@ -16,6 +16,7 @@ import { focusFirst, moveFocus, pressFocused } from './focus.ts';
 import type { Icons } from './icons.ts';
 import { setUiOpen, stopListening, type padEdges } from './input.ts';
 import type { Session, View } from './session.ts';
+import { canFullscreen, toggleFullscreen } from './touch.ts';
 
 export type Tab = 'gear' | 'training' | 'workshop' | 'chart' | 'trials' | 'jukebox' | 'settings' | 'controls';
 const TABS: [Tab, string][] = [
@@ -195,13 +196,19 @@ export class Panels {
       b.dataset.k = `tab-${t}`;
       return b;
     }));
+    // Reading the width costs a layout, so only when the page itself changes.
+    if (force) this.tabs.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
     this.purse.replaceChildren(el('b', '', p.name), el('span', 'scrap', `${p.scrap} scrap`), el('span', 'cores', cores(p.cores)));
     const pages: Record<Tab, () => Node[]> = {
       gear: () => this.gear(p, bag), training: () => this.training(p, near), workshop: () => this.workshop(p), chart: () => this.chart(p), trials: () => this.trials(),
       jukebox: () => this.jukebox(), settings: () => this.settings(), controls: () => [(this.controls ??= controlsPage(this.game!.session.locals.find((l) => l.pid === this.pid)?.device ?? 'keys'))],
     };
-    this.body.className = `body ${this.tab}`;
+    // On small screens the parts of a page scroll by themselves, and a redraw must not send them back to the top.
+    const [cls, down] = [`body ${this.tab}`, [...this.body.children].map((e) => e.scrollTop)];
+    const same = this.body.className === cls;
+    this.body.className = cls;
     this.body.replaceChildren(...pages[this.tab]());
+    if (same) [...this.body.children].forEach((e, i) => e.className !== 'detail' && (e.scrollTop = down[i] ?? 0));
     const back = focused && this.root.querySelector<HTMLElement>(`[data-k="${focused}"]:not(:disabled)`);
     if (back) back.focus({ focusVisible: true });
     else focusFirst(this.body);
@@ -433,7 +440,8 @@ export class Panels {
     });
     quit.dataset.k = 'quit';
     const s = this.game!.session;
-    return [volumeSliders(), el('p', '', s.online ? `Room ${s.room}. Friends join with the code or this page's link. The game keeps running while this is open.` : 'The game is paused while this is open. A friend can join on this screen: Start on a gamepad, or Enter on the number pad.'), quit];
+    const full = canFullscreen() ? [button('Full screen', '', () => void toggleFullscreen())] : [];
+    return [volumeSliders(), el('p', '', s.online ? `Room ${s.room}. Friends join with the code or this page's link. The game keeps running while this is open.` : `The game is paused while this is open. A friend can join on this screen: Start on a gamepad${s.locals[0]?.device === 'touch' ? '' : ', or Enter on the number pad'}.`), ...full, quit];
   }
 }
 

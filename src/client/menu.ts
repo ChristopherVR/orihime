@@ -11,7 +11,11 @@ import { focusFirst, moveFocus, pressFocused } from './focus.ts';
 import type { Icons } from './icons.ts';
 import { padEdges, pads, stopListening } from './input.ts';
 import { volumeSliders } from './panels.ts';
+import { canFullscreen, fingersFirst, toggleFullscreen } from './touch.ts';
 import { forgetVoyage, loadCampaign, loadText, saveCampaign, saveText } from './save.ts';
+
+/** A copy published as a lone page has no game server behind it (see `build:artifact` in package.json). */
+const ONLINE = import.meta.env.MODE !== 'artifact';
 
 export type Mode = { online: false } | { online: true; code: string };
 
@@ -101,7 +105,7 @@ export class Menu {
 
   private render(): void {
     const c = loadCampaign();
-    const pages = { main: () => this.main(c), settings: () => this.sub('Settings', volumeSliders()), controls: () => this.sub('Controls', controlsPage('keys')), fresh: () => this.fresh() };
+    const pages = { main: () => this.main(c), settings: () => this.sub('Settings', volumeSliders()), controls: () => this.sub('Controls', controlsPage(fingersFirst() ? 'touch' : 'keys')), fresh: () => this.fresh() };
     this.root.className = `menu ${this.page}`;
     this.root.replaceChildren(...pages[this.page](), this.note);
   }
@@ -128,6 +132,8 @@ export class Menu {
   }
 
   private main(c: Campaign | null): Node[] {
+    // Small screens have room for one description, so it is the chosen hero's.
+    const pick = el('p', 'pick', HEROES[this.hero].blurb);
     const heroes = HERO_IDS.map((id, i) => {
       const b = el('button', 'hero', '', this.icons.hero(id, null, slotColor(i)), el('b', '', HEROES[id].name), el('small', '', HEROES[id].blurb));
       b.type = 'button';
@@ -135,6 +141,7 @@ export class Menu {
       b.onclick = () => {
         this.hero = id;
         sfx('ui_ok', 0.5);
+        pick.textContent = HEROES[id].blurb;
         b.parentElement!.querySelectorAll('.hero').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
       };
       return b;
@@ -146,11 +153,11 @@ export class Menu {
     return [
       el('header', 'logo', '', el('small', '', 'The voyage of the'), el('h1', '', 'Orihime'), el('em', '', 'Act One: The First Stitch')),
       el('div', 'crew', '', ...heroes),
-      el('div', 'deck', '',
+      el('div', 'deck', '', pick,
         el('div', 'line', '', this.name, go, ...(c ? [button('New voyage', '', () => this.go('fresh'))] : [])),
-        el('p', 'where', c ? `${where}. ${DIFFICULTIES[c.difficulty]!.name}${c.loop ? `, voyage ${c.loop + 1}` : ''}.` : 'One to four players, on this screen, online, or both.'),
-        el('div', 'line', '', button('Host online', '', () => (this.tell('Opening a channel…'), this.begin({ online: true, code: '' }))), this.code, button('Join', '', () => this.join()),
-          button('Controls', 'quiet', () => this.go('controls')), button('Settings', 'quiet', () => this.go('settings')))),
+        el('p', 'where', c ? `${where}. ${DIFFICULTIES[c.difficulty]!.name}${c.loop ? `, voyage ${c.loop + 1}` : ''}.` : ONLINE ? 'One to four players, on this screen, online, or both.' : 'Playing with friends online needs the full game. This copy is for one screen.'),
+        el('div', 'line', '', ...(ONLINE ? [button('Host online', '', () => (this.tell('Opening a channel…'), this.begin({ online: true, code: '' }))), this.code, button('Join', '', () => this.join())] : []),
+          button('Controls', 'quiet', () => this.go('controls')), button('Settings', 'quiet', () => this.go('settings')), ...(canFullscreen() ? [button('Full screen', 'quiet', () => void toggleFullscreen())] : []))),
     ];
   }
 }

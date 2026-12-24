@@ -7,12 +7,27 @@ const deviceName = (d: Device) => (d === 'keys' ? 'Keyboard and mouse' : d === '
 /** What cannot be moved, so nobody hunts for it. */
 const FIXED = { pad: 'Left stick moves, right stick aims, Start opens the menu.', keys: 'The mouse aims. Esc opens the menu and M mutes.', keys2: 'Aims where you walk.' };
 
+/** Thumbs have nothing to rebind, so say how they work instead. */
+function touchPage(): HTMLElement {
+  const lines: [string, string][] = [
+    ['Left thumb', 'Touch anywhere on the left and slide to move. A small slide walks.'],
+    ['Aim', 'You face the nearest enemy by yourself. To aim by hand, slide your thumb off Attack, Gun or Heavy.'],
+    ['Attack', 'Tap for one swing or hold to keep swinging. Every swing costs stamina, the green bar.'],
+    ['Parry', 'Press it as a magenta attack lands. Magenta can always be turned aside.'],
+    ['Roll', 'Slide the way you want to go, then press.'],
+    ['Use', 'Appears when there is something to use, someone to revive, or guards to creep past.'],
+  ];
+  return el('div', 'bindings', '', el('div', 'thumbhelp', '', ...lines.flatMap(([b, t]) => [el('b', '', b), el('p', '', t)])));
+}
+
 /** Every device's keys, each changed by pressing it and then the new one. Opens on the asking player's own device. */
 export function controlsPage(mine: Device): HTMLElement {
+  if (mine === 'touch') return touchPage();
+  const own = mine;
   const root = el('div', 'bindings');
   const note = el('p', 'note');
   note.setAttribute('role', 'status');
-  let device = mine;
+  let device: Exclude<Device, 'touch'> = own;
   let waiting = '';
 
   const choose = (action: ActionId, n: number, k: string) => {
@@ -36,7 +51,7 @@ export function controlsPage(mine: Device): HTMLElement {
 
   function draw(focus = ''): void {
     const kind = device.startsWith('pad') ? 'pad' : (device as 'keys' | 'keys2');
-    const all = [...new Set<Device>(['keys', 'keys2', 'pad0', mine, ...pads().map((p) => `pad${p.index}` as Device)])].sort();
+    const all = [...new Set<Exclude<Device, 'touch'>>(['keys', 'keys2', 'pad0', own, ...pads().map((p) => `pad${p.index}` as `pad${0 | 1 | 2 | 3}`)])].sort();
     const devices = el('div', 'line', '', ...all.map((d) => {
       const b = button(deviceName(d), 'device', () => {
         device = d;

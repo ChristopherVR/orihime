@@ -132,7 +132,15 @@ const bits = (on: (action: ActionId) => boolean) => Object.entries(BUTTONS).redu
 /** A keyboard player just asked for their loadout. Pads ask through `padEdges`. */
 export const wantsBag = (device: 'keys' | 'keys2') => codesOf(device, 'bag').some((c) => tapped.has(c));
 
-export const pads = () => [...navigator.getGamepads()].filter((p): p is Gamepad => !!p?.connected && p.index < 4);
+/** A page shown inside another one may be refused gamepads, and then even asking throws. */
+const gamepads = (): (Gamepad | null)[] => {
+  try {
+    return navigator.getGamepads();
+  } catch {
+    return [];
+  }
+};
+export const pads = () => [...gamepads()].filter((p): p is Gamepad => !!p?.connected && p.index < 4);
 
 const padHas = (pad: Gamepad, device: Device, action: ActionId) => codesOf(device, action).some((c) => pad.buttons[Number(c.slice(5))]?.pressed);
 
@@ -149,7 +157,7 @@ export function read(device: Device, from: { x: number; y: number }, ground: (px
   if (device === 'keys2') {
     return { mx: axis(device, 'left', 'right'), my: axis(device, 'up', 'down'), ax: 0, ay: 0, buttons: bits((a) => doing(device, a)) };
   }
-  const pad = navigator.getGamepads()[Number(device.slice(3))];
+  const pad = gamepads()[Number(device.slice(3))];
   if (!pad) return { mx: 0, my: 0, ax: 0, ay: 0, buttons: 0 };
   const stick = (i: number): [number, number] => {
     const x = pad.axes[i] ?? 0;
@@ -179,7 +187,7 @@ export function joiners(used: Device[]): Device[] {
 /** Pad buttons and stick pushes that went down since last asked: how menus are driven from the couch. */
 const padWas = new Map<string, boolean>();
 export function padEdges(index: number): { up: boolean; down: boolean; left: boolean; right: boolean; ok: boolean; back: boolean; menu: boolean; bag: boolean; next: boolean; prev: boolean; alt: boolean } {
-  const pad = navigator.getGamepads()[index];
+  const pad = gamepads()[index];
   const edge = (name: string, on: boolean) => {
     const key = `${index}:${name}`;
     const was = padWas.get(key) ?? false;

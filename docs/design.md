@@ -44,6 +44,8 @@ A player who drops keeps their place for two minutes (`HOLD_SECONDS` in `src/net
 
 Each device has its own keys, changed on the Controls page and kept in the browser: the main keyboard and mouse, a second player on the same keyboard, and each gamepad. Choosing a key that is taken trades the two, across both keyboard players, so nothing is left without a key. Sticks, Esc, Start, Enter and M stay fixed, and menus keep their own keys.
 
+On a touch screen the left thumb steers a stick that appears where it lands and the right thumb has the buttons. The player faces the nearest enemy by themselves, and can aim by hand by sliding off an attack button. Holding Attack keeps swinging, at the usual stamina cost. Putting the phone away pauses a game that is not online.
+
 ## RPG layer
 
 - Four heroes with their own weapon, passive and special. Four stats, trained with scrap at beacons or aboard.

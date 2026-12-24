@@ -1,7 +1,8 @@
 import { Btn } from '../sim/types.ts';
 import { loadControls, saveControls } from './save.ts';
 
-export type Device = 'keys' | 'keys2' | `pad${0 | 1 | 2 | 3}`;
+/** `touch` is the thumbs on a phone. Its buttons are on the screen (`touch.ts`), so it has no keys to change. */
+export type Device = 'touch' | 'keys' | 'keys2' | `pad${0 | 1 | 2 | 3}`;
 
 /** Everything that can be moved to another key, in the order the controls page lists it. */
 export const ACTIONS = {
@@ -122,7 +123,9 @@ export function label(code: string): string {
   if (code.startsWith('pad')) return PAD_NAMES[Number(code.slice(5))] ?? code;
   return printed.get(code) ?? NAMES[code] ?? code.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num ').replace(/^Mouse(\d+)$/, (_, n) => `Mouse ${Number(n) + 1}`);
 }
+/** What the buttons on the screen are called in prompts. */
+const THUMBS: Partial<Record<ActionId, string>> = { attack: 'Attack', shoot: 'Gun', heavy: 'Heavy', dodge: 'Roll', parry: 'Parry', special: 'Special', heal: 'Repair', interact: 'Use', thread: 'Line', bag: 'Bag' };
 /** The key to show in a prompt. */
-export const keyFor = (device: Device, action: ActionId) => label(codesOf(device, action)[0] ?? '');
+export const keyFor = (device: Device, action: ActionId) => device === 'touch' ? THUMBS[action] ?? '' : label(codesOf(device, action)[0] ?? '');
 /** Put this player's keys into a line: "Hold {interact}". */
 export const withKeys = (text: string, device: Device) => text.replace(/\{(\w+)\}/g, (_, a) => keyFor(device, a as ActionId));

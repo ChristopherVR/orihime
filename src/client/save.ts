@@ -5,14 +5,24 @@ import type { Device } from './input.ts';
 
 /** Saves live in this browser. They are cleaned on the way in, exactly like anything from a socket. */
 const key = (k: string) => `orihime:${k}`;
+/** Stands in where the browser refuses storage, so a voyage at least lasts until the page closes. */
+const memory = new Map<string, string>();
 function get(k: string): unknown {
   try {
-    return JSON.parse(localStorage.getItem(key(k)) ?? 'null');
+    return JSON.parse(memory.get(k) ?? localStorage.getItem(key(k)) ?? 'null');
   } catch {
     return null;
   }
 }
-const put = (k: string, v: unknown) => localStorage.setItem(key(k), JSON.stringify(v));
+function put(k: string, v: unknown): void {
+  const text = JSON.stringify(v);
+  try {
+    localStorage.setItem(key(k), text);
+    memory.delete(k);
+  } catch {
+    memory.set(k, text);
+  }
+}
 
 export const loadText = (k: string) => String(get(k) ?? '');
 export const saveText = (k: string, v: string) => put(k, v);
@@ -62,4 +72,4 @@ export function loadPlace(room: string): Place | null {
     return null;
   }
 }
-export const forgetVoyage = () => localStorage.removeItem(key('voyage'));
+export const forgetVoyage = () => put('voyage', null);

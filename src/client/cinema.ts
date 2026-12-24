@@ -107,7 +107,8 @@ export class Cinema {
       if (this.t >= this.total) this.finish();
     }
     const t = Math.min(this.t, this.total - 0.01);
-    const hint = this.voted && party > 1 ? `Waiting for the others (${ready} of ${party})` : party > 1 && ready ? `Space: skip (${ready} of ${party} ready)` : 'Space: skip';
+    const key = document.body.classList.contains('touching') ? 'Tap' : 'Space';
+    const hint = this.voted && party > 1 ? `Waiting for the others (${ready} of ${party})` : party > 1 && ready ? `${key}: skip (${ready} of ${party} ready)` : `${key}: skip`;
     if (this.hint.textContent !== hint) this.hint.textContent = hint;
     let shot = this.starts.length - 1;
     while (shot > 0 && this.starts[shot]! > t) shot--;

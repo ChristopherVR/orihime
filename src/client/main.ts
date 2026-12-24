@@ -9,7 +9,7 @@ import { Btn, DT } from '../sim/types.ts';
 import { newCampaign } from '../sim/world.ts';
 import { inside } from '../sim/zone.ts';
 import { sceneOf } from '../story/scenes.ts';
-import { bed, music, playEvent, preload, startAudio, toggleMute } from './audio.ts';
+import { bed, music, playEvent, hushWhileAway, preload, startAudio, toggleMute } from './audio.ts';
 import { Cinema } from './cinema.ts';
 import { Hud } from './hud.ts';
 import { Icons } from './icons.ts';
@@ -23,6 +23,7 @@ import { Session, type View } from './session.ts';
 import { Screen } from './three/screen.ts';
 import { buildSet, type FilmSet } from './three/stages.ts';
 import { Studio } from './three/studio.ts';
+import { fingersFirst, Touch } from './touch.ts';
 
 const $ = (q: string) => document.querySelector<HTMLElement>(q)!;
 const [stage, film] = [$('#stage'), $('#film')];
@@ -37,6 +38,13 @@ const hud = new Hud($('#hud'), icons);
 const radio = new Radio($('#hud'), studio);
 const panels = new Panels($('#panels'));
 const menu = new Menu($('#menu'), icons, start);
+const thumbs = new Touch($('#touch'), (tab) => {
+  const l = session?.locals.find((o) => o.device === 'touch');
+  if (l) open(l.pid, tab);
+});
+/** Whether the last press was a finger, which decides how whoever pressed Play will play. */
+let finger = fingersFirst();
+addEventListener('pointerdown', (e) => (finger = e.pointerType === 'touch'), true);
 let session: Session | null = null;
 let lastView: View | null = null;
 /** What the Airlock Club is playing. */
@@ -49,9 +57,10 @@ function start(mode: Mode): void {
   if (session) return;
   startAudio();
   preload(['hit', 'hit_big', 'swing_light', 'swing_heavy', 'dodge', 'parry', 'hurt', 'boom_small', 'boom_big', 'enemy_bolt', 'shell', 'radio_open', 'pickup']);
-  // Whoever pressed Play with a pad plays with the pad.
+  // Whoever pressed Play with a pad plays with the pad, and whoever tapped it with their thumbs.
   const pad = pads().find((p) => p.buttons.some((b) => b.pressed));
-  const device: Device = pad ? (`pad${pad.index}` as Device) : 'keys';
+  const device: Device = pad ? (`pad${pad.index}` as Device) : finger ? 'touch' : 'keys';
+  document.body.classList.toggle('touching', device === 'touch');
   const me: Session = (session = new Session(mode, [{ profile: loadProfile(0, menu.hero, menu.playerName), device }], loadCampaign() ?? newCampaign(), {
     onReady: (room) => {
       menu.show(false);
@@ -73,13 +82,15 @@ function leave(why = ''): void {
   session = null;
   lastView = null;
   panels.close();
+  thumbs.show(false);
+  document.body.classList.remove('touching');
   cinema.stop();
   radio.clear();
   renderer.reset();
   hud.clear();
   hud.show(false);
   menu.show(true, why);
-  history.replaceState(null, '', location.pathname);
+  if (location.search) history.replaceState(null, '', location.pathname);
 }
 
 function persist(): void {
@@ -215,7 +226,7 @@ function frame(now: number): void {
       }
     }
     s.step((l) => {
-      const i = read(l.device, l.now ?? { x: 0, y: 0 }, (x, y) => renderer.groundAt(x, y));
+      const i = l.device === 'touch' ? thumbs.read(l.now, lastView) : read(l.device, l.now ?? { x: 0, y: 0 }, (x, y) => renderer.groundAt(x, y));
       // While somebody has a menu up, their hands are off the controls.
       const idle = panels.isOpen && (panels.owner === l.pid || l.device === 'keys');
       const out = idle ? { mx: 0, my: 0, ax: 0, ay: 0, buttons: 0 } : i;
@@ -253,6 +264,8 @@ function frame(now: number): void {
     playEvent(e, (x) => renderer.pan(x), (id) => view.players.find((p) => p.id === id)?.d.gunKind ?? 'pistol', (id) => pids.includes(id));
   }
   panels.update(view);
+  const thumb = s.locals.find((l) => l.device === 'touch');
+  thumbs.show(!!thumb && !scene && !panels.isOpen);
   if (scene) {
     cinema.update(dt, view.scene!.ready.length, view.players.length);
   } else {
@@ -260,6 +273,7 @@ function frame(now: number): void {
     renderer.talking = radio.talking;
     renderer.draw(view, pids, s.frozen ? 0 : dt);
     hud.update(view, s, (x, y, h) => renderer.toScreen(x, y, h));
+    if (thumb) thumbs.update(view.players.find((p) => p.id === thumb.pid), hud.canUse, view.players.length > 1);
   }
   if ((sinceSave += dt) > 5) {
     sinceSave = 0;
@@ -268,7 +282,14 @@ function frame(now: number): void {
 }
 
 addEventListener('pagehide', persist);
-document.addEventListener('visibilitychange', () => document.hidden && persist());
+document.addEventListener('visibilitychange', () => {
+  hushWhileAway(document.hidden);
+  if (!document.hidden) return;
+  persist();
+  // A phone that was put away mid-fight comes back to a paused game, not a lost one.
+  const l = session?.locals.find((o) => o.device === 'touch');
+  if (l && !session!.online) open(l.pid, 'settings');
+});
 requestAnimationFrame(frame);
 
 // Handle for scripts/shots.ts and the console; stripped from production builds.
