@@ -13,7 +13,7 @@ import {
 import type { Action } from '../sim/world.ts';
 
 /** Bump whenever message shapes or sim behaviour change: mismatched clients are turned away. */
-export const PROTOCOL = 3;
+export const PROTOCOL = 4;
 
 export type EnemyView = Omit<Enemy, 'mem'>;
 
@@ -38,7 +38,10 @@ export interface Snapshot extends StageState {
 }
 
 export type ClientMsg =
-  | { t: 'hello'; v: number; room: string; players: Profile[]; campaign: Campaign }
+  /** `token` claims a place kept in `room`; `players` join afresh if it is not kept any more. */
+  | { t: 'hello'; v: number; room: string; token: string; players: Profile[]; campaign: Campaign }
+  /** Leaving on purpose. A socket that just closes is a dropped connection. */
+  | { t: 'bye' }
   | { t: 'add'; profile: Profile }
   | { t: 'drop'; pid: number }
   | { t: 'in'; pid: number; i: PlayerInput }
@@ -46,7 +49,10 @@ export type ClientMsg =
   | { t: 'ping'; c: number; rtt: number };
 
 export type ServerMsg =
-  | { t: 'welcome'; room: string; pids: number[] }
+  /** `token` gets these players back after a drop. Secret: only their own connection hears it. */
+  | { t: 'welcome'; room: string; pids: number[]; token: string }
+  /** This place is being played from another connection now. */
+  | { t: 'replaced' }
   | { t: 'added'; pid: number }
   | { t: 'snap'; s: Snapshot }
   /** Bags change rarely, so they travel on their own and only to their owner. */
@@ -173,9 +179,12 @@ export function parseClientMsg(raw: string): ClientMsg | null {
         t: 'hello',
         v: num(m.v, 0, 1e6),
         room: typeof m.room === 'string' ? m.room.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 8) : '',
+        token: typeof m.token === 'string' ? m.token.replace(/[^\w-]/g, '').slice(0, 64) : '',
         players: list(m.players, 4).map(cleanProfile),
         campaign: cleanCampaign(m.campaign),
       };
+    case 'bye':
+      return { t: 'bye' };
     case 'add':
       return { t: 'add', profile: cleanProfile(m.profile) };
     case 'drop':

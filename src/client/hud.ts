@@ -212,7 +212,7 @@ export class Hud {
     write(this.sight, view.alarm ? 'Alarm' : gaze > 0.05 ? 'Careful' : 'Unseen');
 
     this.compass(view, me, project);
-    const tip = now < this.noticeUntil ? this.notice : this.hint(view, session);
+    const tip = session.lost ? 'Connection lost. Getting you back in…' : now < this.noticeUntil ? this.notice : this.hint(view, session);
     this.prompt.hidden = !tip;
     write(this.prompt, tip);
   }

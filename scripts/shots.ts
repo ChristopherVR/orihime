@@ -35,6 +35,16 @@ async function open(url = URL_, save = false): Promise<Page> {
   }, [JSON.stringify(VOYAGE), JSON.stringify(CREW)]);
   const page = await context.newPage();
   page.setDefaultTimeout(20000);
+  // Lets a run pull the plug on an online game.
+  await page.addInitScript(() => {
+    const Real = WebSocket;
+    (window as any).WebSocket = class extends Real {
+      constructor(url: string | URL, protocols?: string | string[]) {
+        super(url, protocols);
+        if (String(url).endsWith('/ws')) (window as any).wire = this;
+      }
+    };
+  });
   page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
   page.on('console', (m) => (m.type() === 'error' || m.type() === 'warning') && !m.text().includes('ReadPixels') && errors.push(m.text()));
   page.on('response', (r) => r.status() >= 400 && !r.url().endsWith('favicon.ico') && errors.push(`${r.status()} ${r.url()}`));
@@ -153,6 +163,22 @@ async function online(): Promise<void> {
   const [h, g] = [await state(host), await state(guest)];
   await shot(host, '20-online-host');
   if (h?.players.length !== 2 || Math.abs(h.players[1].x - g!.players[1].x) > 4) errors.push(`host and guest disagree about where the guest is: ${JSON.stringify([h, g])}`);
+  // The guest drops, is let back in by itself, then reloads the page and joins again: the same player every time.
+  const pid = () => guest.evaluate(() => (window as any).orihime.session()?.locals[0]?.pid);
+  const crew = (n: number) => host.waitForFunction((k) => (window as any).orihime.view()?.players.length === k, n);
+  const was = await pid();
+  await guest.evaluate(() => (window as any).wire.close());
+  await crew(1);
+  await shot(guest, '22-online-dropped');
+  await crew(2);
+  await guest.waitForFunction(() => !(window as any).orihime.session().lost);
+  if ((await pid()) !== was) errors.push('the guest came back from a drop as somebody else');
+  await guest.reload();
+  await crew(1);
+  await guest.getByRole('button', { name: 'Join', exact: true }).click();
+  await crew(2);
+  await guest.waitForFunction(() => !!(window as any).orihime.view());
+  if ((await pid()) !== was) errors.push('the guest came back from a reload as somebody else');
   await host.keyboard.press('Escape');
   await host.getByRole('button', { name: 'Star chart', exact: true }).click();
   await host.getByRole('button', { name: /First Light/ }).click();

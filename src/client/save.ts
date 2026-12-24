@@ -1,6 +1,7 @@
 import { cleanCampaign, cleanProfile } from '../net/protocol.ts';
 import { HEROES, type Bag } from '../sim/items.ts';
 import type { Campaign, HeroId, Player, Profile } from '../sim/types.ts';
+import type { Device } from './input.ts';
 
 /** Saves live in this browser. They are cleaned on the way in, exactly like anything from a socket. */
 const key = (k: string) => `orihime:${k}`;
@@ -38,5 +39,23 @@ export function mergeCampaign(mine: Campaign | null, theirs: Campaign): Campaign
   const ship = { ...mine.ship };
   for (const k of Object.keys(ship) as (keyof typeof ship)[]) ship[k] = Math.max(ship[k], theirs.ship[k]);
   return { ...mine, done: both(mine.done, theirs.done), found: both(mine.found, theirs.found), seen: both(mine.seen, theirs.seen), ship };
+}
+
+/** This tab's place in an online game, so that a reload can claim it back. Other tabs have their own. */
+export interface Place {
+  room: string;
+  token: string;
+  host: boolean;
+  devices: Device[];
+}
+export const keepPlace = (p: Place) => sessionStorage.setItem(key('place'), JSON.stringify(p));
+export const forgetPlace = () => sessionStorage.removeItem(key('place'));
+export function loadPlace(room: string): Place | null {
+  try {
+    const p = JSON.parse(sessionStorage.getItem(key('place')) ?? 'null') as Place | null;
+    return p?.token && p.room === room.trim().toUpperCase() ? p : null;
+  } catch {
+    return null;
+  }
 }
 export const forgetVoyage = () => localStorage.removeItem(key('voyage'));

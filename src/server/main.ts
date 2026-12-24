@@ -1,4 +1,4 @@
-import { randomInt } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
@@ -8,6 +8,8 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import { PROTOCOL, parseClientMsg, type ServerMsg } from '../net/protocol.ts';
 import { Room } from '../net/room.ts';
 import { MAX_PLAYERS, TICK_RATE, type Campaign } from '../sim/types.ts';
+import { dropSilent } from './heartbeat.ts';
+import { makeSpace, tickRooms } from './rooms.ts';
 
 const PORT = Number(process.env.PORT ?? 8787);
 /** Set it to what the machine can carry: see docs/hosting.md. */
@@ -100,12 +102,15 @@ wss.on('connection', (ws: WebSocket) => {
     if (seat) return seat.receive(m);
     if (m.t !== 'hello') return;
     if (m.v !== PROTOCOL) return refuse('Your game is out of date. Refresh the page.');
-    if (!m.players.length) return refuse('No players.');
-    if (!m.room && rooms.size >= MAX_ROOMS) return refuse('The server is full.');
+    seat = rooms.get(m.room)?.resume(send, m.token) ?? null;
+    if (seat) return;
+    // Reconnecting mid-game sends no players: only the ones kept here will do.
+    if (!m.players.length) return refuse(m.token ? 'Your place in that game is gone.' : 'No players.');
+    if (!m.room && !makeSpace(rooms, MAX_ROOMS)) return refuse('The server is full.');
     const room = m.room ? rooms.get(m.room) : openRoom(m.campaign);
     if (!room) return refuse(`No room called ${m.room}.`);
     if (room.playerCount + m.players.length > MAX_PLAYERS) return refuse('That party is full.');
-    seat = room.join(send, m.players);
+    seat = room.join(send, m.players, randomUUID());
   });
   ws.on('close', () => {
     clearInterval(heartbeat);
@@ -113,6 +118,8 @@ wss.on('connection', (ws: WebSocket) => {
   });
   ws.on('error', () => ws.terminate());
 });
+
+dropSilent(wss);
 
 let lastSnap: ServerMsg | null = null;
 let lastText = '';
@@ -131,10 +138,7 @@ setInterval(() => {
   const now = performance.now();
   if (now - next > 250) next = now;
   while (next <= now) {
-    for (const [code, room] of rooms) {
-      if (room.empty) rooms.delete(code);
-      else room.tick();
-    }
+    tickRooms(rooms);
     next += step;
   }
 }, 4);

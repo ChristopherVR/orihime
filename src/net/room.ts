@@ -1,6 +1,6 @@
 import { clamp } from '../sim/math.ts';
 import { TICK_RATE, type Campaign, type PlayerInput, type Profile, type World } from '../sim/types.ts';
-import { act, addPlayer, createWorld, removePlayer, stepWorld } from '../sim/world.ts';
+import { act, addPlayer, createWorld, parkPlayer, removePlayer, returnPlayer, stepWorld } from '../sim/world.ts';
 import type { ClientMsg, ServerMsg, Snapshot } from './protocol.ts';
 
 /** Snapshots per second = 60 / SNAP_EVERY online. Loopback sends every tick. */
@@ -10,6 +10,8 @@ export const INTERP_TICKS = 7;
 /** Most ticks of dodge forgiveness a slow connection can earn. */
 const MAX_GRACE = 14;
 const MAX_QUEUE = 24;
+/** How long a dropped player's place is kept: enough to restart a router or a browser. */
+export const HOLD_SECONDS = 120;
 
 interface Seat {
   queue: PlayerInput[];
@@ -21,6 +23,14 @@ interface Seat {
 interface Peer {
   send: (m: ServerMsg) => void;
   pids: number[];
+  /** Claims these players back after a drop. Empty: they are gone as soon as the connection is. */
+  token: string;
+}
+
+export interface Connection {
+  receive: (m: ClientMsg) => void;
+  /** The connection is gone, on purpose or not. */
+  leave: () => void;
 }
 
 export function snapshot(w: World): Snapshot {
@@ -36,6 +46,8 @@ export function snapshot(w: World): Snapshot {
 }
 const round = (v: number) => Math.round(v * 10) / 10;
 
+const newSeat = (): Seat => ({ queue: [], credit: 0, starved: 0 });
+
 /** One party's game. Knows nothing about sockets or browsers. */
 export class Room {
   readonly code: string;
@@ -43,6 +55,8 @@ export class Room {
   private readonly snapEvery: number;
   private readonly seats = new Map<number, Seat>();
   private readonly peers = new Set<Peer>();
+  /** Dropped players by token, and the ticks left to claim them. */
+  private readonly held = new Map<string, { pids: number[]; ticks: number }>();
 
   constructor(code: string, seed: number, campaign: Campaign, snapEvery = SNAP_EVERY) {
     this.code = code;
@@ -50,34 +64,78 @@ export class Room {
     this.snapEvery = snapEvery;
   }
 
+  /** Nobody is here and nobody can come back. */
   get empty(): boolean {
-    return this.peers.size === 0;
+    return this.peers.size === 0 && this.held.size === 0;
+  }
+
+  /** Nobody is here, but somebody still might come back. */
+  get deserted(): boolean {
+    return this.peers.size === 0 && this.held.size > 0;
   }
 
   get playerCount(): number {
-    return this.world.players.length;
+    return this.world.players.length + this.world.away.length;
   }
 
-  /** Attach a connection. One connection can hold several couch players. */
-  join(send: Peer['send'], profiles: Profile[]): { receive: (m: ClientMsg) => void; leave: () => void } {
-    const peer: Peer = { send, pids: [] };
+  /** Attach a connection. One connection can hold several couch players. A `token` lets them come back after a drop. */
+  join(send: Peer['send'], profiles: Profile[], token = ''): Connection {
+    const peer: Peer = { send, pids: [], token };
     for (const p of profiles) this.seat(peer, p);
+    return this.attach(peer);
+  }
+
+  /** Give a returning connection its players back. Null if they are not kept here. */
+  resume(send: Peer['send'], token: string): Connection | null {
+    if (!token) return null;
+    // The player often notices a dead connection before the server does, so the new one takes over.
+    const old = [...this.peers].find((p) => p.token === token);
+    if (old) {
+      this.detach(old);
+      old.send({ t: 'replaced' });
+    }
+    const held = this.held.get(token);
+    if (!held) return null;
+    this.held.delete(token);
+    for (const pid of held.pids) {
+      this.seats.set(pid, newSeat());
+      returnPlayer(this.world, pid);
+    }
+    return this.attach({ send, pids: held.pids, token });
+  }
+
+  private attach(peer: Peer): Connection {
     this.peers.add(peer);
-    send({ t: 'welcome', room: this.code, pids: [...peer.pids] });
-    return {
-      receive: (m) => this.receive(peer, m),
-      leave: () => {
-        this.peers.delete(peer);
-        for (const pid of [...peer.pids]) this.unseat(peer, pid);
-      },
-    };
+    peer.send({ t: 'welcome', room: this.code, pids: [...peer.pids], token: peer.token });
+    return { receive: (m) => this.receive(peer, m), leave: () => this.detach(peer) };
+  }
+
+  private detach(peer: Peer): void {
+    if (!this.peers.delete(peer)) return;
+    if (!peer.token || !peer.pids.length) {
+      for (const pid of [...peer.pids]) this.unseat(peer, pid);
+      return;
+    }
+    for (const pid of peer.pids) {
+      this.seats.delete(pid);
+      parkPlayer(this.world, pid);
+    }
+    this.held.set(peer.token, { pids: peer.pids, ticks: HOLD_SECONDS * TICK_RATE });
+  }
+
+  private expire(): void {
+    for (const [token, h] of this.held) {
+      if (--h.ticks > 0) continue;
+      this.held.delete(token);
+      for (const pid of h.pids) removePlayer(this.world, pid);
+    }
   }
 
   private seat(peer: Peer, profile: Profile): number | null {
     const p = addPlayer(this.world, profile);
     if (!p) return null;
     peer.pids.push(p.id);
-    this.seats.set(p.id, { queue: [], credit: 0, starved: 0 });
+    this.seats.set(p.id, newSeat());
     return p.id;
   }
 
@@ -88,6 +146,8 @@ export class Room {
   }
 
   private receive(peer: Peer, m: ClientMsg): void {
+    // A connection that was taken over may still have messages on the way.
+    if (!this.peers.has(peer)) return;
     switch (m.t) {
       case 'in': {
         const seat = peer.pids.includes(m.pid) ? this.seats.get(m.pid) : undefined;
@@ -116,12 +176,19 @@ export class Room {
         for (const p of this.world.players) if (peer.pids.includes(p.id)) p.grace = Math.round(clamp(lag, 0, MAX_GRACE));
         break;
       }
+      case 'bye':
+        peer.token = '';
+        this.detach(peer);
+        break;
       case 'hello':
         break;
     }
   }
 
   tick(): void {
+    this.expire();
+    // With everyone gone the game waits, rather than letting the ship be lost with nobody aboard.
+    if (!this.peers.size) return;
     const inputs = new Map<number, PlayerInput[]>();
     for (const p of this.world.players) {
       const seat = this.seats.get(p.id)!;
