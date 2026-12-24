@@ -1,13 +1,18 @@
 import { defineConfig } from 'vitest/config';
+import pkg from './package.json' with { type: 'json' };
+
+// Each game and worktree has its own ports, so their dev builds can run side by side.
+const webPort = Number(process.env.SILK_WEB_PORT ?? pkg.config.webPort);
+const gamePort = Number(process.env.PORT ?? pkg.config.gamePort);
 
 export default defineConfig({
   server: {
-    port: Number(process.env.SILK_WEB_PORT ?? 5173),
+    port: webPort,
     // Fail instead of drifting to another port: the review URL must stay put.
     strictPort: true,
     // Work in progress lives in worktrees; it must not reload the review build.
     watch: { ignored: ['**/.worktrees/**', '**/tools/.cache/**'] },
-    proxy: { '/ws': { target: `ws://localhost:${process.env.PORT ?? 8787}`, ws: true } },
+    proxy: { '/ws': { target: `ws://localhost:${gamePort}`, ws: true } },
   },
   build: { target: 'es2023', chunkSizeWarningLimit: 900 },
   test: { include: ['test/**/*.test.ts'] },

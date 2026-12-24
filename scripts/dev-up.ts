@@ -1,6 +1,6 @@
 /**
  * Scripts pass --experimental-strip-types explicitly because NODE_OPTIONS on some machines turns it off.
- * Keeps the review build running at http://localhost:5173.
+ * Keeps the review build running (ports: `config` in package.json).
  *   pnpm dev       run it in this terminal
  *   pnpm dev:up    start it in the background unless it is already up (safe to run any time)
  *   pnpm dev:down  stop it
@@ -12,7 +12,10 @@ import { delimiter, join } from 'node:path';
 
 const root = join(import.meta.dirname, '..');
 const pidFile = join(root, 'node_modules', '.silk-dev.pid');
-const URL_ = 'http://localhost:5173';
+const { config } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { config: { webPort: number; gamePort: number } };
+const webPort = Number(process.env.SILK_WEB_PORT ?? config.webPort);
+const gamePort = Number(process.env.PORT ?? config.gamePort);
+const URL_ = `http://localhost:${webPort}`;
 
 const listening = (port: number) =>
   new Promise<boolean>((done) => {
@@ -20,7 +23,7 @@ const listening = (port: number) =>
     s.once('connect', () => (s.destroy(), done(true)));
     s.once('error', () => done(false));
   });
-const up = async () => (await listening(5173)) && (await listening(8787));
+const up = async () => (await listening(webPort)) && (await listening(gamePort));
 
 function down(): void {
   if (!existsSync(pidFile)) return;
@@ -31,7 +34,7 @@ function down(): void {
 }
 
 function launch(stdio: StdioOptions, detached: boolean): ChildProcess {
-  const env: NodeJS.ProcessEnv = { ...process.env };
+  const env: NodeJS.ProcessEnv = { ...process.env, PORT: String(gamePort), SILK_WEB_PORT: String(webPort) };
   // Works as plain `node scripts/dev-up.ts` too, where pnpm has not put local tools on PATH.
   const path = Object.keys(env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH';
   env[path] = join(root, 'node_modules/.bin') + delimiter + env[path];

@@ -5,10 +5,11 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium, type Page } from 'playwright-core';
+import pkg from '../package.json' with { type: 'json' };
 
 const out = join(import.meta.dirname, '../shots');
 mkdirSync(out, { recursive: true });
-const URL_ = process.env.SILK_URL ?? 'http://localhost:5173';
+const URL_ = process.env.SILK_URL ?? `http://localhost:${pkg.config.webPort}`;
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio'] });
 const errors: string[] = [];
 
