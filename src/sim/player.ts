@@ -1,26 +1,20 @@
-import { HEROES, PLAYER, maxHp, maxStamina, swingOf } from './data.ts';
-import { normalize } from './math.ts';
-import { Btn, DT, type Player, type PlayerInput, type PlayerState, type Profile } from './types.ts';
-import { confine, type Zone } from './zone.ts';
-
-export interface PlayerEnv {
-  zone: Zone;
-  /** The fog gate is shut: anyone in the arena stays there. */
-  sealed: boolean;
-}
+import { GUNS, PLAYER, SHIP, WING, swingOf, weaponOf } from './data.ts';
+import type { Derived } from './items.ts';
+import { clamp, normalize } from './math.ts';
+import { Btn, DT, type Craft, type Player, type PlayerInput, type PlayerState, type Profile } from './types.ts';
+import { confine, inside, type Env } from './zone.ts';
 
 /** Actions that can be buffered, in priority order. */
 const ACTIONS = [Btn.Dodge, Btn.Parry, Btn.Special, Btn.Heavy, Btn.Attack, Btn.Heal];
+const ALL = ACTIONS.reduce((a: number, b) => a | b, 0);
 
-export function createPlayer(id: number, slot: number, profile: Profile, x: number, y: number): Player {
+export function createPlayer(id: number, slot: number, profile: Profile, d: Derived, craft: Craft): Player {
   return {
-    id, slot, name: profile.name, hero: profile.hero, stats: { ...profile.stats }, buttons: profile.buttons,
-    x, y, dx: 0, dy: 1, kx: 0, ky: 0,
+    id, slot, name: profile.name, hero: profile.hero, craft, stats: { ...profile.stats }, scrap: profile.scrap, cores: profile.cores, d,
+    x: 0, y: 0, vx: 0, vy: 0, dx: 1, dy: 0, kx: 0, ky: 0,
     state: 'free', t: 0, combo: 0, swing: 0,
-    hp: maxHp(profile), stamina: maxStamina(profile), staminaDelay: 0,
-    flasks: PLAYER.heal.flasks, meter: 0, iframes: 0, moving: false,
-    queued: 0, queuedT: 0, prevButtons: 0, lastSeq: 0, inArena: false,
-    bleed: 0, revive: 0, grace: 0, pending: null,
+    hp: d.maxHp, stamina: d.maxStamina, staminaDelay: 0, flasks: d.flasks, meter: 0, heat: 0, jam: false, cool: 0, cool2: 0,
+    iframes: 0, moving: false, fire: 0, queued: 0, queuedT: 0, prevButtons: 0, lastSeq: 0, room: -1, bleed: 0, revive: 0, grace: 0, pending: null,
   };
 }
 
@@ -29,12 +23,12 @@ export function setState(p: Player, state: PlayerState): void {
   p.t = 0;
 }
 
+const rollOf = (p: Player) => (p.craft === 'ship' ? SHIP.burn : p.craft === 'wing' ? WING.roll : PLAYER.dodge);
+export const parryOf = (p: Player) => (p.craft === 'ship' ? SHIP.screen : PLAYER.parry);
+
 export const isInvulnerable = (p: Player) =>
-  p.iframes > 0 || (p.state === 'dodge' && p.t <= PLAYER.dodge.iframes) || p.state === 'down' || p.state === 'dead';
-
-export const isParrying = (p: Player) =>
-  p.state === 'parry' && p.t >= PLAYER.parry.from && p.t <= PLAYER.parry.to;
-
+  p.iframes > 0 || (p.state === 'dodge' && p.t <= rollOf(p).iframes + (p.d.perks.includes('phase') ? 6 : 0)) || p.state === 'down' || p.state === 'dead';
+export const isParrying = (p: Player) => p.state === 'parry' && p.t >= parryOf(p).from && p.t <= parryOf(p).to;
 export const isStanding = (p: Player) => p.state !== 'down' && p.state !== 'dead';
 
 function spend(p: Player, amount: number): void {
@@ -50,105 +44,121 @@ function startQueued(p: Player, input: PlayerInput, allowed: number): boolean {
   const [mx, my] = normalize(input.mx, input.my);
   const [ax, ay] = normalize(input.ax, input.ay);
   const chain = p.state === 'attack' ? p.combo + 1 : 0;
+  const foot = p.craft === 'foot';
 
   if (q === Btn.Heal) {
-    if (p.flasks <= 0 || p.hp >= maxHp(p)) return false;
+    if (p.flasks <= 0 || p.hp >= p.d.maxHp) return false;
     setState(p, 'heal');
   } else if (q === Btn.Special) {
-    if (p.meter < PLAYER.special.meter) return false;
-    p.meter -= PLAYER.special.meter;
-    setState(p, 'special');
+    const need = p.craft === 'ship' ? 100 : PLAYER.special.meter;
+    if (p.meter < need) return false;
+    p.meter -= need;
+    setState(p, p.craft === 'ship' ? 'charge' : 'special');
+  } else if (!foot && (q === Btn.Attack || q === Btn.Heavy)) {
+    return false; // Craft fire from held buttons, not buffered swings.
   } else {
     if (p.stamina <= 0) return false;
     if (q === Btn.Dodge) {
-      if (mx || my) {
-        p.dx = mx;
-        p.dy = my;
-      }
-      spend(p, PLAYER.dodge.stamina);
+      if (mx || my) [p.dx, p.dy] = [mx, my];
+      spend(p, rollOf(p).stamina * p.d.roll);
       setState(p, 'dodge');
     } else if (q === Btn.Parry) {
-      spend(p, PLAYER.parry.stamina);
+      spend(p, parryOf(p).stamina);
       setState(p, 'parry');
     } else {
-      p.combo = q === Btn.Heavy ? 0 : chain % HEROES[p.hero].light.length;
+      p.combo = q === Btn.Heavy ? 0 : chain % weaponOf(p).light.length;
       p.swing++;
       setState(p, q === Btn.Heavy ? 'heavy' : 'attack');
       spend(p, swingOf(p).stamina);
     }
   }
-  if (p.state !== 'dodge' && (ax || ay)) {
-    p.dx = ax;
-    p.dy = ay;
-  }
+  if (p.state !== 'dodge' && (ax || ay)) [p.dx, p.dy] = [ax, ay];
   p.queued = 0;
   p.queuedT = 0;
   return true;
+}
+
+function readButtons(p: Player, input: PlayerInput): void {
+  const pressed = input.buttons & ~p.prevButtons;
+  p.prevButtons = input.buttons;
+  p.lastSeq = input.seq;
+  const action = ACTIONS.find((b) => pressed & b);
+  if (action) [p.queued, p.queuedT] = [action, PLAYER.queue];
+  else if (p.queuedT > 0 && --p.queuedT === 0) p.queued = 0;
 }
 
 /**
  * Advance one player by one input. Touches nothing but `p`, so the client can run the
  * very same function to predict its own players. Anything that affects others belongs in world.ts.
  */
-export function stepPlayer(p: Player, input: PlayerInput, env: PlayerEnv): void {
-  const pressed = input.buttons & ~p.prevButtons;
-  p.prevButtons = input.buttons;
-  p.lastSeq = input.seq;
+export function stepPlayer(p: Player, input: PlayerInput, env: Env): void {
+  readButtons(p, input);
   p.t++;
+  p.fire = 0;
   if (p.iframes > 0) p.iframes--;
-
-  const action = ACTIONS.find((b) => pressed & b);
-  if (action) {
-    p.queued = action;
-    p.queuedT = PLAYER.queue;
-  } else if (p.queuedT > 0 && --p.queuedT === 0) {
-    p.queued = 0;
-  }
-
+  if (p.cool > 0) p.cool--;
+  if (p.cool2 > 0) p.cool2--;
   if (p.staminaDelay > 0) p.staminaDelay--;
-  else if (p.state !== 'thread') p.stamina = Math.min(maxStamina(p), p.stamina + PLAYER.staminaRegen * DT);
+  else if (p.state !== 'thread') p.stamina = Math.min(p.d.maxStamina, p.stamina + PLAYER.staminaRegen * p.d.regen * DT);
+  if (p.state === 'dead') return;
+  if (p.craft === 'foot') stepFoot(p, input, env);
+  else stepCraft(p, input, env);
+}
 
+function move(p: Player, env: Env, vx: number, vy: number, r: number): void {
+  p.kx *= 0.86;
+  p.ky *= 0.86;
+  const locked = env.active >= 0 && p.room === env.active ? env.stage.rooms[env.active]!.area : null;
+  [p.x, p.y] = confine(env, p.x + (vx + p.kx) * DT, p.y + (vy + p.ky) * DT, r, locked);
+  if (locked) return;
+  // Crossing into an encounter is one-way while it is on.
+  p.room = env.stage.rooms.findIndex((m) => inside(m.area, p.x, p.y, 48));
+}
+
+function stepFoot(p: Player, input: PlayerInput, env: Env): void {
   const [mx, my] = normalize(input.mx, input.my);
   const throttle = Math.min(1, Math.hypot(input.mx, input.my));
   const [ax, ay] = normalize(input.ax, input.ay);
-  const base = HEROES[p.hero].speed;
   let vx = 0;
   let vy = 0;
   let walk = 0;
 
-  const all = ACTIONS.reduce((a: number, b) => a | b, 0);
+  p.heat = Math.max(0, p.heat - PLAYER.cooling * (p.d.perks.includes('coldgun') ? 2 : 1) * (p.jam ? 0.8 : 1) * DT);
+  if (p.jam && p.heat <= 0) p.jam = false;
+
   switch (p.state) {
     case 'free':
-      if (startQueued(p, input, all)) break;
+      if (startQueued(p, input, ALL)) break;
       if (input.buttons & Btn.Thread && p.stamina > 0) {
         setState(p, 'thread');
         break;
       }
       walk = input.buttons & Btn.Interact ? 0.25 : 1;
-      if (ax || ay) {
-        p.dx = ax;
-        p.dy = ay;
-      } else if (mx || my) {
-        p.dx = mx;
-        p.dy = my;
+      if (ax || ay) [p.dx, p.dy] = [ax, ay];
+      else if (mx || my) [p.dx, p.dy] = [mx, my];
+      if (input.buttons & Btn.Shoot) {
+        walk *= 0.62;
+        const g = GUNS[p.d.gunKind];
+        if (p.cool === 0 && !p.jam) {
+          p.fire = 1;
+          p.cool = g.cool;
+          p.heat += g.heat;
+          if (p.heat >= 100) [p.heat, p.jam] = [100, true];
+        }
       }
       break;
     case 'attack':
     case 'heavy': {
       const s = swingOf(p);
       const end = s.windup + s.active;
-      if (p.t >= s.windup - 3 && p.t < end) {
-        vx = p.dx * s.lunge;
-        vy = p.dy * s.lunge;
-      }
+      if (p.t >= s.windup - 3 && p.t < end) [vx, vy] = [p.dx * s.lunge, p.dy * s.lunge];
       if (p.t >= end + s.recover) setState(p, 'free');
-      else if (p.t >= end + s.recover * 0.45) startQueued(p, input, all & ~Btn.Heal);
+      else if (p.t >= end + s.recover * 0.45) startQueued(p, input, ALL & ~Btn.Heal);
       break;
     }
     case 'dodge': {
-      const k = 1 - p.t / PLAYER.dodge.ticks;
-      vx = p.dx * PLAYER.dodge.speed * (0.25 + 0.75 * k);
-      vy = p.dy * PLAYER.dodge.speed * (0.25 + 0.75 * k);
+      const v = PLAYER.dodge.speed * (0.25 + 0.75 * (1 - p.t / PLAYER.dodge.ticks));
+      [vx, vy] = [p.dx * v, p.dy * v];
       if (p.t >= PLAYER.dodge.ticks) setState(p, 'free');
       break;
     }
@@ -157,51 +167,138 @@ export function stepPlayer(p: Player, input: PlayerInput, env: PlayerEnv): void 
       break;
     case 'heal':
       walk = 0.35;
-      if (p.t === PLAYER.heal.at) {
-        p.flasks--;
-        p.hp = Math.min(maxHp(p), p.hp + PLAYER.heal.amount);
-      }
-      if (p.t >= PLAYER.heal.ticks) setState(p, 'free');
+      heal(p, PLAYER.heal.amount * p.d.heal);
       break;
     case 'special':
       if (p.t >= PLAYER.special.ticks) setState(p, 'free');
       break;
     case 'thread':
       walk = PLAYER.thread.slow;
-      p.stamina = Math.max(0, p.stamina - PLAYER.thread.drain * DT);
-      p.staminaDelay = PLAYER.staminaDelay;
-      if (mx || my) {
-        p.dx = mx;
-        p.dy = my;
-      }
-      if (!(input.buttons & Btn.Thread) || p.stamina <= 0) setState(p, 'free');
-      startQueued(p, input, all);
+      pull(p, input);
+      if (mx || my) [p.dx, p.dy] = [mx, my];
       break;
     case 'hurt':
       if (p.t >= PLAYER.hurt.ticks) setState(p, 'free');
       break;
+    case 'held':
+      if (p.t >= PLAYER.held.ticks) setState(p, 'free');
+      break;
     case 'down':
       walk = 0.16;
       break;
-    case 'dead':
-      return;
   }
-
-  if (walk) {
-    vx = mx * throttle * base * walk;
-    vy = my * throttle * base * walk;
-  }
+  if (walk) [vx, vy] = [mx * throttle * p.d.speed * walk, my * throttle * p.d.speed * walk];
   p.moving = walk > 0 && throttle > 0.1;
-  p.kx *= 0.86;
-  p.ky *= 0.86;
-  const a = env.zone.arena;
-  [p.x, p.y] = confine(
-    env.zone,
-    p.x + (vx + p.kx) * DT,
-    p.y + (vy + p.ky) * DT,
-    PLAYER.radius,
-    env.sealed && p.inArena,
-  );
-  // Crossing the gate is one-way while a fight is on.
-  p.inArena = Math.hypot(p.x - a.x, p.y - a.y) < a.r - 50 || (env.sealed && p.inArena);
+  move(p, env, vx, vy, PLAYER.radius);
+}
+
+function heal(p: Player, amount: number): void {
+  if (p.t === PLAYER.heal.at) {
+    p.flasks--;
+    p.hp = Math.min(p.d.maxHp, p.hp + Math.round(amount));
+  }
+  if (p.t >= PLAYER.heal.ticks) setState(p, 'free');
+}
+
+function pull(p: Player, input: PlayerInput): void {
+  p.stamina = Math.max(0, p.stamina - PLAYER.thread.drain * DT);
+  p.staminaDelay = PLAYER.staminaDelay;
+  if (!(input.buttons & Btn.Thread) || p.stamina <= 0) setState(p, 'free');
+  startQueued(p, input, ALL);
+}
+
+/** Ships and fighters: thrust, drift, and guns that fire while held. */
+function stepCraft(p: Player, input: PlayerInput, env: Env): void {
+  const ship = p.craft === 'ship';
+  const c = ship ? SHIP : WING;
+  const [mx, my] = normalize(input.mx, input.my);
+  const throttle = Math.min(1, Math.hypot(input.mx, input.my));
+  const [ax, ay] = normalize(input.ax, input.ay);
+  let thrust = 1;
+  let guns = false;
+
+  switch (p.state) {
+    case 'free':
+      if (startQueued(p, input, ALL)) break;
+      if (input.buttons & Btn.Thread && p.stamina > 0) {
+        setState(p, 'thread');
+        break;
+      }
+      guns = true;
+      break;
+    case 'dodge': {
+      const b = rollOf(p);
+      p.vx = p.dx * b.speed * (1 - (p.t / b.ticks) * 0.55);
+      p.vy = p.dy * b.speed * (1 - (p.t / b.ticks) * 0.55);
+      thrust = 0;
+      if (p.t >= b.ticks) setState(p, 'free');
+      break;
+    }
+    case 'parry':
+      thrust = 0.6;
+      if (p.t >= parryOf(p).ticks) setState(p, 'free');
+      break;
+    case 'heal':
+      thrust = 0.5;
+      heal(p, p.d.maxHp * 0.34 * p.d.heal);
+      break;
+    case 'special':
+      if (p.t >= PLAYER.special.ticks) setState(p, 'free');
+      break;
+    case 'thread':
+      thrust = 0.75;
+      pull(p, input);
+      break;
+    case 'charge':
+      thrust = 0.22;
+      if (p.t >= SHIP.charge) setState(p, 'beam');
+      break;
+    case 'beam':
+      thrust = 0;
+      if (p.t >= SHIP.beam) setState(p, 'free');
+      break;
+    case 'hurt':
+      thrust = 0.5;
+      if (p.t >= PLAYER.hurt.ticks) setState(p, 'free');
+      break;
+    case 'held':
+      thrust = 0;
+      if (p.t >= PLAYER.held.ticks) setState(p, 'free');
+      break;
+  }
+  if (p.state !== 'dodge' && p.state !== 'beam') {
+    if (ax || ay) {
+      // The bow gun swings round slowly while it charges, so lining it up matters.
+      const k = p.state === 'charge' ? 0.06 : 1;
+      [p.dx, p.dy] = normalize(p.dx + (ax - p.dx) * k, p.dy + (ay - p.dy) * k);
+      if (!p.dx && !p.dy) [p.dx, p.dy] = [ax, ay];
+    } else if ((mx || my) && p.state !== 'charge') [p.dx, p.dy] = [mx, my];
+  }
+  if (guns) {
+    if (input.buttons & (Btn.Attack | Btn.Shoot) && p.cool === 0) {
+      p.fire = 1;
+      p.cool = ship ? SHIP.battery.cool : WING.guns.cool;
+    } else if (input.buttons & Btn.Heavy && p.cool2 === 0) {
+      p.fire = 2;
+      p.cool2 = ship ? SHIP.missiles.cool : WING.torpedo.cool;
+    }
+  }
+  if (thrust) {
+    p.vx += mx * throttle * c.accel * thrust * DT;
+    p.vy += my * throttle * c.accel * thrust * DT;
+  }
+  p.vx *= c.drag;
+  p.vy *= c.drag;
+  if (p.state !== 'dodge') {
+    const v = Math.hypot(p.vx, p.vy);
+    const top = p.d.speed;
+    if (v > top) {
+      const k = Math.max(top, v * 0.95) / v;
+      p.vx *= k;
+      p.vy *= k;
+    }
+  }
+  p.moving = throttle > 0.1;
+  move(p, env, p.vx, p.vy, ship ? 70 : WING.radius);
+  p.heat = clamp(p.heat - 20 * DT, 0, 100);
 }

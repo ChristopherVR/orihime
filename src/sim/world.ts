@@ -1,43 +1,151 @@
-import { damageEnemy, emit, hitPlayer, isTargetable, resolveSwing, setEnemy, stepPending, stepProjectile } from './combat.ts';
-import { BARON, LINT, MAX_STAT, PLAYER, STATS, levelCost, maxHp, maxStamina } from './data.ts';
-import { snareBaron, stepBaron } from './enemies/baron.ts';
-import { stepLint } from './enemies/lint.ts';
+import { damageEnemy, emit, free, radio, random, resolvePlayer, scale, setEnemy, stepHazard, stepPending, stepShot, isTargetable } from './combat.ts';
+import { ENEMIES, PLAYER, isBoss } from './data.ts';
+import { DIFFICULTIES } from './difficulty.ts';
+import { stepBoss, snareBoss } from './enemies/bosses.ts';
+import { stepGrunt } from './enemies/grunts.ts';
+import { onSpawn } from './enemies/moves.ts';
+import {
+  BAG_SIZE, MAX_PART, MAX_PLUS, MAX_STAT, WORN, baseOf, derive, fits, levelCost, partCost, rollItem, salvageValue, upgradeCost,
+  type Item, type WornSlot,
+} from './items.ts';
 import { dist, segmentDistance } from './math.ts';
-import { createPlayer, isInvulnerable, isStanding, setState, stepPlayer, type PlayerEnv } from './player.ts';
-import { Btn, DT, MAX_PLAYERS, type Enemy, type EnemyKind, type Player, type PlayerInput, type Profile, type World } from './types.ts';
-import { SEWING_ROOM } from './zone.ts';
+import { createPlayer, isStanding, setState, stepPlayer } from './player.ts';
+import { ACT_END, STAGES, unlocked, type StageId } from './stages.ts';
+import type { SceneId } from '../story/scenes.ts';
+import { Btn, MAX_PLAYERS, type BossKind, type Campaign, type Craft, type Enemy, type EnemyKind, type Player, type PlayerInput, type Profile, type ShipPart, type Stat, type World } from './types.ts';
+import { confine, envOf, inside, type Env } from './zone.ts';
 
-export const ZONE = SEWING_ROOM;
+/** Plain data only, which is all that ever comes in here. */
+const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+
 export const LAMP_RANGE = 120;
-const WIPE_TICKS = 260;
+const WIPE_TICKS = 250;
+/** Longest a cinematic can hold the party if somebody has walked away. */
+const SCENE_LIMIT = 60 * 100;
 
-export const envOf = (fight: World['fight']): PlayerEnv => ({ zone: ZONE, sealed: fight === 'active' });
-export const nearLamp = (p: { x: number; y: number }) => dist(p.x, p.y, ZONE.lamp.x, ZONE.lamp.y) < LAMP_RANGE;
+export const newCampaign = (): Campaign => ({
+  done: [], found: [], seen: [], ship: { hull: 0, guns: 0, missiles: 0, engine: 0, cannon: 0 }, difficulty: 1, loop: 0,
+});
 
-function createEnemy(w: World, kind: EnemyKind, x: number, y: number): Enemy {
-  const def = kind === 'baron' ? BARON : LINT;
-  return {
-    id: w.nextId++, kind, x, y, z: 0, dx: 0, dy: 1,
-    hp: def.hp, maxHp: def.hp, poise: def.poise, maxPoise: def.poise, poiseDelay: 0,
-    state: 'sleep', t: 0, stun: 0, move: '', phase: 1, target: 0, bound: 0, radius: def.radius,
-    homeX: x, homeY: y, tx: 0, ty: 0, pause: 30,
-    mem: { swings: {}, struck: [], cooldowns: {}, threat: {} },
+// ---------------------------------------------------------------- setting the stage
+
+function spawnEnemy(w: World, kind: EnemyKind, x: number, y: number, room: number, elite = false): Enemy {
+  const def = ENEMIES[kind];
+  const s = scale(w);
+  const hp = Math.round(def.hp * (def.boss || kind === 'turret' ? s.bossHp : s.hp) * (elite ? 2.2 : 1));
+  const poise = Math.round(def.poise * s.poise * (elite ? 1.5 : 1));
+  const e: Enemy = {
+    id: w.nextId++, kind, x, y, z: 0, dx: STAGES[w.stage].mode === 'space' ? -1 : 0, dy: STAGES[w.stage].mode === 'space' ? 0 : 1, vx: 0, vy: 0,
+    hp, maxHp: hp, poise, maxPoise: poise, poiseDelay: 0, state: 'sleep', t: 0, stun: 0, move: '', phase: 1, target: 0, bound: 0,
+    radius: Math.round(def.radius * (elite ? 1.2 : 1)), elite, room, parent: 0, ox: 0, oy: 0, homeX: x, homeY: y, tx: 0, ty: 0, pause: 30,
+    mem: { swings: {}, struck: [], cooldowns: {}, threat: {}, damage: def.damage * s.damage * (elite ? 1.25 : 1) },
   };
+  w.enemies.push(e);
+  return e;
+}
+onSpawn((w, k, x, y, room) => {
+  const e = spawnEnemy(w, k, x, y, room);
+  setEnemy(e, 'stalk');
+  emit(w, { e: 'warp', x, y });
+});
+
+function spawnGroup(w: World, list: (typeof STAGES)[StageId]['roam'], room: number): void {
+  for (const g of list) {
+    const boss = isBoss(g.k);
+    const n = (g.n ?? 1) + (!boss && random(w) < scale(w).extra ? 1 : 0);
+    for (let i = 0; i < n; i++) {
+      const a = i * 2.4;
+      const gap = ENEMIES[g.k].radius * 1.5 * Math.sqrt(i);
+      const e = spawnEnemy(w, g.k, g.x + Math.cos(a) * gap, g.y + Math.sin(a) * gap, room, !!g.elite);
+      if (room < 0) continue;
+      if (boss) {
+        setEnemy(e, 'wake');
+        emit(w, { e: 'boss', kind: g.k as BossKind });
+        if (g.k === 'carrion') {
+          for (const [ox, oy] of [[-150, -52], [-40, -66], [70, -60], [-90, 56]] as const) Object.assign(spawnEnemy(w, 'turret', e.x + ox, e.y + oy, room), { parent: e.id, ox, oy });
+        }
+      } else {
+        setEnemy(e, 'stalk');
+        emit(w, { e: 'warp', x: e.x, y: e.y });
+      }
+    }
+  }
+}
+
+const craftFor = (w: World, p: Player): Craft => (STAGES[w.stage].mode !== 'space' ? 'foot' : p.id === w.helm ? 'ship' : 'wing');
+
+/** Recalculate a player's numbers after gear, stats or craft change. */
+export function refit(w: World, p: Player, heal = false): void {
+  p.d = derive(p.hero, p.stats, w.bags.get(p.id)!, p.craft, w.campaign);
+  p.hp = heal ? p.d.maxHp : Math.min(p.hp, p.d.maxHp);
+  p.stamina = heal ? p.d.maxStamina : Math.min(p.stamina, p.d.maxStamina);
+  if (heal) p.flasks = p.d.flasks;
+  else p.flasks = Math.min(p.flasks, p.d.flasks);
+}
+
+function place(w: World, p: Player): void {
+  const stage = STAGES[w.stage];
+  const spot = w.lamp >= 0 ? stage.lamps[w.lamp]! : stage.start;
+  const space = stage.mode === 'space';
+  const k = [0, 1, -1, 2][p.slot % 4]!;
+  const [x, y] = space ? [spot.x + (p.craft === 'ship' ? 0 : 90), spot.y + (p.craft === 'ship' ? 0 : k * 110)] : [spot.x + k * 62, spot.y + 62];
+  [p.x, p.y] = confine(envOf(w), x, y, 24, null);
+  Object.assign(p, { vx: 0, vy: 0, kx: 0, ky: 0, room: -1, heat: 0, jam: false, cool: 0, cool2: 0, revive: 0, pending: null, iframes: 40, dx: space ? 1 : 0, dy: space ? 0 : -1 });
+  setState(p, 'free');
+}
+
+function takeHelm(w: World): void {
+  if (!w.players.some((p) => p.id === w.helm)) w.helm = [...w.players].sort((a, b) => a.slot - b.slot)[0]?.id ?? 0;
 }
 
 function populate(w: World): void {
-  w.enemies = ZONE.lint.map((s) => createEnemy(w, 'lint', s.x, s.y));
-  if (w.fight !== 'won') w.enemies.push(createEnemy(w, 'baron', ZONE.arena.x, ZONE.arena.y - 180));
-  w.projectiles = [];
-  w.rings = [];
+  w.enemies = [];
+  w.shots = [];
+  w.hazards = [];
+  w.pickups = w.pickups.filter((k) => k.kind === 'grave');
+  spawnGroup(w, STAGES[w.stage].roam, -1);
 }
 
-export function createWorld(seed: number): World {
-  const w: World = {
-    tick: 0, rng: seed | 0, nextId: 1, players: [], enemies: [], projectiles: [], rings: [], graves: [],
-    fight: 'none', loop: 0, wipe: 0, events: [],
-  };
+export function loadStage(w: World, id: StageId): void {
+  Object.assign(w, { stage: id, done: 0, open: 0, active: -1, wave: 0, chests: 0, lamp: -1, complete: false, wipe: 0, said: [], pickups: [] });
+  takeHelm(w);
   populate(w);
+  for (const p of w.players) {
+    p.craft = craftFor(w, p);
+    refit(w, p, true);
+    if (p.craft !== 'ship') p.meter = Math.min(p.meter, 50);
+    place(w, p);
+  }
+  const hello = STAGES[id].hello;
+  if (hello) radio(w, hello);
+}
+
+/** Queue cinematics, then move to `next` (or carry on here if null). */
+export function playScenes(w: World, scenes: (SceneId | undefined)[], next: StageId | null): void {
+  const queue = scenes.filter((s) => !!s);
+  if (queue.length) w.scene = { id: queue[0]!, t: 0, ready: [], queue: queue.slice(1), next };
+  else if (next) loadStage(w, next);
+}
+
+function stepScene(w: World): void {
+  const s = w.scene!;
+  s.t++;
+  const everyone = w.players.every((p) => s.ready.includes(p.id));
+  if (!everyone && s.t < SCENE_LIMIT) return;
+  if (!w.campaign.seen.includes(s.id)) w.campaign.seen.push(s.id);
+  w.scene = null;
+  if (s.queue.length) playScenes(w, s.queue, s.next);
+  else if (s.next) loadStage(w, s.next);
+}
+
+export function createWorld(seed: number, campaign: Campaign): World {
+  const w: World = {
+    tick: 0, rng: seed | 0, nextId: 1, campaign: clone(campaign), stage: 'harbor', done: 0, open: 0, active: -1,
+    players: [], enemies: [], shots: [], hazards: [], pickups: [], chests: 0, lamp: -1, wave: 0, helm: 0,
+    scene: null, complete: false, wipe: 0, said: [], bags: new Map(), dirty: new Set(), events: [],
+  };
+  if (unlocked(w.campaign, 'orihime')) loadStage(w, 'orihime');
+  else playScenes(w, [STAGES.harbor.intro], 'harbor');
   return w;
 }
 
@@ -45,69 +153,229 @@ export function addPlayer(w: World, profile: Profile): Player | null {
   if (w.players.length >= MAX_PLAYERS) return null;
   let slot = 0;
   while (w.players.some((p) => p.slot === slot)) slot++;
-  const s = ZONE.spawns[slot]!;
-  const p = createPlayer(w.nextId++, slot, profile, s.x, s.y);
+  const id = w.nextId++;
+  w.bags.set(id, clone(profile.bag));
+  w.dirty.add(id);
+  const p = createPlayer(id, slot, profile, derive(profile.hero, profile.stats, profile.bag, 'foot', w.campaign), 'foot');
   w.players.push(p);
+  takeHelm(w);
+  p.craft = craftFor(w, p);
+  refit(w, p, true);
+  place(w, p);
   return p;
 }
 
 export function removePlayer(w: World, id: number): void {
   w.players = w.players.filter((p) => p.id !== id);
-  w.graves = w.graves.filter((g) => g.player !== id);
+  w.pickups = w.pickups.filter((g) => g.player !== id);
+  w.bags.delete(id);
+  if (id !== w.helm) return;
+  takeHelm(w);
+  // Somebody has to fly the ship.
+  const p = w.players.find((o) => o.id === w.helm);
+  if (p && STAGES[w.stage].mode === 'space') {
+    p.craft = 'ship';
+    refit(w, p, true);
+    setState(p, 'free');
+  }
 }
 
-function restore(p: Player): void {
+// ---------------------------------------------------------------- loot
+
+function give(w: World, p: Player, item: Item): void {
+  const bag = w.bags.get(p.id)!;
+  if (bag.items.length >= BAG_SIZE) {
+    p.scrap += salvageValue(item);
+    emit(w, { e: 'note', text: 'Bag full: salvaged for scrap', who: p.id });
+    return;
+  }
+  bag.items.push({ ...item, uid: bag.nextUid++ });
+  w.dirty.add(p.id);
+  emit(w, { e: 'loot', x: p.x, y: p.y, who: p.id, name: baseOf(item.base).name, rarity: item.rarity });
+}
+
+/** Everyone rolls their own loot: co-op never means competing for it. */
+function lootAll(w: World, chance: number, floor: number): void {
+  const level = STAGES[w.stage].level + w.campaign.loop * 8;
+  for (const p of w.players) {
+    const luck = p.d.luck * scale(w).luck;
+    if (random(w) < chance * luck) give(w, p, rollItem(() => random(w), 0, level + Math.floor(random(w) * 2), luck, floor));
+  }
+}
+
+// ---------------------------------------------------------------- requests from the menus
+
+export type Action =
+  | { a: 'equip'; uid: number; slot: WornSlot }
+  | { a: 'unequip'; slot: WornSlot }
+  | { a: 'salvage'; uid: number }
+  | { a: 'upgrade'; uid: number }
+  | { a: 'level'; stat: Stat }
+  | { a: 'part'; part: ShipPart }
+  | { a: 'travel'; to: StageId }
+  | { a: 'difficulty'; n: number }
+  | { a: 'helm' }
+  | { a: 'home' }
+  | { a: 'again' }
+  | { a: 'ready'; scene: SceneId };
+
+/** Returns why not, or null if it was done. The client never decides any of this. */
+export function act(w: World, pid: number, m: Action): string | null {
+  const p = w.players.find((o) => o.id === pid);
+  const bag = w.bags.get(pid);
+  if (!p || !bag) return 'No such player.';
+  if (m.a === 'ready') {
+    if (w.scene?.id === m.scene && !w.scene.ready.includes(pid)) w.scene.ready.push(pid);
+    return null;
+  }
+  if (w.scene) return 'Not during a scene.';
+  const hub = STAGES[w.stage].mode === 'hub';
+  const calm = w.active < 0;
+  const item = 'uid' in m ? bag.items.find((i) => i.uid === m.uid) : undefined;
+  const worn = (uid: number) => WORN.some((s) => bag.worn[s] === uid);
+  const pay = (c: { scrap: number; cores: number }) => {
+    if (p.scrap < c.scrap || p.cores < c.cores) return false;
+    p.scrap -= c.scrap;
+    p.cores -= c.cores;
+    return true;
+  };
+  switch (m.a) {
+    case 'equip':
+      if (!item || !fits(item, m.slot)) return 'That does not go there.';
+      if (!calm) return 'Not in the middle of a fight.';
+      for (const s of WORN) if (bag.worn[s] === item.uid) bag.worn[s] = 0;
+      bag.worn[m.slot] = item.uid;
+      break;
+    case 'unequip':
+      if (!calm) return 'Not in the middle of a fight.';
+      if (m.slot === 'weapon' || m.slot === 'sidearm') return 'You would rather keep hold of that.';
+      bag.worn[m.slot] = 0;
+      break;
+    case 'salvage':
+      if (!item || worn(item.uid)) return 'Take it off first.';
+      bag.items = bag.items.filter((i) => i !== item);
+      p.scrap += salvageValue(item);
+      break;
+    case 'upgrade':
+      if (!hub) return 'Mira needs her workshop for that.';
+      if (!item || item.plus >= MAX_PLUS) return 'It cannot be improved further.';
+      if (!pay(upgradeCost(item))) return 'Not enough scrap or cores.';
+      item.plus++;
+      break;
+    case 'level': {
+      if (!hub && !nearLamp(w, p)) return 'Rest at a beacon first.';
+      if (p.stats[m.stat] >= MAX_STAT) return 'Already at its peak.';
+      if (!pay({ scrap: levelCost(p.stats), cores: 0 })) return 'Not enough scrap.';
+      p.stats[m.stat]++;
+      emit(w, { e: 'levelup', x: p.x, y: p.y, who: p.id });
+      break;
+    }
+    case 'part': {
+      const have = w.campaign.ship[m.part];
+      if (!hub) return 'Only aboard ship.';
+      if (have >= MAX_PART) return 'Already as good as it gets.';
+      if (!pay(partCost(have))) return 'Not enough scrap or cores.';
+      w.campaign.ship[m.part]++;
+      for (const o of w.players) refit(w, o, true);
+      emit(w, { e: 'levelup', x: p.x, y: p.y, who: p.id });
+      return null;
+    }
+    case 'travel':
+      if (!hub) return 'Return to the ship first.';
+      if (STAGES[m.to].mode === 'hub' || !unlocked(w.campaign, m.to)) return 'No course to there yet.';
+      playScenes(w, [STAGES[m.to].intro], m.to);
+      return null;
+    case 'difficulty':
+      if (!hub && w.campaign.done.length) return 'Change this aboard ship.';
+      if (!DIFFICULTIES[m.n]) return 'No such difficulty.';
+      w.campaign.difficulty = m.n;
+      for (const o of w.players) refit(w, o, true);
+      if (!hub) populate(w);
+      return null;
+    case 'helm':
+      if (!hub) return 'Only aboard ship.';
+      w.helm = pid;
+      emit(w, { e: 'note', text: `${p.name} takes the helm`, who: 0 });
+      return null;
+    case 'home':
+      if (!calm) return 'Not in the middle of a fight.';
+      if (!unlocked(w.campaign, 'orihime')) return 'There is no ship to go back to yet.';
+      if (!hub) loadStage(w, 'orihime');
+      return null;
+    case 'again':
+      if (!hub || !w.campaign.done.includes(ACT_END)) return 'Finish the act first.';
+      w.campaign.loop++;
+      w.campaign.done = ['harbor'];
+      emit(w, { e: 'note', text: 'The voyage begins again. It remembers you.', who: 0 });
+      return null;
+  }
+  w.dirty.add(pid);
+  refit(w, p, hub);
+  return null;
+}
+
+export const nearLamp = (w: { stage: StageId }, p: { x: number; y: number }) =>
+  STAGES[w.stage].lamps.some((l) => dist(p.x, p.y, l.x, l.y) < LAMP_RANGE);
+
+// ---------------------------------------------------------------- each tick
+
+function restore(w: World, p: Player): void {
+  refit(w, p, true);
   setState(p, 'free');
-  p.hp = maxHp(p);
-  p.stamina = maxStamina(p);
-  p.flasks = PLAYER.heal.flasks;
-  p.pending = null;
-  p.kx = p.ky = 0;
-  p.iframes = 30;
+  Object.assign(p, { pending: null, kx: 0, ky: 0, iframes: 30, revive: 0, heat: 0, jam: false });
 }
 
-/** Sit at the lamp: everyone is mended, and so is everything that wants to unravel them. */
-function rest(w: World): void {
-  if (w.fight === 'won') w.fight = 'none';
+/** Rest at a beacon: everyone is mended, and so is everything still wandering about. */
+function rest(w: World, lamp: number): void {
+  w.lamp = lamp;
   for (const p of w.players) {
     const fallen = !isStanding(p);
-    restore(p);
-    if (fallen) sendHome(p);
+    restore(w, p);
+    if (fallen) place(w, p);
   }
   populate(w);
   emit(w, { e: 'rest' });
 }
 
-function sendHome(p: Player): void {
-  const s = ZONE.spawns[p.slot]!;
-  p.x = s.x;
-  p.y = s.y;
-  p.inArena = false;
-}
-
-function stepLamp(w: World, p: Player, before: number, input: PlayerInput): void {
-  if (w.fight === 'active' || p.state !== 'free' || !nearLamp(p)) return;
+/** Striking or interacting with the scenery. */
+function stepTouch(w: World, p: Player, before: number, input: PlayerInput): void {
+  const stage = STAGES[w.stage];
   const pressed = input.buttons & ~before;
-  if (pressed & Btn.Interact) rest(w);
-  const bits = { vigor: Btn.Vigor, grit: Btn.Grit, edge: Btn.Edge };
-  for (const stat of STATS) {
-    const cost = levelCost(p.stats);
-    if (!(pressed & bits[stat]) || p.buttons < cost || p.stats[stat] >= MAX_STAT) continue;
-    p.buttons -= cost;
-    p.stats[stat]++;
-    p.hp = maxHp(p);
-    p.stamina = maxStamina(p);
-    emit(w, { e: 'levelup', x: p.x, y: p.y, who: p.id });
+  if (pressed & Btn.Interact && p.state === 'free' && w.active < 0) {
+    const lamp = stage.lamps.findIndex((l) => dist(p.x, p.y, l.x, l.y) < LAMP_RANGE);
+    if (lamp >= 0) return rest(w, lamp);
+    const crew = stage.spots?.find((s) => s.radio && dist(s.x, s.y, p.x, p.y) < 95);
+    if (crew?.radio) emit(w, { e: 'radio', id: crew.radio });
   }
+  const swinging = (p.state === 'attack' || p.state === 'heavy') && p.t > 4;
+  stage.secrets.forEach((s, i) => {
+    if (w.open & (1 << i)) return;
+    const d = dist(s.x, s.y, p.x, p.y);
+    if (d < 420 && s.radio) radio(w, s.radio);
+    if (p.craft === 'foot' ? !(swinging && d < 135) : d > 210) return;
+    w.open |= 1 << i;
+    emit(w, { e: 'open', x: s.x, y: s.y });
+  });
+  if (!isStanding(p)) return;
+  stage.chests.forEach((c, i) => {
+    if (w.chests & (1 << i) || dist(c.x, c.y, p.x, p.y) > (p.craft === 'foot' ? 62 : 130)) return;
+    w.chests |= 1 << i;
+    emit(w, { e: 'chest', x: c.x, y: c.y });
+    lootAll(w, 99, c.tier);
+    for (const o of w.players) {
+      o.scrap += 25 + stage.level * 12;
+      if (c.tier >= 2) o.cores++;
+    }
+  });
 }
 
 /** Co-op signature: two players holding Thread pull a taut line that trips whatever it crosses. */
 export function* tautThreads(players: Player[]): Generator<[Player, Player]> {
   for (let i = 0; i < players.length; i++) {
     for (let j = i + 1; j < players.length; j++) {
-      const a = players[i]!;
-      const b = players[j]!;
-      if (a.state === 'thread' && b.state === 'thread' && dist(a.x, a.y, b.x, b.y) <= PLAYER.thread.range) yield [a, b];
+      const [a, b] = [players[i]!, players[j]!];
+      const reach = PLAYER.thread.range * (a.d.perks.includes('longline') || b.d.perks.includes('longline') ? 1.4 : 1) * (a.craft === 'foot' ? 1 : 1.7);
+      if (a.state === 'thread' && b.state === 'thread' && dist(a.x, a.y, b.x, b.y) <= reach) yield [a, b];
     }
   }
 }
@@ -115,97 +383,171 @@ export function* tautThreads(players: Player[]): Generator<[Player, Player]> {
 function stepThreads(w: World): void {
   for (const e of w.enemies) if (e.bound > 0) e.bound--;
   for (const [a, b] of tautThreads(w.players)) {
+    const k = a.d.perks.includes('longline') || b.d.perks.includes('longline') ? 1.4 : 1;
     for (const e of w.enemies) {
-      if (!isTargetable(e) || segmentDistance(e.x, e.y, a.x, a.y, b.x, b.y) > e.radius + 6) continue;
-      if (e.kind === 'baron') {
-        snareBaron(w, e, PLAYER.thread.poise);
-      } else {
-        // Small fry just get garrotted.
+      const half = ENEMIES[e.kind].half ?? 0;
+      const gap = Math.min(...(half ? [-half, 0, half] : [0]).map((o) => segmentDistance(e.x + o, e.y, a.x, a.y, b.x, b.y)));
+      if (!isTargetable(e) || gap > e.radius + 6) continue;
+      if (isBoss(e.kind)) snareBoss(w, e, PLAYER.thread.poise * k);
+      else {
         e.bound = 8;
-        if (w.tick % 12 === 0) damageEnemy(w, e, 6, 8, a);
+        if (w.tick % 12 === 0) damageEnemy(w, e, PLAYER.thread.damage * k * Math.max(a.d.melee, b.d.melee), 9, a, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+      }
+    }
+    // The line also cuts friends loose.
+    for (const o of w.players) if (o.state === 'held' && segmentDistance(o.x, o.y, a.x, a.y, b.x, b.y) < 40) free(w, o);
+  }
+}
+
+function stepFallen(w: World): void {
+  const back = DIFFICULTIES[w.campaign.difficulty]!.revive;
+  for (const p of w.players) {
+    if (p.state === 'down') {
+      const medics = w.players.filter((o) => o.state === 'free' && o.prevButtons & Btn.Interact && dist(o.x, o.y, p.x, p.y) < PLAYER.revive.range);
+      const speed = medics.reduce((s, o) => s + (o.hero === 'reyes' ? 1.6 : 1), 0);
+      p.revive = speed ? p.revive + speed : Math.max(0, p.revive - 0.5);
+      if (!speed) p.bleed--;
+      if (p.revive >= PLAYER.revive.ticks) raise(w, p, back);
+      else if (p.bleed <= 0) setState(p, 'dead');
+    } else if (p.state === 'dead' && p.craft === 'wing') {
+      // Fighters come back as long as there is a deck to launch from.
+      const ship = w.players.find((o) => o.craft === 'ship' && isStanding(o));
+      if (ship && --p.bleed <= 0) {
+        raise(w, p, 1);
+        Object.assign(p, { x: ship.x, y: ship.y + 40, room: ship.room, vx: 0, vy: 0 });
       }
     }
   }
 }
-
-function stepRevives(w: World): void {
-  for (const p of w.players) {
-    if (p.state !== 'down') continue;
-    const medics = w.players.filter(
-      (o) => o.state === 'free' && o.prevButtons & Btn.Interact && dist(o.x, o.y, p.x, p.y) < PLAYER.revive.range,
-    ).length;
-    p.revive = medics ? p.revive + medics : Math.max(0, p.revive - 0.5);
-    if (!medics) p.bleed--;
-    if (p.revive >= PLAYER.revive.ticks) {
-      setState(p, 'free');
-      p.hp = Math.round(maxHp(p) * PLAYER.revive.hp);
-      p.iframes = 80;
-      p.revive = 0;
-      emit(w, { e: 'revived', x: p.x, y: p.y, who: p.id });
-    } else if (p.bleed <= 0) {
-      setState(p, 'dead');
-    }
-  }
+function raise(w: World, p: Player, k: number): void {
+  setState(p, 'free');
+  p.hp = Math.max(1, Math.round(p.d.maxHp * k));
+  p.iframes = 80;
+  p.revive = 0;
+  emit(w, { e: 'revived', x: p.x, y: p.y, who: p.id });
 }
 
-function stepFight(w: World): void {
-  const boss = w.enemies.find((e) => e.kind === 'baron');
-  if (w.fight === 'none' && boss && w.players.some((p) => isStanding(p) && p.inArena)) {
-    w.fight = 'active';
-    boss.maxHp = Math.round(BARON.hp * (1 + BARON.coopHp * (w.players.length - 1)) * (1 + BARON.loopHp * w.loop));
-    boss.hp = boss.maxHp;
-    boss.poise = boss.maxPoise = Math.round(BARON.poise * (1 + BARON.coopPoise * (w.players.length - 1)));
-    setEnemy(boss, 'wake');
-    emit(w, { e: 'fight' });
+function startWave(w: World): void {
+  const room = STAGES[w.stage].rooms[w.active]!;
+  spawnGroup(w, room.waves[w.wave]!, w.active);
+}
+
+function stepRooms(w: World): void {
+  const rooms = STAGES[w.stage].rooms;
+  if (w.active < 0) {
+    const i = rooms.findIndex((r, k) => !(w.done & (1 << k)) && (r.trigger === 'after' ? k > 0 && w.done & (1 << (k - 1)) : w.players.some((p) => isStanding(p) && p.room === k)));
+    if (i < 0) return;
+    [w.active, w.wave] = [i, 0];
+    // Wanderers inside join the fight, so none are left behind to pester a healer afterwards.
+    for (const e of w.enemies) if (e.room < 0 && inside(rooms[i]!.area, e.x, e.y, 0)) e.room = i;
+    if (rooms[i]!.radio) radio(w, rooms[i]!.radio!);
+    startWave(w);
+    const scene = rooms[i]!.scene;
+    if (scene) playScenes(w, [scene], null);
+    return;
+  }
+  if (w.enemies.some((e) => e.room === w.active && e.state !== 'dead')) return;
+  const room = rooms[w.active]!;
+  if (++w.wave < room.waves.length) return startWave(w);
+  w.done |= 1 << w.active;
+  w.active = -1;
+  w.shots = w.shots.filter((b) => b.owner);
+  w.hazards = w.hazards.filter((h) => h.owner);
+  for (const p of w.players) if (!isStanding(p)) raise(w, p, DIFFICULTIES[w.campaign.difficulty]!.revive);
+  emit(w, { e: 'cleared' });
+  if (room.goal) {
+    w.complete = true;
+    const bye = STAGES[w.stage].bye;
+    if (bye) radio(w, bye);
   }
 }
 
 function reap(w: World): void {
   for (const e of w.enemies) {
     if (e.hp > 0 || e.state === 'dead') continue;
+    const def = ENEMIES[e.kind];
+    const spared = !!e.mem.cooldowns.spared;
     setEnemy(e, 'dead');
     e.z = 0;
-    const bounty = e.kind === 'baron' ? BARON.buttons * (1 + w.loop) : LINT.buttons;
-    // Full bounty for everyone: co-op should never mean competing for loot.
-    for (const p of w.players) p.buttons += bounty;
-    emit(w, { e: 'poof', x: e.x, y: e.y });
-    if (e.kind === 'baron') {
-      w.fight = 'won';
-      w.loop++;
-      w.projectiles = w.projectiles.filter((b) => b.owner);
-      w.rings = [];
-      for (const p of w.players) {
-        if (!isStanding(p)) {
-          setState(p, 'free');
-          p.hp = Math.round(maxHp(p) * PLAYER.revive.hp);
-          p.iframes = 80;
-        }
-      }
+    const depth = 1 + STAGES[w.stage].level * 0.12 + w.campaign.loop;
+    // Full bounty for everyone.
+    for (const p of w.players) p.scrap += Math.round(def.scrap * depth * scale(w).luck * (e.elite ? 3 : 1) * p.d.luck);
+    const space = STAGES[w.stage].mode === 'space';
+    emit(w, space ? { e: 'boom', x: e.x, y: e.y, r: e.radius * (def.half ? 3 : 2) } : { e: 'poof', x: e.x, y: e.y });
+    if (def.boss) {
+      for (const p of w.players) p.cores += (def.boss === 'boss' ? 2 : 1) + (spared ? 2 : 0);
+      lootAll(w, 99, def.boss === 'boss' ? (spared ? 3 : 2) : 1);
+      if (def.boss === 'boss') lootAll(w, 0.6, 1);
+      for (const o of w.enemies) if (o.room === e.room && !ENEMIES[o.kind].boss) o.hp = 0;
+      // The other warden takes it personally.
+      for (const o of w.enemies) if (o !== e && ENEMIES[o.kind].boss && o.phase === 1 && o.state !== 'dead') o.hp = Math.min(o.hp, o.maxHp * 0.5);
       emit(w, { e: 'victory' });
+    } else {
+      lootAll(w, e.elite ? 0.8 : 0.045, e.elite ? 1 : 0);
+      if (random(w) < 0.1) w.pickups.push({ id: w.nextId++, kind: 'heal', player: 0, x: e.x, y: e.y, amount: 0.22 });
     }
   }
-  w.enemies = w.enemies.filter((e) => e.state !== 'dead' || e.t < (e.kind === 'baron' ? 1e9 : 1));
+  w.enemies = w.enemies.filter((e) => e.state !== 'dead' || e.t < (ENEMIES[e.kind].boss ? 240 : 1));
+  for (const e of w.enemies) if (e.state === 'dead') e.t++;
+}
+
+function stepPickups(w: World): void {
+  w.pickups = w.pickups.filter((g) => {
+    const p = w.players.find((o) => {
+      if ((g.player && o.id !== g.player) || !isStanding(o)) return false;
+      const reach = (o.craft === 'foot' ? 46 : 100) * (o.d.perks.includes('magnet') ? 3 : 1);
+      return dist(o.x, o.y, g.x, g.y) < reach && (g.kind === 'grave' || o.hp < o.d.maxHp);
+    });
+    if (!p) return true;
+    if (g.kind === 'grave') p.scrap += g.amount;
+    else p.hp = Math.min(p.d.maxHp, p.hp + Math.round(p.d.maxHp * g.amount));
+    emit(w, { e: 'pickup', x: g.x, y: g.y });
+    return false;
+  });
 }
 
 function stepWipe(w: World): void {
-  if (!w.players.length || w.players.some(isStanding)) {
+  const space = STAGES[w.stage].mode === 'space';
+  const alive = w.players.some((p) => isStanding(p) && (!space || p.craft === 'ship'));
+  if (!w.players.length || alive) {
     w.wipe = 0;
     return;
   }
   if (w.wipe++ === 0) emit(w, { e: 'wipe' });
   if (w.wipe < WIPE_TICKS) return;
   w.wipe = 0;
-  if (w.fight === 'active') w.fight = 'none';
-  // Souls tax: drop everything where you fell. Fail to fetch it and the old pile is gone.
-  w.graves = w.players
-    .filter((p) => p.buttons > 0)
-    .map((p) => ({ id: w.nextId++, player: p.id, x: p.x, y: p.y, amount: p.buttons }));
+  w.active = -1;
+  w.wave = 0;
+  // Souls tax: drop your scrap where you fell. Fall again before fetching it and the old pile is gone.
+  const graves = w.players.filter((p) => p.scrap > 0).map((p) => ({ id: w.nextId++, kind: 'grave' as const, player: p.id, x: p.x, y: p.y, amount: p.scrap }));
+  w.pickups = graves;
   for (const p of w.players) {
-    p.buttons = 0;
-    sendHome(p);
-    restore(p);
+    p.scrap = 0;
+    restore(w, p);
+    place(w, p);
   }
   populate(w);
+}
+
+/** Everyone standing on the way out leaves together. */
+function stepExits(w: World, env: Env): void {
+  const stage = env.stage;
+  if (w.active >= 0) return;
+  const up = w.players.filter(isStanding);
+  if (!up.length) return;
+  for (const x of stage.exits) {
+    if (x.secret !== undefined ? !(w.open & (1 << x.secret)) : !w.complete) continue;
+    if (!up.every((p) => dist(p.x, p.y, x.x, x.y) < (p.craft === 'foot' ? 120 : 260))) continue;
+    const c = w.campaign;
+    if (x.to) {
+      if (!c.found.includes(x.to)) c.found.push(x.to);
+      return playScenes(w, [STAGES[x.to].intro], x.to);
+    }
+    const first = !c.done.includes(w.stage);
+    if (first) c.done.push(w.stage);
+    const last = w.stage === ACT_END;
+    return playScenes(w, [stage.outro, last ? 'crossing' : undefined], 'orihime');
+  }
 }
 
 /**
@@ -214,45 +556,31 @@ function stepWipe(w: World): void {
  */
 export function stepWorld(w: World, inputs: Map<number, PlayerInput[]>): void {
   w.tick++;
-  const env = envOf(w.fight);
+  if (w.scene) {
+    for (const p of w.players) {
+      const last = inputs.get(p.id)?.at(-1);
+      if (last) [p.lastSeq, p.prevButtons] = [last.seq, last.buttons];
+    }
+    return stepScene(w);
+  }
+  const env = envOf(w);
   for (const p of w.players) {
     for (const input of inputs.get(p.id) ?? []) {
       const before = p.prevButtons;
       stepPlayer(p, input, env);
-      resolveSwing(w, p);
-      stepLamp(w, p, before, input);
+      resolvePlayer(w, p);
+      stepTouch(w, p, before, input);
     }
     stepPending(w, p);
   }
-
   stepThreads(w);
-  for (const e of w.enemies) (e.kind === 'baron' ? stepBaron : stepLint)(w, e, ZONE);
-  w.projectiles = w.projectiles.filter((b) => stepProjectile(w, b));
-
-  w.rings = w.rings.filter((r) => {
-    if (r.delay > 0) {
-      r.delay--;
-      return true;
-    }
-    r.r += r.speed * DT;
-    for (const p of w.players) {
-      if (r.struck.includes(p.id) || isInvulnerable(p)) continue;
-      if (Math.abs(dist(p.x, p.y, r.x, r.y) - r.r) > 20) continue;
-      if (hitPlayer(w, p, { damage: r.damage, knock: 300, x: r.x, y: r.y, parryable: false, enemy: 0 })) r.struck.push(p.id);
-    }
-    return r.r < r.max;
-  });
-
-  w.graves = w.graves.filter((g) => {
-    const p = w.players.find((o) => o.id === g.player);
-    if (!p || !isStanding(p) || dist(p.x, p.y, g.x, g.y) > 45) return true;
-    p.buttons += g.amount;
-    emit(w, { e: 'pickup', x: g.x, y: g.y });
-    return false;
-  });
-
-  stepRevives(w);
+  for (const e of [...w.enemies]) if (e.state !== 'dead') (isBoss(e.kind) ? stepBoss : stepGrunt)(w, e, env);
+  w.shots = w.shots.filter((b) => stepShot(w, b));
+  w.hazards = w.hazards.filter((h) => stepHazard(w, h));
+  stepPickups(w);
+  stepFallen(w);
   reap(w);
-  stepFight(w);
+  stepRooms(w);
   stepWipe(w);
+  stepExits(w, env);
 }

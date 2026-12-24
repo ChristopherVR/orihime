@@ -1,6 +1,6 @@
 import { clamp } from '../sim/math.ts';
-import { TICK_RATE, type PlayerInput, type Profile, type World } from '../sim/types.ts';
-import { addPlayer, createWorld, removePlayer, stepWorld } from '../sim/world.ts';
+import { TICK_RATE, type Campaign, type PlayerInput, type Profile, type World } from '../sim/types.ts';
+import { act, addPlayer, createWorld, removePlayer, stepWorld } from '../sim/world.ts';
 import type { ClientMsg, ServerMsg, Snapshot } from './protocol.ts';
 
 /** Snapshots per second = 60 / SNAP_EVERY online. Loopback sends every tick. */
@@ -25,15 +25,12 @@ interface Peer {
 
 export function snapshot(w: World): Snapshot {
   return {
-    tick: w.tick,
+    tick: w.tick, stage: w.stage, done: w.done, open: w.open, active: w.active, campaign: w.campaign,
     players: w.players,
-    enemies: w.enemies.map(({ mem: _mem, ...e }) => ({ ...e, x: round(e.x), y: round(e.y), z: round(e.z) })),
-    projectiles: w.projectiles.map((b) => ({ ...b, x: round(b.x), y: round(b.y), hit: [] })),
-    rings: w.rings.map((r) => ({ ...r, struck: [] })),
-    graves: w.graves,
-    fight: w.fight,
-    loop: w.loop,
-    wipe: w.wipe,
+    enemies: w.enemies.map(({ mem: _mem, ...e }) => ({ ...e, x: round(e.x), y: round(e.y), z: round(e.z), vx: round(e.vx), vy: round(e.vy) })),
+    shots: w.shots.map((b) => ({ ...b, x: round(b.x), y: round(b.y), vx: round(b.vx), vy: round(b.vy), hit: [] })),
+    hazards: w.hazards.map((h) => ({ ...h, x: round(h.x), y: round(h.y), struck: [] })),
+    pickups: w.pickups, chests: w.chests, lamp: w.lamp, wave: w.wave, helm: w.helm, scene: w.scene, complete: w.complete, wipe: w.wipe,
     events: w.events,
   };
 }
@@ -47,9 +44,9 @@ export class Room {
   private readonly seats = new Map<number, Seat>();
   private readonly peers = new Set<Peer>();
 
-  constructor(code: string, seed: number, snapEvery = SNAP_EVERY) {
+  constructor(code: string, seed: number, campaign: Campaign, snapEvery = SNAP_EVERY) {
     this.code = code;
-    this.world = createWorld(seed);
+    this.world = createWorld(seed, campaign);
     this.snapEvery = snapEvery;
   }
 
@@ -99,6 +96,12 @@ export class Room {
         if (seat.queue.length > MAX_QUEUE) seat.queue.shift();
         break;
       }
+      case 'act': {
+        if (!peer.pids.includes(m.pid)) return;
+        const why = act(this.world, m.pid, m.act);
+        if (why) peer.send({ t: 'no', pid: m.pid, msg: why });
+        break;
+      }
       case 'add': {
         const pid = this.seat(peer, m.profile);
         peer.send(pid === null ? { t: 'error', msg: 'The party is full.' } : { t: 'added', pid });
@@ -137,6 +140,11 @@ export class Room {
       inputs.set(p.id, take);
     }
     stepWorld(this.world, inputs);
+    for (const pid of this.world.dirty) {
+      const bag = this.world.bags.get(pid);
+      for (const peer of this.peers) if (bag && peer.pids.includes(pid)) peer.send({ t: 'bag', pid, bag });
+    }
+    this.world.dirty.clear();
     if (this.world.tick % this.snapEvery !== 0) return;
     const msg: ServerMsg = { t: 'snap', s: snapshot(this.world) };
     for (const peer of this.peers) peer.send(msg);

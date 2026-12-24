@@ -5,7 +5,7 @@ import { extname, join, normalize, sep } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { PROTOCOL, parseClientMsg, type ServerMsg } from '../net/protocol.ts';
 import { Room } from '../net/room.ts';
-import { MAX_PLAYERS, TICK_RATE } from '../sim/types.ts';
+import { MAX_PLAYERS, TICK_RATE, type Campaign } from '../sim/types.ts';
 
 const PORT = Number(process.env.PORT ?? 8787);
 const MAX_ROOMS = 200;
@@ -17,13 +17,13 @@ const MIME: Record<string, string> = {
 
 const rooms = new Map<string, Room>();
 
-function openRoom(): Room {
+function openRoom(campaign: Campaign): Room {
   // No vowels: codes stay pronounceable-ish and never spell anything.
   const letters = 'BCDFGHJKLMNPQRSTVWXZ';
   let code: string;
   do code = Array.from({ length: 4 }, () => letters[randomInt(letters.length)]).join('');
   while (rooms.has(code));
-  const room = new Room(code, randomInt(2 ** 31));
+  const room = new Room(code, randomInt(2 ** 31), campaign);
   rooms.set(code, room);
   return room;
 }
@@ -47,7 +47,7 @@ function decodeURIComponentSafe(s: string): string {
   }
 }
 
-const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: 4096 });
+const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: 65_536 });
 
 wss.on('connection', (ws: WebSocket) => {
   let seat: ReturnType<Room['join']> | null = null;
@@ -71,7 +71,7 @@ wss.on('connection', (ws: WebSocket) => {
     if (m.v !== PROTOCOL) return refuse('Your game is out of date. Refresh the page.');
     if (!m.players.length) return refuse('No players.');
     if (!m.room && rooms.size >= MAX_ROOMS) return refuse('The server is full.');
-    const room = m.room ? rooms.get(m.room) : openRoom();
+    const room = m.room ? rooms.get(m.room) : openRoom(m.campaign);
     if (!room) return refuse(`No room called ${m.room}.`);
     if (room.playerCount + m.players.length > MAX_PLAYERS) return refuse('That party is full.');
     seat = room.join(send, m.players);
@@ -105,4 +105,4 @@ setInterval(() => {
   }
 }, 4);
 
-http.listen(PORT, () => console.log(`Silk server on http://localhost:${PORT}`));
+http.listen(PORT, () => console.log(`Orihime server on http://localhost:${PORT}`));

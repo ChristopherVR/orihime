@@ -1,4 +1,5 @@
-import type { HeroId, Player, Stat, Stats } from './types.ts';
+import type { GunKind, WeaponKind } from './items.ts';
+import type { BossKind, EnemyKind, Player, ShotKind } from './types.ts';
 
 /** All durations are ticks (60 per second), all distances are world units. */
 export interface Swing {
@@ -13,89 +14,143 @@ export interface Swing {
   half: number;
   lunge: number;
 }
+const sw = (windup: number, active: number, recover: number, damage: number, poise: number, stamina: number, range: number, half: number, lunge: number): Swing =>
+  ({ windup, active, recover, damage, poise, stamina, range, half, lunge });
 
-export interface HeroDef {
-  name: string;
-  blurb: string;
-  hp: number;
-  stamina: number;
-  speed: number;
-  light: Swing[];
-  heavy: Swing;
-}
-
-export const HEROES: Record<HeroId, HeroDef> = {
-  bobbin: {
-    name: 'Bobbin',
-    blurb: 'Quick darning needle. Three-hit string, light on stamina.',
-    hp: 115,
-    stamina: 105,
-    speed: 285,
-    light: [
-      { windup: 6, active: 4, recover: 13, damage: 15, poise: 8, stamina: 12, range: 100, half: 0.7, lunge: 150 },
-      { windup: 6, active: 4, recover: 13, damage: 15, poise: 8, stamina: 12, range: 100, half: 0.7, lunge: 150 },
-      { windup: 11, active: 5, recover: 20, damage: 26, poise: 16, stamina: 16, range: 128, half: 0.45, lunge: 300 },
-    ],
-    heavy: { windup: 24, active: 5, recover: 24, damage: 40, poise: 30, stamina: 30, range: 140, half: 0.4, lunge: 340 },
+export const WEAPONS: Record<WeaponKind, { light: Swing[]; heavy: Swing }> = {
+  sabre: {
+    light: [sw(6, 4, 13, 15, 8, 12, 100, 0.7, 150), sw(6, 4, 13, 15, 8, 12, 100, 0.7, 150), sw(11, 5, 20, 26, 16, 16, 128, 0.45, 300)],
+    heavy: sw(24, 5, 24, 42, 30, 30, 140, 0.4, 340),
   },
-  thimble: {
-    name: 'Thimble',
-    blurb: 'Button mallet. Slow, sturdy, breaks poise in a hurry.',
-    hp: 125,
-    stamina: 90,
-    speed: 255,
-    light: [
-      { windup: 13, active: 5, recover: 18, damage: 22, poise: 16, stamina: 18, range: 105, half: 0.95, lunge: 110 },
-      { windup: 15, active: 5, recover: 24, damage: 28, poise: 21, stamina: 22, range: 105, half: 0.95, lunge: 130 },
-    ],
-    heavy: { windup: 38, active: 6, recover: 32, damage: 66, poise: 55, stamina: 38, range: 125, half: 0.8, lunge: 160 },
+  maul: {
+    light: [sw(13, 5, 18, 24, 17, 18, 105, 0.95, 110), sw(15, 5, 24, 30, 22, 22, 105, 0.95, 130)],
+    heavy: sw(38, 6, 32, 66, 55, 38, 125, 0.8, 160),
+  },
+  pike: {
+    light: [sw(9, 4, 14, 17, 9, 13, 158, 0.2, 90), sw(8, 4, 14, 17, 9, 13, 158, 0.2, 90), sw(12, 6, 20, 24, 15, 17, 130, 1.5, 40)],
+    heavy: sw(28, 7, 26, 46, 34, 32, 205, 0.18, 420),
+  },
+  claws: {
+    light: [sw(4, 3, 8, 9, 4, 8, 84, 0.8, 170), sw(4, 3, 8, 9, 4, 8, 84, 0.8, 170), sw(4, 3, 8, 10, 5, 8, 84, 0.8, 170), sw(7, 5, 15, 18, 11, 12, 100, 1.1, 260)],
+    heavy: sw(16, 9, 20, 34, 22, 28, 105, 1.4, 520),
   },
 };
-export const HERO_IDS = Object.keys(HEROES) as HeroId[];
+
+export interface Gun {
+  shot: ShotKind;
+  damage: number;
+  poise: number;
+  cool: number;
+  heat: number;
+  speed: number;
+  life: number;
+  count: number;
+  spread: number;
+  pierce?: boolean;
+}
+export const GUNS: Record<GunKind, Gun> = {
+  pistol: { shot: 'slug', damage: 7.5, poise: 2.5, cool: 15, heat: 13, speed: 1050, life: 46, count: 1, spread: 0.015 },
+  repeater: { shot: 'slug', damage: 3.6, poise: 1.1, cool: 6, heat: 7.5, speed: 1000, life: 40, count: 1, spread: 0.09 },
+  scatter: { shot: 'slug', damage: 5, poise: 4, cool: 36, heat: 34, speed: 950, life: 16, count: 6, spread: 0.3 },
+  lancer: { shot: 'lance', damage: 21, poise: 10, cool: 46, heat: 42, speed: 1700, life: 40, count: 1, spread: 0, pierce: true },
+};
 
 export const PLAYER = {
   radius: 22,
   dodge: { ticks: 27, iframes: 15, speed: 640, stamina: 22 },
   parry: { ticks: 24, from: 1, to: 11, stamina: 10, meter: 25, poise: 38 },
-  heal: { ticks: 52, at: 32, amount: 50, flasks: 3 },
-  special: { ticks: 36, at: 15, meter: 50, damage: 62, poise: 24, speed: 900 },
+  heal: { ticks: 52, at: 32, amount: 55 },
+  special: { ticks: 36, at: 15, meter: 50 },
   hurt: { ticks: 20, iframes: 46 },
-  thread: { drain: 9, range: 640, slow: 0.6, poise: 0.42, damage: 0.3 },
-  revive: { range: 85, ticks: 70, hp: 0.4 },
+  held: { ticks: 150 },
+  thread: { drain: 9, range: 640, slow: 0.6, poise: 0.42, damage: 7 },
+  revive: { range: 85, ticks: 70 },
   bleed: 22 * 60,
   staminaRegen: 42,
   staminaDelay: 26,
   exhaustDelay: 58,
   queue: 11,
+  /** Guns cool this much per second, and slower once jammed. */
+  cooling: 30,
 } as const;
 
+export const SHIP = {
+  /** Half-length and half-height of the hull. */
+  half: 105, radius: 34,
+  accel: 420, drag: 0.982,
+  battery: { cool: 38, damage: 26, speed: 980, life: 80 },
+  missiles: { cool: 190, count: 4, damage: 22, speed: 420, life: 170 },
+  burn: { ticks: 30, iframes: 18, speed: 620, stamina: 34 },
+  screen: { ticks: 34, from: 1, to: 22, stamina: 26, radius: 175 },
+  /** Ticks to charge the Dawn Cannon, then to fire it. */
+  charge: 150, beam: 50, beamDamage: 34, beamWidth: 46, beamLen: 2600,
+} as const;
+
+export const WING = {
+  radius: 17, accel: 2100, drag: 0.94,
+  guns: { cool: 7, damage: 5.2, speed: 1250, life: 44 },
+  torpedo: { cool: 150, damage: 46, speed: 560, life: 150 },
+  roll: { ticks: 24, iframes: 16, speed: 760, stamina: 24 },
+  relaunch: 7 * 60,
+} as const;
+
+export const weaponOf = (p: Player) => WEAPONS[p.d.weapon];
 export const swingOf = (p: Player): Swing => {
-  const hero = HEROES[p.hero];
-  return p.state === 'heavy' ? hero.heavy : hero.light[p.combo % hero.light.length]!;
+  const w = weaponOf(p);
+  return p.state === 'heavy' ? w.heavy : w.light[p.combo % w.light.length]!;
 };
 
-export const maxHp = (p: { hero: HeroId; stats: Stats }) => HEROES[p.hero].hp + p.stats.vigor * 12;
-export const maxStamina = (p: { hero: HeroId; stats: Stats }) => HEROES[p.hero].stamina + p.stats.grit * 8;
-export const damageScale = (p: { stats: Stats }) => 1 + p.stats.edge * 0.08;
+export interface EnemyDef {
+  name: string;
+  hp: number;
+  poise: number;
+  radius: number;
+  /** Half-length for long hulls: they are hit as a capsule. */
+  half?: number;
+  speed: number;
+  sight: number;
+  damage: number;
+  scrap: number;
+  boss?: 'mini' | 'boss';
+  /** Bodies float over pits and are not shoved around. */
+  heavy?: boolean;
+  title?: string;
+}
+const foe = (name: string, hp: number, poise: number, radius: number, speed: number, sight: number, damage: number, scrap: number, more: Partial<EnemyDef> = {}): EnemyDef =>
+  ({ name, hp, poise, radius, speed, sight, damage, scrap, ...more });
 
-export const MAX_STAT = 20;
-export const STATS: Stat[] = ['vigor', 'grit', 'edge'];
-export const levelCost = (s: Stats) => 40 + 25 * (s.vigor + s.grit + s.edge);
+export const ENEMIES: Record<EnemyKind, EnemyDef> = {
+  trooper: foe('Regency Rifle', 46, 18, 22, 130, 620, 12, 9),
+  lancer: foe('Regency Lancer', 72, 34, 24, 165, 520, 20, 14),
+  drone: foe('Watcher Drone', 30, 10, 20, 190, 600, 11, 8),
+  hound: foe('Steel Hound', 42, 20, 26, 185, 480, 14, 9),
+  shield: foe('Shield Bearer', 95, 46, 27, 95, 480, 18, 16),
+  mortar: foe('Mortar Nest', 70, 60, 30, 0, 820, 22, 14, { heavy: true }),
+  crawler: foe('Fuse Crawler', 22, 8, 18, 215, 460, 30, 7),
+  crab: foe('Glass Crab', 80, 40, 30, 110, 430, 18, 13),
+  wraith: foe('Hollow Crew', 58, 26, 23, 105, 500, 19, 12),
+  lint: foe('Lint Bunny', 42, 20, 26, 175, 430, 14, 12),
 
-export const LINT = {
-  hp: 42, poise: 20, radius: 26, speed: 175, sight: 430, damage: 14, buttons: 12,
-  windup: 30, leap: 20, leapSpeed: 520, recover: 42, range: 170,
-} as const;
+  fighter: foe('Regency Fighter', 26, 6, 20, 330, 1400, 9, 8),
+  bomber: foe('Torpedo Boat', 60, 20, 27, 170, 1500, 24, 14),
+  destroyer: foe('Destroyer', 210, 70, 34, 105, 1700, 14, 34, { half: 85, heavy: true }),
+  carrier: foe('Escort Carrier', 330, 90, 42, 60, 1900, 14, 55, { half: 110, heavy: true }),
+  mine: foe('Drift Mine', 18, 5, 20, 60, 420, 34, 5),
+  platform: foe('Gun Platform', 130, 60, 36, 0, 1300, 16, 24, { heavy: true }),
+  spore: foe('Choir Spore', 30, 8, 22, 150, 1200, 14, 9),
+  turret: foe('Battery', 170, 999, 30, 0, 1700, 15, 20, { heavy: true }),
 
-export const BARON = {
-  hp: 1150, poise: 100, radius: 78, speed: 135, buttons: 260,
-  wake: 110, roar: 100, stagger: 190,
-  /** Extra health per player beyond the first. */
-  coopHp: 1.05,
-  /** Extra poise per extra player, so a crowd cannot stun-lock it. */
-  coopPoise: 0.75,
-  /** Shorter rests and cooldowns per extra player, since each one is a smaller target. */
-  coopTempo: 0.2,
-  phase2: 0.5,
-  loopHp: 0.25,
-} as const;
+  walker: foe('Bulwark Walker', 1820, 85, 58, 105, 900, 40, 70, { boss: 'mini', heavy: true, title: 'Wearing half a building' }),
+  warden: foe('Relay Warden', 830, 60, 32, 150, 900, 27, 45, { boss: 'mini', title: 'One of two' }),
+  burrower: foe('The Burrower', 2160, 80, 54, 120, 900, 41, 75, { boss: 'mini', heavy: true, title: 'It listens for footsteps' }),
+  loader: foe('Dock Loader Nine', 1470, 110, 60, 85, 900, 36, 80, { boss: 'mini', heavy: true, title: 'Still on shift' }),
+  tessaly: foe('Commander Tessaly Vane', 2660, 90, 28, 170, 1200, 35, 220, { boss: 'boss', title: 'Warden of the Nightforge' }),
+  sovereign: foe('The Glass Sovereign', 2180, 110, 76, 90, 1200, 29, 260, { boss: 'boss', heavy: true, title: 'Mother of the pale sands' }),
+  baron: foe('Baron Pincushion', 3020, 100, 78, 135, 1200, 31, 300, { boss: 'boss', heavy: true, title: 'Somebody\'s old enemy' }),
+  picket: foe('Picket Cruiser Harrow', 5850, 120, 40, 95, 2200, 43, 110, { half: 125, boss: 'mini', heavy: true, title: 'First of the line' }),
+  carrion: foe('Dreadnought Carrion', 2510, 200, 64, 55, 3000, 24, 320, { half: 210, boss: 'boss', heavy: true, title: 'She broke the fleet at Saturn' }),
+  leviathan: foe('The Choir', 6050, 180, 95, 95, 3000, 43, 320, { boss: 'boss', heavy: true, title: 'It thought there might be another' }),
+  noctuary: foe('Flagship Noctuary', 5670, 210, 56, 100, 3000, 22, 480, { half: 190, boss: 'boss', heavy: true, title: 'General Corvane, Rim Fleet' }),
+  lantern: foe('The Lamplighter', 4500, 130, 60, 110, 2400, 37, 200, { boss: 'mini', heavy: true, title: 'It only wants the light left on' }),
+};
+export const isBoss = (k: EnemyKind): k is BossKind => !!ENEMIES[k].boss;

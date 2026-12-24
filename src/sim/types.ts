@@ -1,22 +1,17 @@
+import type { RadioId } from '../story/radio.ts';
+import type { SceneId } from '../story/scenes.ts';
+import type { Bag, Derived } from './items.ts';
+import type { StageId } from './stages.ts';
+
 export const TICK_RATE = 60;
 export const DT = 1 / TICK_RATE;
 export const MAX_PLAYERS = 4;
 
 /** Button bits in PlayerInput.buttons. */
 export const Btn = {
-  Attack: 1,
-  Heavy: 2,
-  Dodge: 4,
-  Parry: 8,
-  Heal: 16,
-  Interact: 32,
-  Thread: 64,
-  Special: 128,
-  Vigor: 256,
-  Grit: 512,
-  Edge: 1024,
+  Attack: 1, Heavy: 2, Dodge: 4, Parry: 8, Heal: 16, Interact: 32, Thread: 64, Special: 128, Shoot: 256,
 } as const;
-export const ALL_BUTTONS = 2047;
+export const ALL_BUTTONS = 511;
 
 /** One tick of intent from one player. */
 export interface PlayerInput {
@@ -29,20 +24,36 @@ export interface PlayerInput {
   buttons: number;
 }
 
-export type HeroId = 'bobbin' | 'thimble';
-export type Stat = 'vigor' | 'grit' | 'edge';
+export type HeroId = 'kaito' | 'mira' | 'juno' | 'reyes';
+export type Stat = 'vigor' | 'grit' | 'edge' | 'aim';
 export type Stats = Record<Stat, number>;
+export type Craft = 'foot' | 'ship' | 'wing';
 
 /** What a player carries between sessions. Sent by the client, so always sanitised. */
 export interface Profile {
   name: string;
   hero: HeroId;
   stats: Stats;
-  buttons: number;
+  scrap: number;
+  cores: number;
+  bag: Bag;
+}
+
+export type ShipPart = 'hull' | 'guns' | 'missiles' | 'engine' | 'cannon';
+/** Shared progress. Belongs to the room; everyone aboard saves a copy. */
+export interface Campaign {
+  done: StageId[];
+  /** Secret stages whose entrance has been found. */
+  found: StageId[];
+  seen: SceneId[];
+  ship: Record<ShipPart, number>;
+  difficulty: number;
+  /** Times Act 1 has been finished. */
+  loop: number;
 }
 
 export type PlayerState =
-  | 'free' | 'attack' | 'heavy' | 'dodge' | 'parry' | 'heal' | 'special' | 'thread' | 'hurt' | 'down' | 'dead';
+  | 'free' | 'attack' | 'heavy' | 'dodge' | 'parry' | 'heal' | 'special' | 'thread' | 'hurt' | 'held' | 'down' | 'dead' | 'charge' | 'beam';
 
 export interface Hit {
   damage: number;
@@ -60,18 +71,22 @@ export interface Player {
   slot: number;
   name: string;
   hero: HeroId;
+  craft: Craft;
   stats: Stats;
-  /** Currency. Dropped when the party is wiped. */
-  buttons: number;
+  scrap: number;
+  cores: number;
+  /** Numbers worked out from hero, stats, gear and ship upgrades. */
+  d: Derived;
   x: number;
   y: number;
+  /** Momentum; only craft in space keep it. */
+  vx: number;
+  vy: number;
   dx: number;
   dy: number;
-  /** Knockback velocity. */
   kx: number;
   ky: number;
   state: PlayerState;
-  /** Ticks spent in the current state. */
   t: number;
   combo: number;
   /** Increments per swing so one swing hits each enemy once. */
@@ -81,15 +96,22 @@ export interface Player {
   staminaDelay: number;
   flasks: number;
   meter: number;
+  /** Sidearm heat, 0..100. Locks the gun when it tops out. */
+  heat: number;
+  jam: boolean;
+  /** Ticks until the primary and secondary weapons can fire again. */
+  cool: number;
+  cool2: number;
   iframes: number;
-  /** Walking right now (drives the run cycle). */
   moving: boolean;
-  /** Buffered action and how long it stays valid. */
+  /** Shot requested by this step: 1 sidearm/main battery, 2 missiles. The world turns it into projectiles. */
+  fire: 0 | 1 | 2;
   queued: number;
   queuedT: number;
   prevButtons: number;
   lastSeq: number;
-  inArena: boolean;
+  /** Encounter room this player is standing in, or -1. */
+  room: number;
   bleed: number;
   revive: number;
   /** Latency allowance: ticks in which a dodge still cancels a blow that already landed. */
@@ -97,9 +119,19 @@ export interface Player {
   pending: (Hit & { t: number }) | null;
 }
 
-export type EnemyKind = 'lint' | 'baron';
+export type EnemyKind =
+  // on foot
+  | 'trooper' | 'lancer' | 'drone' | 'hound' | 'shield' | 'mortar' | 'crawler' | 'crab' | 'wraith' | 'lint'
+  // in space
+  | 'fighter' | 'bomber' | 'destroyer' | 'carrier' | 'mine' | 'platform' | 'spore' | 'turret'
+  // mini-bosses and bosses
+  | BossKind;
+export type BossKind =
+  | 'walker' | 'warden' | 'burrower' | 'loader' | 'tessaly' | 'sovereign' | 'baron'
+  | 'picket' | 'carrion' | 'leviathan' | 'noctuary' | 'lantern';
+
 export type EnemyState =
-  | 'sleep' | 'wake' | 'stalk' | 'windup' | 'active' | 'recover' | 'stagger' | 'roar' | 'dead';
+  | 'sleep' | 'wake' | 'stalk' | 'windup' | 'active' | 'recover' | 'stagger' | 'roar' | 'plead' | 'dead';
 
 export interface Enemy {
   id: number;
@@ -109,6 +141,8 @@ export interface Enemy {
   z: number;
   dx: number;
   dy: number;
+  vx: number;
+  vy: number;
   hp: number;
   maxHp: number;
   poise: number;
@@ -121,9 +155,16 @@ export interface Enemy {
   move: string;
   phase: number;
   target: number;
-  /** Ticks left being held by a taut thread. */
+  /** Ticks left being held by a taut line. */
   bound: number;
   radius: number;
+  elite: boolean;
+  /** Encounter it belongs to, or -1 for a wanderer. */
+  room: number;
+  /** Ship section: rides on this enemy at (ox, oy). */
+  parent: number;
+  ox: number;
+  oy: number;
   homeX: number;
   homeY: number;
   /** Move scratch space: landing spot, charge direction. */
@@ -131,74 +172,118 @@ export interface Enemy {
   ty: number;
   pause: number;
   /** Server only: never sent. */
-  mem: { swings: Record<number, number>; struck: number[]; cooldowns: Record<string, number>; threat: Record<number, number> };
+  mem: { swings: Record<number, number>; struck: number[]; cooldowns: Record<string, number>; threat: Record<number, number>; damage: number };
 }
 
+export type ShotKind = 'bolt' | 'orb' | 'shell' | 'missile' | 'torpedo' | 'slug' | 'lance' | 'pin' | 'shard';
 export interface Projectile {
   id: number;
-  kind: 'pin' | 'needle';
+  kind: ShotKind;
   x: number;
   y: number;
   vx: number;
   vy: number;
   r: number;
   damage: number;
-  /** Pink: can be parried. */
+  poise: number;
+  /** Magenta: can be parried. */
   pink: boolean;
-  /** 0 = enemy, otherwise the player who threw it. */
+  /** 0 = enemy, otherwise the player who fired it. */
   owner: number;
   life: number;
+  /** Radians per tick it can steer toward a target. */
+  homing: number;
+  pierce: boolean;
   hit: number[];
 }
 
-/** Expanding shockwave on the floor. */
-export interface Ring {
+/** Telegraphed area attacks. `delay` counts down first and is the warning. */
+export interface Hazard {
   id: number;
+  kind: 'ring' | 'blast' | 'beam' | 'pool';
   x: number;
   y: number;
+  /** Radius (ring, blast, pool) or half-width (beam). */
   r: number;
+  a: number;
+  len: number;
+  /** ring: growth per second; beam: radians per tick. */
   speed: number;
   max: number;
   damage: number;
   delay: number;
+  /** Original delay, so the client can draw progress. */
+  warn: number;
+  life: number;
+  owner: number;
+  /** Beams follow this enemy or player if set. */
+  from: number;
   struck: number[];
 }
 
-/** A dead player's dropped buttons. */
-export interface Grave {
+/** Things lying about: dropped scrap piles, loot, healing. */
+export interface Pickup {
   id: number;
+  kind: 'grave' | 'heal';
+  /** Only this player may take it; 0 = anyone. */
   player: number;
   x: number;
   y: number;
   amount: number;
 }
 
-export type Fight = 'none' | 'active' | 'won';
-
 export type GameEvent =
   | { e: 'swing'; x: number; y: number; a: number; range: number; half: number; big: boolean; who: number }
   | { e: 'hit'; x: number; y: number; n: number; big: boolean; id: number }
   | { e: 'ouch'; x: number; y: number; n: number; who: number }
-  | { e: 'parry'; x: number; y: number; who: number }
-  | { e: 'evade'; x: number; y: number; who: number }
-  | { e: 'dodge' | 'heal' | 'special' | 'down' | 'revived' | 'levelup'; x: number; y: number; who: number }
-  | { e: 'poof' | 'slam' | 'bonk' | 'roar' | 'pins' | 'snare' | 'pickup' | 'break' | 'whoosh'; x: number; y: number }
-  | { e: 'rest' | 'wipe' | 'fight' | 'victory' };
+  | { e: 'parry' | 'evade' | 'dodge' | 'heal' | 'special' | 'down' | 'revived' | 'levelup' | 'held' | 'freed' | 'charge' | 'cannon' | 'jam'; x: number; y: number; who: number }
+  | { e: 'shoot'; x: number; y: number; a: number; kind: ShotKind; who: number }
+  | { e: 'boom'; x: number; y: number; r: number }
+  | { e: 'poof' | 'slam' | 'bonk' | 'roar' | 'pins' | 'snare' | 'pickup' | 'break' | 'whoosh' | 'open' | 'chest' | 'ping' | 'block' | 'warp'; x: number; y: number }
+  | { e: 'loot'; x: number; y: number; who: number; name: string; rarity: number }
+  | { e: 'radio'; id: RadioId }
+  | { e: 'note'; text: string; who: number }
+  | { e: 'boss'; kind: BossKind }
+  | { e: 'rest' | 'wipe' | 'victory' | 'cleared' };
 
-export interface World {
+/** The part of the world both sides need to know what floor exists and who is locked in where. */
+export interface StageState {
+  stage: StageId;
+  /** Bitmask of cleared encounters. */
+  done: number;
+  /** Bitmask of opened secrets. */
+  open: number;
+  /** Encounter in progress, or -1. */
+  active: number;
+}
+
+export interface World extends StageState {
   tick: number;
   rng: number;
   nextId: number;
+  campaign: Campaign;
   players: Player[];
   enemies: Enemy[];
-  projectiles: Projectile[];
-  rings: Ring[];
-  graves: Grave[];
-  fight: Fight;
-  /** Boss kills in this room. Each one makes the next fight harder. */
-  loop: number;
-  /** Counts up once everyone is down. */
+  shots: Projectile[];
+  hazards: Hazard[];
+  pickups: Pickup[];
+  /** Opened chests, bitmask. */
+  chests: number;
+  /** Beacon the party last rested at. */
+  lamp: number;
+  /** Wave within the active encounter. */
+  wave: number;
+  /** Player at the wheel in space. */
+  helm: number;
+  /** Cinematic everyone is watching. The world stands still behind it. */
+  scene: { id: SceneId; t: number; ready: number[]; queue: SceneId[]; next: StageId | null } | null;
+  /** The stage's goal is met; the exit is live. */
+  complete: boolean;
   wipe: number;
-  /** Events since the last drain. */
+  /** One-off radio lines already played this mission. */
+  said: RadioId[];
+  bags: Map<number, Bag>;
+  /** Players whose bag changed since it was last sent. */
+  dirty: Set<number>;
   events: GameEvent[];
 }

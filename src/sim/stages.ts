@@ -1,0 +1,271 @@
+import type { CastId } from '../story/cast.ts';
+import type { RadioId } from '../story/radio.ts';
+import type { MusicId, SceneId } from '../story/scenes.ts';
+import type { EnemyKind } from './types.ts';
+import type { Shape } from './zone.ts';
+
+export type StageId =
+  | 'orihime' | 'harbor' | 'moon' | 'mars' | 'jupiter' | 'nightforge' | 'kharis' | 'choir' | 'gate' | 'box' | 'penelope' | 'vault';
+export type Theme = 'ship' | 'ice' | 'mars' | 'forge' | 'glass' | 'box' | 'derelict' | 'luna' | 'storm' | 'nebula' | 'rim' | 'comet';
+/** Club and battle tracks made with Strudel sit alongside the orchestral score. */
+export type TrackId = MusicId | 'club1' | 'club2' | 'club3' | 'skirmish' | 'swarm' | 'pursuit';
+
+export interface Spawn {
+  k: EnemyKind;
+  x: number;
+  y: number;
+  n?: number;
+  elite?: boolean;
+}
+export interface Room {
+  area: Shape;
+  waves: Spawn[][];
+  /** 'after': starts by itself once the previous encounter is cleared. */
+  trigger?: 'enter' | 'after';
+  radio?: RadioId;
+  music?: TrackId;
+  /** Clearing it is what the mission is for. */
+  goal?: boolean;
+  scene?: SceneId;
+}
+export interface StageDef {
+  mode: 'ground' | 'space' | 'hub';
+  title: string;
+  place: string;
+  theme: Theme;
+  level: number;
+  music: TrackId;
+  fight: TrackId;
+  /** Union of shapes. `after`: appears when that encounter is cleared. `secret`: when that secret is opened. */
+  floor: { shape: Shape; after?: number; secret?: number }[];
+  props: { kind: string; x: number; y: number; r: number }[];
+  start: { x: number; y: number };
+  lamps: { x: number; y: number }[];
+  rooms: Room[];
+  roam: Spawn[];
+  chests: { x: number; y: number; tier: number }[];
+  /** Hidden things. On foot you strike the spot; in space you fly to it. */
+  secrets: { x: number; y: number; radio?: RadioId }[];
+  exits: { x: number; y: number; to?: StageId; secret?: number }[];
+  spots?: { x: number; y: number; kind: 'helm' | 'bench' | 'crew' | 'dj' | 'trials'; who?: CastId; radio?: RadioId }[];
+  areas?: { shape: Shape; name: string; music?: TrackId }[];
+  /** Missions that must be finished first. */
+  needs: StageId[];
+  /** Only listed once found. */
+  hidden?: boolean;
+  /** Where it sits on the galaxy chart, 0..1. */
+  chart: [number, number];
+  intro?: SceneId;
+  outro?: SceneId;
+  hello?: RadioId;
+  bye?: RadioId;
+}
+
+const R = (x0: number, y0: number, x1: number, y1: number): Shape => ({ kind: 'rect', x0, y0, x1, y1 });
+const C = (x: number, y: number, r: number): Shape => ({ kind: 'circle', x, y, r });
+const s = (k: EnemyKind, x: number, y: number, n = 1, elite = false): Spawn => ({ k, x, y, n, elite });
+const p = (kind: string, x: number, y: number, r: number) => ({ kind, x, y, r });
+
+export const STAGES: Record<StageId, StageDef> = {
+  // ------------------------------------------------------------------ the ship
+  orihime: {
+    mode: 'hub', title: 'ISV Orihime', place: 'Between stars', theme: 'ship', level: 1, music: 'hub', fight: 'hub', needs: [], chart: [0, 0],
+    floor: [
+      { shape: R(-420, -900, 420, -380) }, { shape: R(-95, -420, 95, 60) }, { shape: R(-900, 0, 900, 420) },
+      { shape: R(-900, 400, -500, 900) }, { shape: R(500, 400, 900, 900) }, { shape: R(-330, 520, 330, 1160) }, { shape: R(-80, 380, 80, 560) },
+    ],
+    props: [
+      p('console', -270, -760, 46), p('console', 270, -760, 46), p('chairCommand', 0, -520, 34), p('locker', -780, 60, 30), p('locker', 780, 60, 30),
+      p('bed', -790, 760, 44), p('bed', -610, 760, 44), p('crate', 800, 800, 40), p('engine', 700, 560, 62),
+      p('speaker', -270, 580, 34), p('speaker', 270, 580, 34), p('bar', -230, 1050, 52), p('stool', -130, 980, 0), p('table', 210, 960, 40),
+    ],
+    start: { x: 0, y: 200 }, lamps: [{ x: -330, y: 200 }], rooms: [], roam: [], chests: [], secrets: [], exits: [],
+    spots: [
+      { x: 0, y: -800, kind: 'helm' }, { x: 640, y: 720, kind: 'bench' }, { x: 0, y: 1080, kind: 'dj' }, { x: 420, y: 200, kind: 'trials' },
+      { x: 90, y: -560, kind: 'crew', who: 'maro', radio: 'hubMaro' }, { x: 770, y: 660, kind: 'crew', who: 'mira', radio: 'hubMira' },
+      { x: -700, y: 640, kind: 'crew', who: 'reyes', radio: 'hubReyes' }, { x: 170, y: 760, kind: 'crew', who: 'juno', radio: 'hubJuno' },
+      { x: -560, y: 180, kind: 'crew', who: 'pip', radio: 'hubPip' },
+    ],
+    areas: [
+      { shape: R(-420, -900, 420, -380), name: 'The Bridge' }, { shape: R(-900, 400, -500, 900), name: 'Sick Bay' },
+      { shape: R(500, 400, 900, 900), name: 'Engine Workshop' }, { shape: R(-330, 520, 330, 1160), name: 'The Airlock Club', music: 'club1' },
+    ],
+    hello: 'hubFirst',
+  },
+
+  // ------------------------------------------------------------------ Act 1
+  harbor: {
+    mode: 'ground', title: 'Frozen Harbor', place: 'Earth, 412 days left', theme: 'ice', level: 1, music: 'explore', fight: 'skirmish', needs: [], chart: [0.2, 0.66],
+    floor: [
+      { shape: R(-500, 1100, 500, 1700) }, { shape: R(-120, 700, 120, 1150) }, { shape: R(-620, -50, 620, 800) },
+      { shape: R(-120, -500, 120, 0), after: 0 }, { shape: R(-750, -1000, 750, -420), after: 0 }, { shape: R(690, -860, 1120, -540), secret: 0 },
+      { shape: R(-130, -1440, 130, -950), after: 0 }, { shape: C(0, -1950, 600), after: 0 },
+      { shape: R(-120, -2900, 120, -2480), after: 1 }, { shape: R(-400, -3240, 400, -2850), after: 1 },
+    ],
+    props: [p('crate', -380, 1240, 44), p('crane', 380, 1200, 58), p('container', -430, 200, 74), p('container', 420, 480, 74), p('crate', 180, 180, 44), p('crane', -560, -860, 58), p('crate', 300, -760, 44), p('container', -120, -640, 74)],
+    start: { x: 0, y: 1560 }, lamps: [{ x: -200, y: 1420 }, { x: -600, y: -640 }],
+    rooms: [
+      { area: R(-620, -50, 620, 800), waves: [[s('hound', 0, 200, 3)], [s('trooper', -300, 60, 2), s('trooper', 300, 60), s('hound', 0, 100)]], radio: 'harborGun' },
+      { area: C(0, -1950, 600), waves: [[s('walker', 0, -2150)]], radio: 'harborWalker', music: 'boss', goal: true },
+    ],
+    roam: [s('hound', 60, 900), s('trooper', -300, -880), s('trooper', 420, -520), s('crawler', 560, -900, 2)],
+    chests: [{ x: 440, y: 1620, tier: 0 }, { x: 980, y: -700, tier: 2 }], secrets: [{ x: 745, y: -700 }],
+    exits: [{ x: 0, y: -3080 }], intro: 'prologue', outro: 'launch', hello: 'harborStart', bye: 'harborDone',
+  },
+  moon: {
+    mode: 'space', title: 'First Light', place: 'Lunar orbit', theme: 'luna', level: 2, music: 'march', fight: 'battle', needs: ['harbor'], chart: [0.23, 0.63],
+    floor: [{ shape: R(-1600, -1000, 5400, 1000) }],
+    props: [p('rock', -300, -560, 90), p('rock', 700, 520, 130), p('rock', 1900, -650, 110), p('rock', 2900, 600, 90), p('wreck', 3300, -640, 0)],
+    start: { x: -1200, y: 0 }, lamps: [{ x: -1250, y: 0 }],
+    rooms: [
+      { area: R(-700, -1000, 1500, 1000), waves: [[s('fighter', 1100, -200, 5)], [s('fighter', 1300, 300, 4), s('bomber', 1300, -300, 2)]], radio: 'moonWave' },
+      { area: R(1500, -1000, 3400, 1000), waves: [[s('destroyer', 3000, -250), s('fighter', 2900, 300, 4)], [s('destroyer', 3100, 350), s('destroyer', 3000, -400), s('bomber', 3100, 0, 2)]] },
+      { area: R(3400, -1000, 5400, 1000), waves: [[s('picket', 4900, 0), s('fighter', 4700, -400, 3)]], radio: 'moonCannon', music: 'boss', goal: true },
+    ],
+    roam: [], chests: [{ x: 3300, y: -600, tier: 1 }], secrets: [], exits: [{ x: 5150, y: 0 }], outro: 'dawn', hello: 'moonStart', bye: 'bossDown',
+  },
+  mars: {
+    mode: 'ground', title: 'The Red Relay', place: 'Mars, Valles Marineris', theme: 'mars', level: 3, music: 'explore', fight: 'skirmish', needs: ['moon'], chart: [0.27, 0.6],
+    floor: [
+      { shape: R(-450, 1300, 450, 1850) }, { shape: R(-110, 950, 110, 1360) }, { shape: C(0, 520, 560) },
+      { shape: R(420, 380, 1050, 640), after: 0 }, { shape: R(950, -150, 1650, 900), after: 0 }, { shape: R(-1050, 380, -420, 640), after: 0 }, { shape: R(-1650, -150, -950, 900), after: 0 },
+      { shape: R(-2080, 180, -1600, 560), secret: 0 },
+      { shape: R(-110, -500, 110, 40), after: 1 }, { shape: R(-620, -1000, 620, -440), after: 1 }, { shape: R(-110, -1400, 110, -940), after: 1 }, { shape: C(0, -1880, 540), after: 1 },
+      { shape: R(-260, -2750, 260, -2320), after: 2 },
+    ],
+    props: [p('dish', 0, 520, 80), p('crate', -330, 1500, 44), p('tank', 1500, 0, 66), p('container', 1150, 700, 74), p('tank', -1480, 720, 66), p('container', -1180, 40, 74), p('crate', 420, -860, 44), p('dish', -430, -760, 70)],
+    start: { x: 0, y: 1720 }, lamps: [{ x: 230, y: 1700 }, { x: 0, y: -720 }],
+    rooms: [
+      { area: C(0, 520, 560), waves: [[s('trooper', -280, 250, 2), s('trooper', 280, 250, 2)], [s('shield', 0, 180, 2), s('drone', 0, 120, 2)]], radio: 'marsShield' },
+      { area: R(950, -150, 1650, 900), waves: [[s('lancer', 1300, 100, 2), s('mortar', 1550, 380)], [s('shield', 1300, 100), s('trooper', 1360, -40, 2), s('drone', 1100, 0, 2)]] },
+      { area: C(0, -1880, 540), waves: [[s('warden', -170, -2050), s('warden', 170, -2050)]], radio: 'marsWardens', music: 'boss', goal: true },
+    ],
+    roam: [s('crawler', -1300, 500, 3), s('lancer', -1450, 200), s('mortar', -1120, 780), s('trooper', -200, -560, 2), s('hound', 350, -620, 2)],
+    chests: [{ x: 1580, y: 830, tier: 1 }, { x: -1580, y: -80, tier: 1 }, { x: -1900, y: 260, tier: 2 }],
+    secrets: [{ x: -1645, y: 370, radio: 'marsBox' }],
+    exits: [{ x: 0, y: -2640 }, { x: -1900, y: 460, to: 'box', secret: 0 }], outro: 'message', hello: 'marsStart', bye: 'marsDone',
+  },
+  jupiter: {
+    mode: 'space', title: 'Storm Anchor', place: 'Jupiter, upper cloud deck', theme: 'storm', level: 4, music: 'march', fight: 'battle', needs: ['mars'], chart: [0.33, 0.55],
+    floor: [{ shape: R(-1600, -1100, 6200, 1100) }, { shape: R(1500, 1000, 3100, 2300) }],
+    props: [p('rock', 300, -620, 120), p('wreck', 1300, 700, 0), p('wreck', 2400, 1900, 0), p('rock', 2600, -500, 140), p('rock', 1800, 1450, 100)],
+    start: { x: -1250, y: 0 }, lamps: [{ x: -1300, y: 0 }],
+    rooms: [
+      { area: R(-600, -1100, 1700, 1100), waves: [[s('bomber', 1300, -500, 3), s('fighter', 1300, 400, 4)], [s('carrier', 1450, 0), s('mine', 900, 0, 5)]] },
+      { area: R(1700, -1100, 3700, 1000), waves: [[s('platform', 2500, -700), s('platform', 2900, 650), s('destroyer', 3200, 0)], [s('destroyer', 3300, -450), s('destroyer', 3300, 450), s('fighter', 3000, 0, 5)]], radio: 'jupiterSignal' },
+      { area: R(3700, -1100, 6200, 1100), waves: [[s('carrion', 5500, 0)]], music: 'boss', goal: true, scene: 'carrionIn' },
+    ],
+    roam: [s('mine', 2100, 1500, 3), s('mine', 2700, 1700, 3)], chests: [{ x: 1300, y: 740, tier: 1 }, { x: 2900, y: 2150, tier: 2 }],
+    secrets: [{ x: 2400, y: 1880 }], exits: [{ x: 5900, y: 0 }, { x: 2400, y: 1980, to: 'penelope', secret: 0 }], outro: 'carrionOut', hello: 'jupiterStart', bye: 'bossDown',
+  },
+  nightforge: {
+    mode: 'ground', title: 'The Nightforge', place: 'Pluto, far side', theme: 'forge', level: 6, music: 'forge', fight: 'skirmish', needs: ['jupiter'], chart: [0.4, 0.48],
+    floor: [
+      { shape: R(-400, 1500, 400, 2050) }, { shape: R(-110, 1150, 110, 1560) }, { shape: R(-700, 450, 700, 1200) },
+      { shape: R(640, 700, 1100, 920), after: 0 }, { shape: R(1040, 350, 1750, 1300), after: 0 }, { shape: R(-1100, 700, -640, 920), after: 0 }, { shape: R(-1750, 350, -1040, 1300), after: 0 },
+      { shape: R(1280, 1240, 1520, 1700), secret: 0 },
+      { shape: R(-120, 0, 120, 500), after: 2 }, { shape: R(-600, -520, 600, 60), after: 2 }, { shape: R(-120, -950, 120, -460), after: 2 }, { shape: C(0, -1500, 620), after: 2 },
+      { shape: R(-120, -2450, 120, -2050), after: 3 }, { shape: R(-300, -2700, 300, -2400), after: 3 },
+    ],
+    props: [p('pillar', -400, 650, 48), p('pillar', 400, 650, 48), p('loom', 0, 820, 90), p('reactor', 1400, 780, 86), p('pillar', -1400, 500, 48), p('pillar', -1400, 1120, 48), p('loom', -300, -230, 80), p('loom', 300, -230, 80)],
+    start: { x: 0, y: 1920 }, lamps: [{ x: 220, y: 1900 }, { x: 0, y: -60 }],
+    rooms: [
+      { area: R(-700, 450, 700, 1200), waves: [[s('trooper', -500, 520, 2), s('shield', 0, 560), s('trooper', 500, 520, 2)], [s('lancer', -300, 520, 2), s('lancer', 300, 520), s('drone', 0, 500, 3)]], radio: 'forgeStart' },
+      { area: R(1040, 350, 1750, 1300), waves: [[s('mortar', 1650, 450), s('mortar', 1650, 1200), s('hound', 1400, 500, 3)], [s('shield', 1300, 500, 2), s('trooper', 1600, 500, 2), s('drone', 1400, 450, 2)]] },
+      { area: R(-1750, 350, -1040, 1300), waves: [[s('crawler', -1400, 700, 4), s('lancer', -1650, 500, 2)], [s('lancer', -1250, 520, 1, true), s('trooper', -1650, 480, 2)]] },
+      { area: C(0, -1500, 620), waves: [[s('tessaly', 0, -1720)]], radio: 'forgeVane', music: 'duel', goal: true },
+    ],
+    roam: [s('trooper', -400, -380, 2), s('lancer', 0, -420), s('trooper', 400, -380, 2)],
+    chests: [{ x: 1680, y: 820, tier: 1 }, { x: -1680, y: 1230, tier: 1 }, { x: 1400, y: 1640, tier: 3 }], secrets: [{ x: 1400, y: 1295 }],
+    exits: [{ x: 0, y: -2580 }], intro: 'forgeIn', outro: 'forgeOut', bye: 'bossDown',
+  },
+  kharis: {
+    mode: 'ground', title: 'The Glass Desert', place: 'Kharis, 340 light years out', theme: 'glass', level: 8, music: 'wonder', fight: 'skirmish', needs: ['nightforge'], chart: [0.52, 0.42],
+    floor: [
+      { shape: C(0, 1700, 460) }, { shape: R(-150, 1000, 150, 1400) }, { shape: C(0, 640, 620) },
+      { shape: R(500, 520, 1000, 780), after: 0 }, { shape: C(1450, 640, 580), after: 0 },
+      { shape: R(1300, -200, 1600, 160), after: 1 }, { shape: C(1300, -560, 480), after: 1 }, { shape: C(1950, -620, 280), secret: 0 },
+      { shape: R(500, -700, 950, -430), after: 1 }, { shape: C(0, -700, 680), after: 1 }, { shape: R(-130, -1650, 130, -1330), after: 2 }, { shape: C(0, -1850, 300), after: 2 },
+    ],
+    props: [p('crystal', -260, 1560, 50), p('crystal', 300, 1850, 60), p('crystal', -380, 500, 66), p('crystal', 350, 820, 58), p('crystal', 1700, 380, 60), p('bones', 1300, 980, 70), p('crystal', 1100, -720, 60), p('bones', 1500, -420, 60)],
+    start: { x: 0, y: 1800 }, lamps: [{ x: -200, y: 1780 }, { x: 1420, y: -640 }],
+    rooms: [
+      { area: C(0, 640, 620), waves: [[s('crab', -200, 350, 2), s('crab', 250, 350)], [s('crab', 0, 300, 2), s('crawler', 0, 900, 3)]], radio: 'glassStart' },
+      { area: C(1450, 640, 580), waves: [[s('burrower', 1450, 500)]], radio: 'glassWorm', music: 'boss' },
+      { area: C(0, -700, 680), waves: [[s('sovereign', 0, -900)]], radio: 'glassQueen', music: 'boss', goal: true },
+    ],
+    roam: [s('crab', 1200, -400, 2), s('drone', 1450, -700, 2), s('lancer', 1000, -560, 2)],
+    chests: [{ x: -330, y: 1880, tier: 1 }, { x: 1900, y: 800, tier: 1 }, { x: 2000, y: -620, tier: 3 }], secrets: [{ x: 1745, y: -590 }],
+    exits: [{ x: 0, y: -1880 }], intro: 'glassIn', outro: 'glassOut', bye: 'bossDown',
+  },
+  choir: {
+    mode: 'space', title: 'The Choir', place: 'Nebula NGC 6188', theme: 'nebula', level: 10, music: 'choir', fight: 'swarm', needs: ['kharis'], chart: [0.64, 0.38],
+    floor: [{ shape: R(-1600, -1100, 6000, 1100) }, { shape: R(1700, -2300, 3300, -1000) }],
+    props: [p('rock', 200, 600, 120), p('rock', 1500, -500, 150), p('rock', 3000, 620, 130), p('wreck', 600, -700, 0), p('rock', 2100, -1500, 90)],
+    start: { x: -1250, y: 0 }, lamps: [{ x: -1300, y: 0 }],
+    rooms: [
+      { area: R(-500, -1100, 1700, 1100), waves: [[s('spore', 1100, 0, 8)], [s('spore', 1300, -400, 5), s('spore', 1300, 400, 5), s('destroyer', 1500, 0)]], radio: 'choirStart' },
+      { area: R(1700, -1000, 3500, 1100), waves: [[s('mine', 2500, 0, 6), s('spore', 3100, 0, 6)], [s('carrier', 3200, 300), s('spore', 3100, -500, 6), s('platform', 2700, -600)]] },
+      { area: R(3500, -1100, 6000, 1100), waves: [[s('leviathan', 5200, 0)]], music: 'choir', goal: true, scene: 'choirIn' },
+    ],
+    roam: [s('spore', 2500, -1600, 4)], chests: [{ x: 600, y: -660, tier: 1 }, { x: 3100, y: -2150, tier: 2 }],
+    secrets: [{ x: 2500, y: -2050, radio: 'choirVault' }], exits: [{ x: 5700, y: 0 }, { x: 2500, y: -2120, to: 'vault', secret: 0 }], outro: 'choirOut',
+  },
+  gate: {
+    mode: 'space', title: 'The Rimward Gate', place: 'Edge of the Milky Way', theme: 'rim', level: 12, music: 'menace', fight: 'battle', needs: ['choir'], chart: [0.78, 0.3],
+    floor: [{ shape: R(-1600, -1150, 7000, 1150) }],
+    props: [p('wreck', 500, -650, 0), p('rock', 1200, 650, 110), p('wreck', 2700, 700, 0), p('rock', 3500, -860, 110)],
+    start: { x: -1250, y: 0 }, lamps: [{ x: -1300, y: 0 }, { x: 4050, y: 0 }],
+    rooms: [
+      { area: R(-500, -1150, 1900, 1150), waves: [[s('fighter', 1500, 0, 7), s('destroyer', 1700, -300)], [s('destroyer', 1700, 400), s('destroyer', 1700, -400), s('bomber', 1700, 0, 4)]], radio: 'gateStart' },
+      { area: R(1900, -1150, 3900, 1150), waves: [[s('carrier', 3600, -500), s('carrier', 3600, 500), s('mine', 2800, 0, 6)], [s('destroyer', 3500, 0, 1, true), s('platform', 2900, -700), s('platform', 2900, 700), s('fighter', 3400, 0, 6)]] },
+      { area: R(4200, -1150, 7000, 1150), waves: [[s('noctuary', 6300, 0)]], radio: 'gateCorvane', music: 'boss', goal: true },
+    ],
+    roam: [], chests: [{ x: 500, y: -610, tier: 2 }, { x: 2700, y: 740, tier: 2 }], secrets: [], exits: [{ x: 6700, y: 0 }], intro: 'gateIn', outro: 'gateOut',
+  },
+
+  // ------------------------------------------------------------------ secrets
+  box: {
+    mode: 'ground', title: 'The Sewing Box', place: 'Three inches tall', theme: 'box', level: 5, music: 'toybox', fight: 'toybox', needs: [], hidden: true, chart: [0.29, 0.74],
+    floor: [{ shape: R(-640, 760, 640, 1560) }, { shape: R(-130, -40, 130, 900) }, { shape: C(0, -640, 720) }],
+    props: [p('spool', -430, 930, 58), p('button', 420, 980, 62), p('spool', 470, 1400, 58), p('button', -480, 1420, 62)],
+    start: { x: 0, y: 1420 }, lamps: [{ x: 0, y: 1330 }],
+    rooms: [{ area: C(0, -640, 720), waves: [[s('baron', 0, -820)]], music: 'boss', goal: true }],
+    roam: [s('lint', -240, 960), s('lint', 260, 860), s('lint', 0, 520, 2), s('lint', 50, 300, 2)],
+    chests: [{ x: -560, y: 840, tier: 2 }, { x: 560, y: 1490, tier: 2 }], secrets: [], exits: [{ x: 0, y: -1220 }], intro: 'secretBox', hello: 'boxStart', bye: 'bossDown',
+  },
+  penelope: {
+    mode: 'ground', title: 'The Penelope', place: 'Adrift in the Great Red Spot', theme: 'derelict', level: 6, music: 'lament', fight: 'forge', needs: [], hidden: true, chart: [0.38, 0.68],
+    floor: [
+      { shape: R(-350, 1100, 350, 1600) }, { shape: R(-90, 700, 90, 1150) }, { shape: R(-650, 200, 650, 750) }, { shape: R(560, 380, 1100, 560) }, { shape: R(1000, 100, 1500, 850) },
+      { shape: R(-90, -300, 90, 250), after: 0 }, { shape: R(-560, -1250, 560, -250), after: 0 }, { shape: R(-250, -1750, 250, -1200), after: 1 },
+    ],
+    props: [p('pipe', -400, 480, 50), p('pipe', 420, 320, 50), p('bed', 1380, 220, 44), p('bed', 1380, 420, 44), p('crate', -420, -420, 44), p('crate', 440, -1080, 44)],
+    start: { x: 0, y: 1500 }, lamps: [{ x: 200, y: 1480 }],
+    rooms: [
+      { area: R(-650, 200, 650, 750), waves: [[s('wraith', -300, 320, 2), s('wraith', 300, 320, 2)], [s('wraith', 0, 300, 3), s('drone', 0, 260, 2)]] },
+      { area: R(-560, -1250, 560, -250), waves: [[s('loader', 0, -950), s('wraith', -350, -900, 2)]], music: 'boss', goal: true },
+    ],
+    roam: [s('wraith', 1200, 300, 2), s('wraith', 1200, 700, 2)], chests: [{ x: 1420, y: 780, tier: 2 }, { x: 0, y: -1660, tier: 3 }], secrets: [],
+    exits: [{ x: 0, y: -1500 }], intro: 'secretPenelope', outro: 'penelopeLog', hello: 'penelopeStart',
+  },
+  vault: {
+    mode: 'space', title: 'The Lit Comet', place: 'Inside a hollow comet', theme: 'comet', level: 11, music: 'wonder', fight: 'swarm', needs: [], hidden: true, chart: [0.7, 0.52],
+    floor: [{ shape: R(-1500, -900, 900, 900) }, { shape: C(1700, 0, 1250) }],
+    props: [p('crystal', -400, 500, 90), p('crystal', 300, -520, 110), p('crystal', 1700, 900, 100)],
+    start: { x: -1200, y: 0 }, lamps: [{ x: -1250, y: 0 }],
+    rooms: [
+      { area: R(-600, -900, 900, 900), waves: [[s('spore', 500, 0, 7), s('platform', 700, -500), s('platform', 700, 500)]] },
+      { area: C(1700, 0, 1250), waves: [[s('lantern', 2200, 0)]], music: 'pursuit', goal: true },
+    ],
+    roam: [], chests: [{ x: 700, y: 760, tier: 2 }, { x: 1700, y: -1080, tier: 3 }, { x: 2600, y: 600, tier: 3 }], secrets: [], exits: [{ x: 2650, y: 0 }], intro: 'secretVault', hello: 'vaultStart',
+  },
+};
+export const STAGE_IDS = Object.keys(STAGES) as StageId[];
+export const MISSIONS = STAGE_IDS.filter((id) => STAGES[id].mode !== 'hub');
+export const ACT_END: StageId = 'gate';
+
+export const unlocked = (c: { done: StageId[]; found: StageId[] }, id: StageId) => {
+  const st = STAGES[id];
+  return st.mode === 'hub' ? c.done.includes('harbor') : st.hidden ? c.found.includes(id) : st.needs.every((n) => c.done.includes(n));
+};
