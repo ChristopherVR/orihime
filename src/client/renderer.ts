@@ -1,482 +1,646 @@
-import { Application, Container, Graphics, Sprite, Text } from 'pixi.js';
-import { LINT, PLAYER, swingOf } from '../sim/data.ts';
-import { BARON_MOVES } from '../sim/enemies/baron.ts';
-import { TAU, clamp, lerp } from '../sim/math.ts';
-import type { GameEvent, Player } from '../sim/types.ts';
-import { ZONE, tautThreads } from '../sim/world.ts';
+import * as THREE from 'three';
 import type { EnemyView } from '../net/protocol.ts';
-import { BARON_FRAMES, drawBaron, type BaronAnim } from './art/baron.ts';
-import { cel, type Cel } from './art/cels.ts';
-import { GROUND, SQUASH, TABLE, drawGround } from './art/ground.ts';
-import { HERO_FRAMES, SLOT_COLORS, drawHero, type HeroAnim } from './art/hero.ts';
-import { FX_FRAMES, LINT_FRAMES, drawFx, drawLint, drawPin, drawProp, drawThrownNeedle, type FxKind, type LintAnim } from './art/props.ts';
-import { createFilm } from './film.ts';
+import { ENEMIES, PLAYER, SHIP, isBoss, swingOf } from '../sim/data.ts';
+import { BOSSES } from '../sim/enemies/bosses.ts';
+import { angleDiff, clamp, lerp } from '../sim/math.ts';
+import { STAGES, type StageId } from '../sim/stages.ts';
+import type { EnemyKind, GameEvent, Hazard, Player } from '../sim/types.ts';
+import { tautThreads } from '../sim/world.ts';
+import { envOf, inside } from '../sim/zone.ts';
+import { CAST } from '../story/cast.ts';
+import { DANGER, PARRY, slotColor } from './colors.ts';
 import type { View } from './session.ts';
+import { enemyBody, type Act, type BodyState } from './three/beasts.ts';
+import { Effects, curtain } from './three/fx.ts';
+import { BLADES, Figure3, isSoft, person, type Anim, type Outfit } from './three/people.ts';
+import { Place, moodOf } from './three/place.ts';
+import { shotModel, thing, type Thing } from './three/props.ts';
+import type { Screen } from './three/screen.ts';
+import { Lights } from './three/screen.ts';
+import { orihime, wing } from './three/ships.ts';
+import { glowSprite, type Skin } from './three/toon.ts';
 
-const INK = 0x1d1410;
-const CREAM = 0xfff3d2;
-const PINK = 0xff7fb0;
+const { PI, cos, sin, hypot, min, max, abs } = Math;
+const FOV = 28;
+const TAN = Math.tan((FOV * PI) / 360);
+const GOLD = '#ffc84a';
+const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
-/** Pick the drawing for a looping action: `hold` is ticks per drawing (5 = "on twos"). */
-const loop = (t: number, hold: number, n: number) => Math.floor(t / hold) % n;
-/** Pick the drawing for a one-shot spread over `ticks`. */
-const once = (t: number, ticks: number, n: number) => clamp(Math.floor((t / ticks) * n), 0, n - 1);
-
-function heroCel(p: Player, clock: number, back: boolean): Cel {
-  let anim: HeroAnim = 'idle';
-  let i = 0;
-  const n = (a: HeroAnim) => HERO_FRAMES[a];
-  switch (p.state) {
-    case 'free':
-      anim = p.moving ? 'run' : 'idle';
-      i = p.moving ? loop(clock, 4, n('run')) : loop(clock + p.id * 11, 6, n('idle'));
-      break;
-    case 'attack':
-    case 'heavy': {
-      const s = swingOf(p);
-      anim = p.state === 'heavy' ? 'heavy' : p.hero === 'bobbin' ? (`attack${p.combo}` as HeroAnim) : p.combo === 0 ? 'attack0' : 'attack1';
-      const wind = anim === 'heavy' ? 4 : 2;
-      const hit = anim === 'heavy' ? 1 : 2;
-      if (p.t < s.windup) i = once(p.t, s.windup, wind);
-      // Hold the strike drawing a little into recovery: impact reads better than follow-through.
-      else if (p.t < s.windup + s.active + 5) i = wind + once(p.t - s.windup, s.active + 5, hit);
-      else i = wind + hit + once(p.t - s.windup - s.active - 5, Math.max(1, s.recover - 5), 2);
-      break;
-    }
-    case 'dodge': anim = 'dodge'; i = once(p.t, PLAYER.dodge.ticks, n('dodge')); break;
-    case 'parry': anim = 'parry'; i = once(p.t, PLAYER.parry.ticks, n('parry')); break;
-    case 'heal': anim = 'heal'; i = once(p.t, PLAYER.heal.ticks, n('heal')); break;
-    case 'special': anim = 'special'; i = once(p.t, PLAYER.special.ticks, n('special')); break;
-    case 'thread': anim = 'thread'; i = loop(clock, 5, n('thread')); break;
-    case 'hurt': anim = 'hurt'; i = once(p.t, PLAYER.hurt.ticks, n('hurt')); break;
-    case 'down': anim = 'down'; i = loop(clock, 7, n('down')); break;
-    case 'dead': anim = 'dead'; break;
-  }
-  return cel(`hero:${p.hero}:${p.slot}:${back ? 'b' : 'f'}:${anim}:${i}`, { l: -170, t: -230, r: 190, b: 60 }, 1.6, (c) =>
-    drawHero(c, p.hero, p.slot, anim, i, back));
-}
-
-function baronCel(e: EnemyView, clock: number): Cel {
-  let anim: BaronAnim = 'stalk';
-  let i = 0;
-  const m = BARON_MOVES[e.move];
-  switch (e.state) {
-    case 'sleep': anim = 'sleep'; i = loop(clock, 9, 8); break;
-    case 'wake': anim = 'wake'; i = once(e.t, 100, 8); break;
-    case 'stalk': anim = 'stalk'; i = loop(clock, 6, 8); break;
-    case 'windup': anim = `${e.move}_w` as BaronAnim; i = once(e.t, m?.windup ?? 30, BARON_FRAMES[anim]); break;
-    case 'active':
-      anim = `${e.move}_a` as BaronAnim;
-      i = e.move === 'roll' || e.move === 'burst' ? loop(e.t, 4, BARON_FRAMES[anim]) : once(e.t, m?.active ?? 10, BARON_FRAMES[anim]);
-      break;
-    case 'recover':
-      // Hang on the final attack drawing for a beat before sagging.
-      if (e.t < 12 && e.move !== 'burst') { anim = `${e.move}_a` as BaronAnim; i = e.move === 'roll' ? 0 : BARON_FRAMES[anim] - 1; }
-      else { anim = 'recover'; i = loop(e.t, 8, 6); }
-      break;
-    case 'stagger': anim = 'stagger'; i = loop(e.t, 6, 8); break;
-    case 'roar': anim = 'roar'; i = e.t < 20 ? 0 : 1 + loop(e.t, 4, 5); break;
-    case 'dead': anim = 'dead'; break;
-  }
-  return cel(`baron:${e.phase}:${anim}:${i}`, { l: -330, t: -430, r: 370, b: 60 }, 1.25, (c) => drawBaron(c, anim, i, e.phase));
-}
-
-function lintCel(e: EnemyView, clock: number): Cel {
-  const anim: LintAnim = ({ sleep: 'sleep', stalk: 'hop', windup: 'windup', active: 'leap', recover: 'recover', stagger: 'stagger' } as Record<string, LintAnim>)[e.state] ?? 'sleep';
-  const i = anim === 'windup' ? once(e.t, LINT.windup, 3) : loop(clock + e.id * 7, 5, LINT_FRAMES[anim]);
-  return cel(`lint:${anim}:${i}`, { l: -60, t: -130, r: 60, b: 20 }, 1.6, (c) => drawLint(c, anim, i));
-}
-
+/** Something with a body that persists from frame to frame. */
 interface Actor {
-  sprite: Sprite;
-  flip: number;
-  back: boolean;
+  root: THREE.Group;
+  /** What it was built from; a new weapon or suit means a new model. */
+  key: string;
+  yaw: number;
   flash: number;
-  label?: Text;
-}
-interface Fx {
-  kind: FxKind;
+  /** Position last frame, for real speed. */
   x: number;
   y: number;
-  t: number;
-  hold: number;
-  scale: number;
-  sprite: Sprite;
+  vx: number;
+  vy: number;
+  seen: boolean;
+  skin?: Skin;
+  fig?: Figure3;
+  update: (dt: number) => void;
+  drop?: () => void;
 }
-interface Smear {
-  x: number;
-  y: number;
-  a: number;
-  range: number;
-  half: number;
-  big: boolean;
-  t: number;
-  color: number;
+
+/** How long each regular enemy's warning lasts, so its pose arrives exactly on time. */
+const WIND: Partial<Record<EnemyKind, number>> = {
+  trooper: 34, lancer: 40, drone: 26, hound: 30, shield: 32, mortar: 24, crawler: 34, crab: 34, wraith: 34, lint: 30, fighter: 24, bomber: 40, destroyer: 36, carrier: 60, mine: 40, platform: 34, turret: 34, spore: 34,
+};
+/** Height of the chest, where blows land and numbers appear. */
+const TALL: Partial<Record<EnemyKind, number>> = {
+  walker: 130, burrower: 110, loader: 120, sovereign: 130, baron: 110, warden: 85, tessaly: 80, hound: 30, crawler: 22, crab: 36, lint: 26, mortar: 40, drone: 55,
+};
+
+function bodyState(e: EnemyView, speed: number, aim: number): BodyState {
+  const boss = isBoss(e.kind) ? BOSSES[e.kind].moves[e.move] : undefined;
+  const [act, len]: [Act, number] = e.state === 'windup' ? ['wind', boss?.windup ?? WIND[e.kind] ?? 32] : e.state === 'active' ? ['act', boss?.active ?? 12] : e.state === 'recover' ? ['rest', boss?.recover ?? 40]
+    : e.state === 'stagger' || e.state === 'plead' ? ['stun', 60] : e.state === 'roar' || e.state === 'wake' ? ['roar', 60] : e.state === 'dead' ? ['dead', 60] : ['move', 60];
+  return { act, k: clamp(e.t / len, 0, 1), pose: boss?.pose ?? 'swing', speed, aim };
 }
+
+function heroPose(p: Player, shooting: boolean): [Anim, number] {
+  switch (p.state) {
+    case 'attack': case 'heavy': {
+      const s = swingOf(p);
+      const heavy = p.state === 'heavy';
+      if (p.t < s.windup) return [heavy ? 'heavyWind' : p.combo % 2 ? 'back' : 'wind', heavy || !(p.combo % 2) ? p.t / s.windup : 0];
+      return [heavy ? 'heavy' : s.windup > 9 && p.combo > 1 ? 'finish' : p.combo % 2 ? 'back' : 'cut', clamp((p.t - s.windup) / (s.active + s.recover * 0.5), 0, 1)];
+    }
+    case 'dodge': return ['dodge', p.t / PLAYER.dodge.ticks];
+    case 'parry': return ['parry', p.t / PLAYER.parry.ticks];
+    case 'heal': return ['heal', p.t / PLAYER.heal.ticks];
+    case 'special': return ['special', p.t / PLAYER.special.ticks];
+    case 'thread': return ['thread', 0];
+    case 'hurt': return ['hurt', p.t / PLAYER.hurt.ticks];
+    case 'held': return ['held', 0];
+    case 'down': return ['down', 0];
+    case 'dead': return ['dead', 1];
+    default: return [shooting ? 'aim' : 'idle', 0];
+  }
+}
+const OUTFIT: Record<string, Outfit> = { jacket: 'uniform', plate: 'plate', fieldcoat: 'coat', voidsuit: 'void' };
 
 export class Renderer {
-  readonly app = new Application();
-  private readonly world = new Container();
-  private readonly floor = new Graphics();
-  private readonly things = new Container();
-  private readonly air = new Graphics();
-  private readonly sparks = new Container();
-  private readonly film = createFilm();
+  readonly screen: Screen;
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(FOV, 1, 20, 12000);
+  private readonly lights = new Lights(900);
+  private readonly place = new Place();
+  private readonly fx = new Effects();
   private readonly actors = new Map<string, Actor>();
-  private readonly seen = new Set<string>();
-  private readonly cam = { x: ZONE.lamp.x, y: ZONE.lamp.y - 100, zoom: 1, ready: false };
-  private fx: Fx[] = [];
-  private smears: Smear[] = [];
+  private readonly cam = { x: 0, z: 0, h: 800, pitch: 0.88, ready: false };
+  private fence: { key: string; mesh: THREE.Mesh } | null = null;
+  private stage: StageId | null = null;
   private shake = 0;
+  private stop = 0;
   private clock = 0;
+  private black = 1;
+  /** Ticks since each player last fired, for the aiming pose. */
+  private readonly fired = new Map<number, number>();
+  /** Crew member currently on the radio, so the one standing here moves their mouth. */
+  talking: string | null = null;
 
-  async init(host: HTMLElement): Promise<void> {
-    await this.app.init({
-      resizeTo: window, background: TABLE, preference: 'webgl', antialias: true,
-      autoDensity: true, resolution: Math.min(2, window.devicePixelRatio || 1), autoStart: false,
-    });
-    host.append(this.app.canvas);
-    await Promise.all([document.fonts.load('44px Ranchers'), document.fonts.load('44px Limelight')]);
-    const ground = cel('ground', GROUND, 1.25, (c) => drawGround(c, ZONE));
-    const g = new Sprite(ground.texture);
-    g.position.set(GROUND.l, GROUND.t);
-    g.scale.set(ground.scale);
-    this.things.sortableChildren = true;
-    // The film filter only sees what is drawn, so the endless tabletop has to be drawn too.
-    const table = new Graphics().rect(-6000, -6000, 12000, 12000).fill(TABLE);
-    this.world.addChild(table, g, this.floor, this.things, this.air, this.sparks);
-    this.app.stage.addChild(this.world);
-    this.app.stage.filters = [this.film.filter];
-    this.app.stage.filterArea = this.app.screen;
+  constructor(screen: Screen) {
+    this.screen = screen;
+    this.scene.add(this.lights.root, this.place.root, this.fx.root);
   }
 
-  /** Where a floor point lands on the page, for mouse aiming. */
-  toScreen(x: number, y: number): { x: number; y: number } {
-    const { width, height } = this.app.screen;
-    return { x: width / 2 + (x - this.cam.x) * this.cam.zoom, y: height / 2 + (y * SQUASH - this.cam.y) * this.cam.zoom };
-  }
+  // ---- mapping between page and world
 
-  private spark(kind: FxKind, x: number, y: number, scale = 1, hold = 3): void {
-    const sprite = new Sprite();
-    this.sparks.addChild(sprite);
-    this.fx.push({ kind, x, y, t: 0, hold, scale, sprite });
+  /** World point under a page position. */
+  groundAt(px: number, py: number): { x: number; y: number } {
+    const ray = V((px / innerWidth) * 2 - 1, 1 - (py / innerHeight) * 2, 0.5).unproject(this.camera).sub(this.camera.position);
+    const h = this.stage && STAGES[this.stage].mode === 'space' ? 0 : 32;
+    const k = ray.y < -0.001 ? (h - this.camera.position.y) / ray.y : 3000;
+    return { x: this.camera.position.x + ray.x * k, y: this.camera.position.z + ray.z * k };
   }
+  /** Page position of a world point, and whether it is in view. */
+  toScreen(x: number, y: number, h = 0): { x: number; y: number; seen: boolean } {
+    const p = V(x, h, y).project(this.camera);
+    return { x: ((p.x + 1) / 2) * innerWidth, y: ((1 - p.y) / 2) * innerHeight, seen: abs(p.x) < 0.94 && abs(p.y) < 0.9 && p.z < 1 };
+  }
+  /** -1..1 across the picture, for stereo. */
+  pan = (x: number) => clamp((x - this.cam.x) / (this.cam.h * this.screen.aspect * 0.5), -1, 1);
+
+  // ---- events
 
   react(e: GameEvent, view: View): void {
-    const colorOf = (who: number) => Number(`0x${SLOT_COLORS[view.players.find((p) => p.id === who)?.slot ?? 0]!.slice(1)}`);
-    const y = 'y' in e ? e.y * SQUASH : 0;
+    const { fx } = this;
+    const space = STAGES[view.stage].mode === 'space';
+    const who = (id: number) => view.players.find((p) => p.id === id);
+    const hue = (id: number) => slotColor(who(id)?.slot ?? 0);
     const flash = (key: string) => {
       const a = this.actors.get(key);
-      if (a) a.flash = 6;
+      if (a) a.flash = 1;
+    };
+    const punch = (shake: number, blur = 0) => {
+      this.shake = max(this.shake, shake);
+      const u = this.screen.finish.uniforms.uPunch!;
+      u.value = max(u.value as number, blur);
     };
     switch (e.e) {
-      case 'swing': this.smears.push({ ...e, t: 0, color: colorOf(e.who) }); break;
+      case 'swing': {
+        const p = who(e.who);
+        const color = p ? BLADES[p.d.glow] ?? BLADES[0]! : '#ffd0a0';
+        const flip = p && p.state === 'attack' && p.combo % 2 ? -1 : 1;
+        fx.slash({ x: e.x, z: e.y, y: 40, a: e.a, r: e.range * 1.08, half: min(2.9, e.half + 0.5), color, glow: 1.5 }, e.big ? 0.26 : 0.17, flip * (e.big ? 0.28 : 0.16));
+        if (e.big) punch(3);
+        break;
+      }
       case 'hit': {
-        const big = view.enemies.find((o) => o.id === e.id)?.kind === 'baron';
-        const spread = big ? 60 : 14;
-        this.spark('pow', e.x + (Math.random() - 0.5) * spread, y - (big ? 90 : 30) + (Math.random() - 0.5) * spread, e.big ? 1.25 : 0.7);
+        const foe = view.enemies.find((o) => o.id === e.id);
+        const boss = !!foe && isBoss(foe.kind);
+        const y = space ? 14 : foe ? min(150, TALL[foe.kind] ?? 60) : 50;
+        const a = foe ? Math.atan2(foe.y - e.y, foe.x - e.x) : 0;
+        fx.spark('star', e.x, y, e.y, { size: e.big ? 210 : 110, to: 0.5, life: e.big ? 0.13 : 0.09, glow: 2.2, color: '#fff0c8' });
+        fx.spark('streak', e.x, y, e.y, { n: e.big ? 9 : 4, size: e.big ? 110 : 70, life: 0.2, speed: e.big ? 700 : 480, dir: a, cone: 2.4, color: '#ffd88a', glow: 2 });
+        fx.spark('dot', e.x, y, e.y, { n: e.big ? 9 : 3, size: 13, life: 0.5, speed: 300, color: '#ffb45a', glow: 2.4, pull: space ? 0 : 700, drag: 1.5 });
+        fx.number(String(Math.round(e.n)), e.x, y + (boss ? 60 : 40), e.y, e.big ? '#ffd23a' : '#ffffff', (e.big ? 58 : 36) * (space ? 1.5 : 1));
         flash(`e${e.id}`);
-        this.shake = Math.max(this.shake, e.big ? 7 : 2.5);
+        punch(e.big ? 8 : 2, e.big ? 0.25 : 0);
+        this.stop = max(this.stop, e.big ? 0.075 : 0.025);
         break;
       }
       case 'ouch':
-        this.spark('pow', e.x, y - 60, 0.9);
+        fx.spark('star', e.x, 55, e.y, { size: 190, to: 0.6, life: 0.13, glow: 2, color: '#ff8a6a' });
+        fx.spark('streak', e.x, 55, e.y, { n: 7, size: 80, life: 0.22, speed: 520, color: '#ff6a4a', glow: 2 });
+        fx.number(String(Math.round(e.n)), e.x, 130, e.y, '#ff6a5a', space ? 66 : 44);
         flash(`p${e.who}`);
-        this.shake = Math.max(this.shake, 9);
-        this.film.uniforms.uPunch = 0.6;
+        punch(11, 0.6);
+        this.stop = max(this.stop, 0.06);
         break;
       case 'parry':
-        this.spark('spark', e.x, y - 80, 1.5, 4);
-        for (let i = 0; i < 5; i++) this.spark('star', e.x + Math.cos(i * 1.26) * 58, y - 80 + Math.sin(i * 1.26) * 44, 0.8, 4);
-        this.shake = Math.max(this.shake, 5);
+        fx.spark('star', e.x, 60, e.y, { size: 420, to: 0.4, life: 0.2, glow: 2.6, color: '#ffd0ea' });
+        fx.spark('streak', e.x, 60, e.y, { n: 16, size: 130, life: 0.32, speed: 900, color: PARRY, glow: 2.4 });
+        fx.shock(e.x, 40, e.y, 190, PARRY);
+        fx.light(e.x, 40, e.y, '#ff8ad0', 2);
+        punch(7, 0.5);
+        this.stop = max(this.stop, 0.11);
         break;
-      case 'evade': this.spark('star', e.x, y - 90, 0.6); break;
-      case 'dodge': this.spark('puff', e.x, y - 6, 0.55); break;
-      case 'heal': case 'revived': case 'levelup':
-        for (let i = 0; i < 7; i++) this.spark('star', e.x + Math.cos(i * 0.9) * 44, y - 20 - i * 17, 0.8, 5);
+      case 'evade': fx.shock(e.x, 30, e.y, 95, hue(e.who), 0.25); break;
+      case 'dodge': if (!space) fx.spark('smoke', e.x, 10, e.y, { n: 4, size: 26, to: 2, life: 0.4, speed: 90, flat: true, color: '#e8e2f0', alpha: 0.8 }); break;
+      case 'heal': case 'revived': case 'levelup': case 'freed':
+        fx.spark('dot', e.x, 20, e.y, { n: 18, size: 20, life: 0.9, speed: 70, up: 150, jitter: 60, color: e.e === 'levelup' ? GOLD : '#6affb0', glow: 2.4, drag: 1 });
+        fx.shock(e.x, 4, e.y, 130, e.e === 'levelup' ? GOLD : '#6affb0', 0.5);
         break;
-      case 'poof': this.spark('puff', e.x, y - 30, 1.5, 4); break;
-      case 'down': this.spark('puff', e.x, y - 20, 1); break;
+      case 'special': fx.spark('star', e.x, 60, e.y, { size: 260, life: 0.18, glow: 2, color: hue(e.who) }); fx.light(e.x, 40, e.y, hue(e.who), 1.5); punch(6); break;
+      case 'down': case 'poof':
+        fx.spark('smoke', e.x, 40, e.y, { n: 8, size: 46, to: 1.9, life: 0.55, speed: 170, color: e.e === 'down' ? '#ffb0a0' : '#d8ccec', up: 40 });
+        fx.spark('dot', e.x, 40, e.y, { n: 9, size: 14, life: 0.7, speed: 260, color: '#ffc06a', glow: 2.2, pull: 400 });
+        break;
+      case 'jam': fx.spark('smoke', e.x + 20, 74, e.y, { n: 4, size: 20, to: 2, life: 0.5, speed: 40, up: 70, color: '#ffffff', alpha: 0.7 }); break;
+      case 'charge': fx.light(e.x, 20, e.y, GOLD, 1); break;
+      case 'cannon': punch(26, 1); fx.light(e.x, 20, e.y, '#ffe0a0', 4); break;
+      case 'shoot': {
+        this.fired.set(e.who, this.clock);
+        const reach = space ? 40 : 44;
+        const y = space ? 8 : 62;
+        fx.spark('star', e.x + cos(e.a) * reach, y, e.y + sin(e.a) * reach, { size: e.kind === 'shell' ? 170 : 74, to: 0.4, life: 0.07, glow: 2.2, color: e.who ? '#c8f0ff' : '#ffd08a' });
+        if (e.kind === 'shell' && e.who) { punch(4); fx.spark('smoke', e.x + cos(e.a) * 60, 10, e.y + sin(e.a) * 60, { n: 3, size: 34, to: 2, life: 0.4, speed: 80, dir: e.a, cone: 0.6, color: '#e8e4f4', alpha: 0.7 }); }
+        break;
+      }
+      case 'boom': fx.boom(e.x, space ? 4 : 34, e.y, e.r); punch(clamp(e.r / 9, 5, 22), clamp(e.r / 260, 0.1, 0.9)); break;
       case 'slam':
-        this.shake = 20;
-        this.film.uniforms.uPunch = 1;
-        for (let i = 0; i < 10; i++) this.spark('puff', e.x + Math.cos(i * 0.63) * 135, y + Math.sin(i * 0.63) * 95, 1.1, 4);
+        fx.shock(e.x, 3, e.y, 230, '#ffe0b0', 0.4);
+        fx.spark('smoke', e.x, 12, e.y, { n: 14, size: 60, to: 1.9, life: 0.6, speed: 420, flat: true, color: '#dccfe0', drag: 5 });
+        punch(20, 0.7);
+        this.stop = max(this.stop, 0.05);
         break;
       case 'bonk': case 'break':
-        this.shake = Math.max(this.shake, 14);
-        this.film.uniforms.uPunch = 0.8;
-        this.spark('pow', e.x, y - 120, 2.4, 5);
+        fx.spark('star', e.x, 110, e.y, { size: 520, to: 0.5, life: 0.22, glow: 2.4, color: '#fff0b0' });
+        fx.spark('streak', e.x, 100, e.y, { n: 18, size: 170, life: 0.4, speed: 1100, color: GOLD, glow: 2.2 });
+        punch(16, 0.9);
+        this.stop = max(this.stop, 0.16);
         break;
-      case 'roar': this.shake = 24; this.film.uniforms.uPunch = 1; break;
-      case 'pins': this.spark('puff', e.x, y - 110, 1.1); break;
-      case 'snare': this.spark('spark', e.x, y - 40, 1); break;
-      case 'pickup': this.spark('star', e.x, y - 20, 1.2, 5); break;
+      case 'roar': fx.shock(e.x, 60, e.y, 620, '#ffffff', 0.6); punch(20, 1); break;
+      case 'snare': fx.spark('streak', e.x, 50, e.y, { n: 6, size: 90, life: 0.25, speed: 500, color: '#c8f4ff', glow: 2 }); break;
+      case 'pickup': fx.spark('dot', e.x, 30, e.y, { n: 10, size: 18, life: 0.6, speed: 80, up: 140, color: GOLD, glow: 2.4 }); break;
+      case 'chest': fx.spark('dot', e.x, 30, e.y, { n: 24, size: 20, life: 0.9, speed: 150, up: 260, color: GOLD, glow: 2.6, pull: 420, drag: 1 }); fx.light(e.x, 20, e.y, GOLD, 1.4); break;
+      case 'open': fx.boom(e.x, 40, e.y, 110, '#ffd08a'); punch(16, 0.4); break;
+      case 'warp':
+        fx.spark('dot', e.x, 10, e.y, { size: 190, to: 0.1, life: 0.3, color: '#b88aff', glow: 2 });
+        fx.shock(e.x, 6, e.y, 110, '#c89aff', 0.35);
+        break;
+      case 'block': fx.spark('streak', e.x, 55, e.y, { n: 5, size: 60, life: 0.18, speed: 420, color: '#a8d8ff', glow: 2 }); break;
+      case 'loot': if (who(e.who)) fx.number(e.name, e.x, 120, e.y, ['#dfe6f4', '#8affb8', '#8ab8ff', '#ffc04a', '#f0a0ff'][e.rarity] ?? '#fff', space ? 52 : 30); break;
       default: break;
     }
   }
 
-  private actor(key: string, c: Cel, x: number, y: number, lift = 0): Actor {
+  // ---- actors
+
+  private actor(key: string, make: string, x: number, y: number, build: (a: Actor) => void): Actor {
     let a = this.actors.get(key);
-    if (!a) {
-      a = { sprite: new Sprite(), flip: 1, back: false, flash: 0 };
-      this.actors.set(key, a);
-      this.things.addChild(a.sprite);
+    if (a && a.key !== make) {
+      this.drop(key, a);
+      a = undefined;
     }
-    this.seen.add(key);
-    a.sprite.texture = c.texture;
-    a.sprite.anchor.set(c.anchor.x, c.anchor.y);
-    a.sprite.scale.set(c.scale * a.flip, c.scale);
-    a.sprite.position.set(x, y * SQUASH - lift);
-    a.sprite.zIndex = y;
-    a.sprite.alpha = 1;
-    a.sprite.rotation = 0;
-    a.sprite.tint = 0xffffff;
+    if (!a) {
+      a = { root: new THREE.Group(), key: make, yaw: 0, flash: 0, x, y, vx: 0, vy: 0, seen: true, update: () => {} };
+      build(a);
+      this.actors.set(key, a);
+      this.scene.add(a.root);
+    }
+    a.seen = true;
     return a;
   }
-
-  private shadow(x: number, y: number, r: number, alpha = 0.3): void {
-    this.floor.ellipse(x, y * SQUASH, r, r * 0.42).fill({ color: 0x2a1018, alpha });
+  private drop(key: string, a: Actor): void {
+    a.root.removeFromParent();
+    a.drop?.();
+    this.actors.delete(key);
+  }
+  /** Move an actor and learn how fast it is really going. */
+  private go(a: Actor, x: number, y: number, h: number, dt: number): void {
+    if (dt > 0) {
+      const k = 1 - Math.exp(-dt * 14);
+      a.vx = lerp(a.vx, clamp((x - a.x) / dt, -1200, 1200), k);
+      a.vy = lerp(a.vy, clamp((y - a.y) / dt, -1200, 1200), k);
+    }
+    [a.x, a.y] = [x, y];
+    a.root.position.set(x, h, y);
+  }
+  private static turn(a: Actor, to: number, dt: number, rate: number): void {
+    a.yaw += angleDiff(a.yaw, to) * (1 - Math.exp(-dt * rate));
+    a.root.rotation.y = -a.yaw;
+  }
+  private static tint(a: Actor, dt: number, color: [number, number, number]): void {
+    a.flash = max(0, a.flash - dt * 8);
+    const k = a.flash ** 2;
+    a.skin?.flash.value.setRGB(color[0] * k, color[1] * k, color[2] * k);
   }
 
-  private slice(x: number, y: number, a: number, range: number, half: number, color: number, alpha: number, rim: number): void {
-    const pts: number[] = half < 3 ? [x, y * SQUASH] : [];
-    for (let i = 0; i <= 20; i++) {
-      const q = a - half + (i / 20) * half * 2;
-      pts.push(x + Math.cos(q) * range, (y + Math.sin(q) * range) * SQUASH);
+  private player(p: Player, view: View, mine: boolean, dt: number, pose: number): void {
+    const color = slotColor(p.slot);
+    const { fx } = this;
+    const aim = Math.atan2(p.dy, p.dx);
+    const t = this.clock;
+    const blink = p.iframes > 0 && p.state !== 'dodge' && Math.floor(t * 15) % 2 === 0;
+    if (p.craft === 'foot') {
+      const make = `${p.hero}:${p.d.weapon}:${p.d.gunKind}:${p.d.suit}:${p.d.glow}:${p.slot}`;
+      const a = this.actor(`p${p.id}`, make, p.x, p.y, (o) => {
+        const f = new Figure3({ look: CAST[p.hero].look, outfit: OUTFIT[p.d.suit] ?? 'uniform', arm: p.d.weapon, gun: p.d.gunKind, glow: p.d.glow, scarf: color, soft: isSoft(p.hero) });
+        o.root.add(f.root);
+        [o.fig, o.skin, o.yaw, o.drop] = [f, f.skin, aim, () => f.dispose()];
+      });
+      this.go(a, p.x, p.y, 0, dt);
+      const speed = hypot(a.vx, a.vy);
+      const shooting = t - (this.fired.get(p.id) ?? -9) < 0.45;
+      const [anim, k] = heroPose(p, shooting);
+      const move = speed > 40 && (p.state === 'free' || p.state === 'thread') ? Math.atan2(a.vy, a.vx) : aim;
+      // Run where you are going; square up to the aim when shooting or fighting.
+      const face = p.state === 'dodge' ? Math.atan2(p.dy, p.dx) : anim === 'idle' && speed > 40 ? aim + clamp(angleDiff(aim, move), -1.1, 1.1) : aim;
+      Renderer.turn(a, face, dt, p.state === 'attack' || p.state === 'heavy' ? 40 : 18);
+      a.fig!.play(anim, k, t, pose, speed > 30 && p.state !== 'dead' ? min(1, speed / 210) * (cos(angleDiff(a.yaw, move)) < -0.2 ? -1 : 1) : 0);
+      a.fig!.setMood(p.state === 'down' || p.state === 'dead' ? 'shut' : ['attack', 'heavy', 'special', 'parry'].includes(p.state) ? 'angry' : 'open');
+      Renderer.tint(a, dt, [1.5, 0.3, 0.2]);
+      if (blink) a.skin!.flash.value.setRGB(0.2, 0.2, 0.26);
+      if (p.jam) fx.spark('smoke', p.x + p.dx * 26, 66, p.y + p.dy * 26, Math.random() < 0.2 ? { size: 12, to: 2, life: 0.4, up: 60, color: '#ffffff', alpha: 0.5 } : { n: 0 });
+      if (p.state === 'heal' && Math.random() < 0.4) fx.spark('dot', p.x, 30, p.y, { size: 14, life: 0.6, up: 120, jitter: 60, color: '#6affb0', glow: 2 });
+      if (p.state === 'parry' && p.t < PLAYER.parry.to) fx.decal('ring', { x: p.x, z: p.y, y: 45, r: 52, color: '#9fe6ff', glow: 1.6, alpha: 0.8 });
+    } else {
+      const ship = p.craft === 'ship';
+      const a = this.actor(`p${p.id}`, `${p.craft}:${p.slot}`, p.x, p.y, (o) => {
+        const c = ship ? orihime() : wing(color);
+        if (ship) c.root.scale.setScalar(1.05);
+        o.root.add(c.root);
+        [o.skin, o.yaw] = [c.skin, 0];
+        o.update = () => {};
+        o.root.userData.pose = c.pose;
+        if (ship) {
+          const g = glowSprite('#ffd88a', 1, 2.2);
+          g.name = 'bow';
+          g.position.set(SHIP.half + 14, 4, 0);
+          o.root.add(g);
+        }
+      });
+      this.go(a, p.x, p.y, sin(t * 1.3 + p.id) * 4, dt);
+      const speed = hypot(a.vx, a.vy);
+      const firing = p.state === 'charge' || p.state === 'beam';
+      const limp = p.state === 'down' || p.state === 'dead';
+      if (ship) {
+        const heading = firing ? aim : (abs(a.vx) > 50 ? a.vx < 0 : cos(a.yaw) < 0) ? PI - clamp(a.vy / 900, -0.3, 0.3) : clamp(a.vy / 900, -0.3, 0.3);
+        Renderer.turn(a, heading, dt, firing ? 9 : 3.2);
+        a.root.rotation.x = 0;
+        a.root.children[0]!.rotation.x = clamp(a.vy / 1500, -0.22, 0.22) + (p.state === 'dodge' ? sin((p.t / SHIP.burn.ticks) * PI) * 0.7 : 0) + (limp ? 0.5 : 0);
+        const charge = p.state === 'charge' ? clamp(p.t / SHIP.charge, 0, 1) : p.state === 'beam' ? 1 : 0;
+        const bow = a.root.getObjectByName('bow')!;
+        bow.visible = charge > 0;
+        bow.scale.setScalar(30 + charge * 230 + sin(t * 50) * 14 * charge);
+        if (p.state === 'charge') {
+          const [bx, by] = [p.x + p.dx * (SHIP.half + 14), p.y + p.dy * (SHIP.half + 14)];
+          // Light streams into the bow.
+          const q = Math.random() * PI * 2;
+          const r = 120 + Math.random() * 120;
+          fx.spark('streak', bx + cos(q) * r, 6, by + sin(q) * r, { size: 90, life: 0.24, speed: r * 5, dir: q + PI, cone: 0.02, flat: true, color: GOLD, glow: 2, drag: 0 });
+          fx.decal('lane', { x: p.x, z: p.y, y: -2, a: aim, r: SHIP.beamWidth, len: SHIP.beamLen, k: charge, color: GOLD, alpha: 0.4 });
+        }
+        if (p.state === 'parry' && p.t < SHIP.screen.to) fx.decal('pool', { x: p.x, z: p.y, r: SHIP.screen.radius, color: '#8fe6ff', glow: 1.4, alpha: 0.8 });
+      } else {
+        const turn = angleDiff(a.yaw, aim);
+        Renderer.turn(a, aim, dt, 16);
+        a.root.children[0]!.rotation.x = p.state === 'dodge' ? (p.t / 24) * PI * 2 : lerp(a.root.children[0]!.rotation.x % (PI * 2), clamp(turn * 1.4, -0.9, 0.9) + (limp ? sin(t * 9) : 0), min(1, dt * 9));
+        if (p.state === 'parry') fx.decal('ring', { x: p.x, z: p.y, r: 60, color: '#9fe6ff', glow: 1.6 });
+      }
+      (a.root.userData.pose as ReturnType<typeof orihime>['pose'])(t, { thrust: limp ? 0 : clamp(0.35 + speed / 420 + (p.state === 'dodge' ? 0.6 : 0), 0, 1.4), power: firing ? 1 : 0.1, aim: aim - a.yaw, limp });
+      Renderer.tint(a, dt, [1.5, 0.3, 0.2]);
+      if (blink) a.skin!.flash.value.setRGB(0.14, 0.14, 0.2);
+      if (limp && Math.random() < 0.5) fx.spark('smoke', p.x, 20, p.y, { size: 34, to: 2, life: 0.8, up: 60, jitter: 60, color: '#5a4a6a' });
+      a.root.visible = p.state !== 'dead';
     }
-    this.floor.poly(pts).fill({ color, alpha }).stroke({ color: INK, alpha: rim, width: 5, join: 'round' });
-  }
-
-  private frameCamera(view: View, mine: number[], dt: number): void {
-    const own = view.players.filter((p) => mine.includes(p.id) && p.state !== 'dead');
-    const focus = own.length ? own : view.players.filter((p) => p.state !== 'dead');
-    if (focus.length) {
-      const boss = view.fight === 'active' ? view.enemies.find((e) => e.kind === 'baron') : undefined;
-      const pts = [...focus.map((p) => ({ x: p.x, y: p.y * SQUASH })), ...(boss ? [{ x: boss.x, y: boss.y * SQUASH - 80 }] : [])];
-      const [x0, x1] = [Math.min(...pts.map((p) => p.x)), Math.max(...pts.map((p) => p.x))];
-      const [y0, y1] = [Math.min(...pts.map((p) => p.y)), Math.max(...pts.map((p) => p.y))];
-      const { width, height } = this.app.screen;
-      const near = Math.max(height / 860, width / 2000);
-      const zoom = clamp(Math.min(width / (x1 - x0 + 520), height / (y1 - y0 + 460)), near * 0.55, near);
-      const px = focus.reduce((s, p) => s + p.x, 0) / focus.length;
-      const py = focus.reduce((s, p) => s + p.y * SQUASH, 0) / focus.length;
-      const pull = boss ? 0.42 : 0;
-      const tx = focus.length > 1 ? (x0 + x1) / 2 : lerp(px, boss?.x ?? px, pull);
-      const ty = (focus.length > 1 ? (y0 + y1) / 2 : lerp(py, (boss?.y ?? 0) * SQUASH, pull)) - 45;
-      const k = this.cam.ready ? 1 - Math.exp(-dt * 5) : 1;
-      this.cam.x = lerp(this.cam.x, tx, k);
-      this.cam.y = lerp(this.cam.y, ty, k);
-      this.cam.zoom = lerp(this.cam.zoom, zoom, this.cam.ready ? 1 - Math.exp(-dt * 2.5) : 1);
-      this.cam.ready = true;
+    // Rings, names, rescue dials
+    const big = p.craft === 'ship' ? 135 : 34;
+    const y = p.craft === 'foot' ? 2 : -14;
+    if (p.state !== 'dead') {
+      fx.decal('marker', { x: p.x, z: p.y, y, a: aim, r: big, color, alpha: mine ? 0.95 : 0.55, glow: 1.2 });
+      // The same ring, faint, through anything standing in front of you.
+      if (mine) fx.decal('marker', { x: p.x, z: p.y, y, a: aim, r: big, color, alpha: 0.28, over: true });
     }
-    this.shake *= Math.exp(-dt * 9);
-    const jolt = () => (Math.random() - 0.5) * this.shake * 1.4;
-    const { width, height } = this.app.screen;
-    this.world.scale.set(this.cam.zoom);
-    this.world.position.set(width / 2 - this.cam.x * this.cam.zoom + jolt(), height / 2 - this.cam.y * this.cam.zoom + jolt());
-  }
-
-  private drawEnemy(e: EnemyView, view: View): void {
-    const big = e.kind === 'baron';
-    const c = big ? baronCel(e, this.clock) : lintCel(e, this.clock);
-    const a = this.actor(`e${e.id}`, c, e.x, e.y, e.z);
-    // Turning mid-swing would mirror the needle, so only flip between attacks.
-    if (Math.abs(e.dx) > 0.12 && e.state !== 'active' && e.state !== 'recover') a.flip = Math.sign(e.dx);
-    const punch = a.flash > 0 ? 1.05 : 1;
-    a.sprite.scale.set(c.scale * a.flip * punch, c.scale / punch);
-    if (a.flash > 0) a.sprite.tint = 0xffb59a;
-    if (e.bound > 0) a.sprite.tint = 0xd9e6ff;
-    this.shadow(e.x, e.y, (big ? 116 : 30) * (1 - e.z / 700), big && e.z > 0 ? 0.5 : 0.3);
-    if (!big) return;
-    // Never lose track of yourself behind the big fellow.
-    const hiding = view.players.some((p) => p.state !== 'dead' && p.y < e.y && e.y - p.y < 260 && Math.abs(p.x - e.x) < 120);
-    if (hiding && e.state !== 'dead') a.sprite.alpha = 0.6;
-    const m = BARON_MOVES[e.move];
-    if (e.state === 'windup' && m?.tell) {
-      const k = clamp(e.t / m.windup, 0, 1);
-      this.slice(e.x, e.y, Math.atan2(e.dy, e.dx), m.tell.range, m.tell.half, m.tell.pink ? PINK : 0xc23a2a, 0.1 + k * 0.26, 0.25 + k * 0.5);
-    }
-    if (e.state === 'active' && m?.tell && e.move !== 'roll' && e.t < 10) {
-      this.slice(e.x, e.y, Math.atan2(e.dy, e.dx), m.tell.range, m.tell.half, CREAM, 0.7 - e.t * 0.06, 0.8);
-    }
-    if (e.state === 'active' && e.move === 'slam' && e.z > 0) {
-      this.floor.ellipse(e.tx, e.ty * SQUASH, 165, 165 * SQUASH).fill({ color: 0xc23a2a, alpha: 0.2 }).stroke({ color: INK, width: 5, alpha: 0.7 });
-    }
-  }
-
-  private drawPlayer(p: Player, mine: boolean, online: boolean): void {
-    const old = this.actors.get(`p${p.id}`);
-    const back = p.dy < (old?.back ? -0.4 : -0.6);
-    const a = this.actor(`p${p.id}`, heroCel(p, this.clock, back), p.x, p.y);
-    a.back = back;
-    if (Math.abs(p.dx) > 0.15) a.flip = Math.sign(p.dx);
-    const color = Number(`0x${SLOT_COLORS[p.slot]!.slice(1)}`);
-    if (a.flash > 0) a.sprite.tint = 0xff8f7a;
-    else if (p.iframes > 0 && p.state !== 'dodge' && Math.floor(this.clock / 4) % 2) a.sprite.alpha = 0.45;
-    if (p.state === 'dead') a.sprite.alpha = 0.5;
-    this.shadow(p.x, p.y, 28);
-    this.floor.ellipse(p.x, p.y * SQUASH, 34, 34 * SQUASH).stroke({ color, width: 4, alpha: mine ? 0.95 : 0.5 });
-    if (mine && p.state !== 'dead' && p.state !== 'down') {
-      const [nx, ny] = [-p.dy, p.dx];
-      const at = (f: number, s: number) => [p.x + p.dx * f + nx * s, (p.y + p.dy * f + ny * s) * SQUASH] as const;
-      this.floor.poly([...at(62, 0), ...at(44, 11), ...at(44, -11)]).fill(color).stroke({ color: INK, width: 3 });
-    }
+    const high = p.craft === 'foot' ? 165 : 80;
+    const size = this.cam.h * 0.028;
+    if (!mine || view.players.length > 1) fx.label(p.name, p.x, high, p.y, size, mine ? color : '#ffffff', 0.9);
+    if (!mine && p.state !== 'dead') fx.bar(p.x, high - size * 0.85, p.y, size * 3, p.hp / p.d.maxHp, color, size * 0.22);
     if (p.state === 'down') {
-      const k = p.revive / PLAYER.revive.ticks;
-      const y = p.y * SQUASH - 110;
-      this.air.circle(p.x, y, 25).fill({ color: CREAM, alpha: 0.95 }).stroke({ color: INK, width: 4 });
-      this.air.moveTo(p.x, y).arc(p.x, y, 20, -Math.PI / 2, -Math.PI / 2 + TAU * (k || p.bleed / PLAYER.bleed)).lineTo(p.x, y).fill(k > 0 ? 0x4f8a45 : 0xc23a2a);
-    }
-    if (online || !mine) {
-      if (!a.label) {
-        a.label = new Text({ text: '', style: { fontFamily: 'Ranchers', fontSize: 22, fill: '#fff3d2', stroke: { color: '#1d1410', width: 6 } } });
-        a.label.anchor.set(0.5, 1);
-        this.sparks.addChild(a.label);
-      }
-      a.label.text = p.name;
-      a.label.position.set(p.x, p.y * SQUASH - 150);
+      fx.decal('dial', { x: p.x, z: p.y, y: y + 1, r: big + 24, k: p.revive ? p.revive / PLAYER.revive.ticks : p.bleed / PLAYER.bleed, color: p.revive ? '#6affb0' : '#ff5a4a', glow: 1.6, over: true });
+      fx.label(p.revive ? 'HOLD ON' : 'DOWN', p.x, high + size * 1.2, p.y, size * 1.3, p.revive ? '#8affc0' : '#ff7a6a', 0.7 + sin(t * 8) * 0.3);
     }
   }
 
-  private drawThreads(view: View): void {
-    const standing = view.players.filter((p) => p.state !== 'dead');
+  private enemy(e: EnemyView, view: View, dt: number, pose: number): void {
+    const def = ENEMIES[e.kind];
+    const space = STAGES[view.stage].mode === 'space';
+    const boss = isBoss(e.kind);
+    const aim = Math.atan2(e.dy, e.dx);
+    const a = this.actor(`e${e.id}`, e.kind, e.x, e.y, (o) => {
+      const b = enemyBody(e.kind);
+      o.root.add(b.root);
+      if (e.elite) o.root.scale.setScalar(1.22);
+      [o.skin, o.yaw, o.drop] = [b.skin, def.half ? (e.dx < 0 ? PI : 0) : aim, () => b.skin.dispose()];
+      o.root.userData.pose = b.pose;
+    });
+    // Submerged bosses have a negative z; ships ride level; batteries sit on their parent's deck.
+    const lift = e.parent ? 34 : space ? sin(this.clock * 1.1 + e.id) * 5 : 0;
+    this.go(a, e.x, e.y, e.z + lift, dt);
+    a.root.visible = e.z > -90;
+    const speed = hypot(a.vx, a.vy);
+    const steady = e.state === 'active' || e.state === 'recover';
+    if (def.half) Renderer.turn(a, e.dx < 0 ? PI : 0, dt, 2.4);
+    else Renderer.turn(a, aim, dt, steady ? 30 : 13);
+    const s = bodyState(e, speed, angleDiff(a.yaw, aim));
+    (a.root.userData.pose as (t: number, dt: number, s: BodyState) => void)(this.clock + e.id * 1.7, pose, s);
+    if (space && s.act === 'dead') a.root.rotation.z = lerp(a.root.rotation.z, -0.35, min(1, dt));
+    if (s.act === 'dead') {
+      a.skin!.fade(clamp(1.6 - e.t / 90, 0, 1));
+      if (boss && Math.random() < 0.16) this.fx.boom(e.x + (Math.random() - 0.5) * (def.half ?? def.radius) * 2, 30 + Math.random() * 70, e.y + (Math.random() - 0.5) * def.radius * 2, 40 + Math.random() * 50);
+    }
+    Renderer.tint(a, dt, [1, 0.95, 0.85]);
+    if (e.bound > 0) a.skin!.flash.value.setRGB(0.16, 0.34, 0.45);
+    // A last-moment glint says "now".
+    if (s.act === 'wind' && s.k > 0.7) a.skin!.flash.value.addScalar(0.18 * sin(this.clock * 60) + 0.12);
+    if (e.elite) this.fx.decal('marker', { x: e.x, z: e.y, a: aim, r: e.radius + 14, color: '#ffb03a', glow: 1.4, alpha: 0.7 });
+
+    if (boss) {
+      const m = BOSSES[e.kind as keyof typeof BOSSES].moves[e.move];
+      if (m?.tell && (e.state === 'windup' || (e.state === 'active' && e.t < 6 && m.pose !== 'charge'))) {
+        const hot = e.state === 'active';
+        this.fx.decal('fan', { x: e.x, z: e.y, y: space ? 0 : 2, a: aim, r: m.tell.range, half: m.tell.half, k: hot ? 1 : e.t / m.windup, color: m.tell.pink ? PARRY : DANGER, alpha: hot ? 1 : 0.55 + s.k * 0.45, glow: hot ? 1.8 : 1 });
+      }
+      if (e.state === 'active' && m?.pose === 'dive' || e.state === 'active' && e.z > 20) this.fx.decal('fan', { x: e.tx, z: e.ty, r: e.radius * 2.1, k: s.k, color: DANGER, alpha: 0.9 });
+      if (e.z < -20 && Math.random() < 0.5) this.fx.spark('smoke', e.x, 6, e.y, { n: 2, size: 36, to: 1.8, life: 0.5, speed: 120, jitter: 70, color: '#f0dcc8', up: 60 });
+      return;
+    }
+    if (s.act === 'wind') this.fx.label('!', e.x, (space ? 55 : (TALL[e.kind] ?? 62) + 90) + s.k * 8, e.y, this.cam.h * 0.045, '#ffd23a', min(1, s.k * 4));
+    if (e.hp < e.maxHp && e.hp > 0) this.fx.bar(e.x, space ? 62 : (TALL[e.kind] ?? 62) + 84, e.y, def.half ? 130 : 52, e.hp / e.maxHp, e.elite ? '#ffb03a' : '#ff6a5a', this.cam.h * 0.007);
+  }
+
+  private hazard(h: Hazard, view: View): void {
+    const { fx } = this;
+    const foe = !h.owner;
+    const space = STAGES[view.stage].mode === 'space';
+    const y = space ? -1 : 2.5;
+    const wait = h.delay > 0;
+    const k = h.warn ? 1 - h.delay / h.warn : 1;
+    if (h.kind === 'blast') {
+      fx.decal('fan', { x: h.x, z: h.y, y, r: h.r, k, color: DANGER, alpha: 0.6 + k * 0.4 });
+      // The shell itself, falling.
+      if (wait && h.delay < 26 && h.warn > 30) fx.rod(V(h.x, h.delay * 34, h.y), V(h.x + 14, h.delay * 34 + 90, h.y - 20), 7, '#ffb45a', 2.2);
+    } else if (h.kind === 'ring') {
+      if (wait) fx.decal('fan', { x: h.x, z: h.y, y, r: max(60, h.r), k, color: DANGER });
+      else fx.decal('ring', { x: h.x, z: h.y, y: y + 6, r: h.r, color: foe ? DANGER : '#ffd88a', glow: 1.7, alpha: clamp(1.5 - h.r / h.max, 0.25, 1) });
+    } else if (h.kind === 'pool') {
+      if (wait) return;
+      fx.decal('pool', { x: h.x, z: h.y, y, r: h.r, color: foe ? '#ff5a3a' : '#5affa8', glow: 1.2, alpha: min(1, h.life / 40) * 0.9 });
+      if (Math.random() < 0.15) fx.spark('dot', h.x, 8, h.y, { size: 16, life: 0.8, up: 90, jitter: h.r * 1.3, color: foe ? '#ff8a4a' : '#8affc0', glow: 2 });
+    } else {
+      const from = h.owner ? SHIP.half + 6 : 0;
+      const [x, z] = [h.x + cos(h.a) * from, h.y + sin(h.a) * from];
+      const high = space ? 4 : 46;
+      if (wait) {
+        fx.decal('lane', { x, z, y, a: h.a, r: h.r, len: h.len, k, color: DANGER });
+        return;
+      }
+      fx.beam(x, high, z, h.a, h.len - from, h.r, foe ? '#ff5a3a' : '#ffb83a', min(1, h.life / 8));
+      if (!foe) this.shake = max(this.shake, 9);
+      fx.light(x + cos(h.a) * 260, high, z + sin(h.a) * 260, foe ? '#ff7a4a' : '#ffd88a', 1.6);
+      if (!space) fx.decal('lane', { x, z, y, a: h.a, r: h.r, len: h.len, k: 1, color: foe ? DANGER : GOLD, alpha: 0.6 });
+    }
+  }
+
+  private threads(view: View): void {
+    const up = view.players.filter((p) => p.state !== 'dead' && p.state !== 'down');
     const taut = new Set([...tautThreads(view.players)].map(([a, b]) => `${a.id}-${b.id}`));
-    for (let i = 0; i < standing.length; i++) {
-      for (let j = i + 1; j < standing.length; j++) {
-        const a = standing[i]!;
-        const b = standing[j]!;
-        const d = Math.hypot(a.x - b.x, a.y - b.y);
-        if (d > PLAYER.thread.range) continue;
-        const [ay, by] = [a.y * SQUASH - 48, b.y * SQUASH - 48];
-        const tight = taut.has(`${a.id}-${b.id}`);
-        // Slack thread droops; pull it and it sings.
-        const sag = tight ? Math.sin(this.clock * 1.9) * 5 : 46 * (1 - d / PLAYER.thread.range) + 8;
-        const mid = [(a.x + b.x) / 2, (ay + by) / 2 + sag * (tight ? 1 : 2)] as const;
-        const ready = a.state === 'thread' || b.state === 'thread';
-        this.air.moveTo(a.x, ay).quadraticCurveTo(mid[0], mid[1], b.x, by).stroke({ color: INK, width: tight ? 10 : 4.5, alpha: tight ? 1 : 0.5 });
-        this.air.moveTo(a.x, ay).quadraticCurveTo(mid[0], mid[1], b.x, by).stroke({ color: tight ? 0xffffff : ready ? PINK : CREAM, width: tight ? 5 : 2, alpha: tight ? 1 : 0.8 });
+    const end = (p: Player) => {
+      const f = this.actors.get(`p${p.id}`)?.fig;
+      return f && p.state === 'thread' ? f.hand.getWorldPosition(V(0, 0, 0)) : V(p.x, p.craft === 'foot' ? 62 : 4, p.y);
+    };
+    for (let i = 0; i < up.length; i++) for (let j = i + 1; j < up.length; j++) {
+      const [p, q] = [up[i]!, up[j]!];
+      const tight = taut.has(`${p.id}-${q.id}`);
+      const ready = p.state === 'thread' || q.state === 'thread';
+      const d = hypot(p.x - q.x, p.y - q.y);
+      const reach = PLAYER.thread.range * (p.craft === 'foot' ? 1 : 1.7);
+      if (d > reach || (!tight && !ready && d > reach * 0.6)) continue;
+      const [a, b] = [end(p), end(q)];
+      const sag = tight ? 0 : 44 * (1 - d / reach) + 8;
+      const n = tight ? 14 : 9;
+      const at = (u: number) => a.clone().lerp(b, u).add(V(0, -sin(u * PI) * sag + (tight ? sin(u * PI * 5 + this.clock * 70) * 2.4 * sin(u * PI) : 0), 0));
+      for (let s = 0; s < n; s++) {
+        this.fx.rod(at(s / n), at((s + 1) / n), tight ? 3.4 : 1.3, tight ? '#c8f6ff' : ready ? '#ffd88a' : '#dfe8ff', tight ? 2.4 : 1.1, tight ? 1 : ready ? 0.85 : 0.35);
       }
+      if (tight && Math.random() < 0.5) this.fx.spark('dot', lerp(a.x, b.x, Math.random()), a.y, lerp(a.z, b.z, Math.random()), { size: 18, life: 0.35, speed: 60, color: '#a8f0ff', glow: 2.4 });
     }
   }
 
-  private drawGate(view: View): void {
-    if (view.fight !== 'active') return;
-    // Criss-crossed thread closes the way out.
-    const y = (ZONE.arena.y + ZONE.arena.r - 6) * SQUASH;
-    for (let i = 0; i < 9; i++) {
-      const w = Math.sin(this.clock * 0.09 + i) * 7;
-      for (const [x0, x1] of [[-130 + i * 32, -110 + ((i * 5) % 9) * 28], [-126 + ((i * 7) % 9) * 32, -130 + i * 32]] as const) {
-        this.air.moveTo(x0, y + 26).quadraticCurveTo((x0 + x1) / 2 + w, y - 60, x1, y - 128).stroke({ color: INK, width: 7 });
-        this.air.moveTo(x0, y + 26).quadraticCurveTo((x0 + x1) / 2 + w, y - 60, x1, y - 128).stroke({ color: i % 3 ? CREAM : 0xc23a2a, width: 3 });
-      }
-    }
-  }
+  // ---- scenery you can use
 
-  private drawSmears(dt: number): void {
-    this.smears = this.smears.filter((s) => {
-      s.t += dt * 60;
-      const life = s.big ? 13 : 9;
-      if (s.t > life) return false;
-      const k = s.t / life;
-      const outer: number[] = [];
-      const inner: number[] = [];
-      // Drawn wider than the true arc: a thin crescent reads as speed, a stubby one as a wedge.
-      const half = s.half + 0.35;
-      const from = s.a - half + half * 2 * Math.max(0, k * 1.5 - 0.5);
-      const to = s.a - half + half * 2 * Math.min(1, k * 2 + 0.6);
-      for (let i = 0; i <= 14; i++) {
-        const u = i / 14;
-        const q = lerp(from, to, u);
-        const thick = Math.sin(u * Math.PI) * s.range * 0.24 * (1 - k * 0.7);
-        outer.push(s.x + Math.cos(q) * s.range * 1.06, (s.y + Math.sin(q) * s.range * 1.06) * SQUASH - 34);
-        inner.unshift(s.x + Math.cos(q) * (s.range - thick), (s.y + Math.sin(q) * (s.range - thick)) * SQUASH - 34);
-      }
-      this.air.poly([...outer, ...inner]).fill({ color: 0xfffaf0, alpha: 0.95 }).stroke({ color: s.big ? s.color : INK, width: s.big ? 7 : 4, join: 'round' });
-      return true;
+  private things(view: View, t: number): void {
+    const stage = STAGES[view.stage];
+    const { floor } = envOf(view);
+    const here = (x: number, y: number) => stage.mode === 'space' || floor.some((f) => inside(f, x, y, 0));
+    const put = (id: string, kind: Thing, x: number, y: number, tier = 0, size = 1) => {
+      const a = this.actor(id, `${kind}${tier}`, x, y, (o) => {
+        const p = thing(kind, tier);
+        p.root.scale.setScalar(size);
+        o.root.add(p.root);
+        o.update = () => p.tick?.(this.clock);
+      });
+      a.root.position.set(x, stage.mode === 'space' ? -10 : 0, y);
+      a.update(0);
+    };
+    const wide = stage.mode === 'space' ? 1.6 : 1;
+    stage.lamps.forEach((l, i) => here(l.x, l.y) && put(`lamp${i}`, 'beacon', l.x, l.y - (stage.mode === 'space' ? 170 : 0), 0, wide));
+    stage.chests.forEach((c, i) => here(c.x, c.y) && put(`chest${i}`, view.chests & (1 << i) ? 'chestOpen' : 'chest', c.x, c.y, c.tier, wide));
+    stage.secrets.forEach((s, i) => !(view.open & (1 << i)) && put(`secret${i}`, stage.mode === 'space' ? 'signal' : 'crackWall', s.x, s.y));
+    stage.exits.forEach((e, i) => {
+      if (e.secret === undefined ? view.complete && here(e.x, e.y) : view.open & (1 << e.secret)) put(`exit${i}`, e.to ? 'secretExit' : 'exit', e.x, e.y, 0, stage.mode === 'space' ? 2.4 : 1);
     });
+    stage.spots?.forEach((s, i) => {
+      if (s.kind !== 'crew') return put(`spot${i}`, s.kind, s.x, s.y);
+      if (!s.who || view.players.some((p) => p.hero === s.who)) return;
+      const who = s.who;
+      const a = this.actor(`spot${i}`, `crew:${who}`, s.x, s.y, (o) => {
+        const f = person(who);
+        o.root.add(f.root);
+        [o.fig, o.yaw] = [f, PI / 2];
+      });
+      a.root.position.set(s.x, 0, s.y);
+      const near = view.players.reduce((b, p) => (hypot(p.x - s.x, p.y - s.y) < hypot(b.x - s.x, b.y - s.y) ? p : b), view.players[0]!);
+      const close = near && hypot(near.x - s.x, near.y - s.y) < 230;
+      Renderer.turn(a, close ? Math.atan2(near.y - s.y, near.x - s.x) : PI / 2, 1 / 60, 7);
+      const talks = this.talking === who;
+      a.fig!.play(talks ? 'talk' : who === 'juno' ? 'cheer' : who === 'maro' ? 'command' : 'idle', 0, t + i * 3, 1 / 60, 0);
+      a.fig!.setMood(talks && sin(t * 22) > 0 ? 'talk' : (t + i) % 3.7 < 0.13 ? 'shut' : 'open');
+      if (close) this.fx.label(CAST[who].name, s.x, 172, s.y, 23, '#ffe2a8');
+    });
+    for (const g of view.pickups) put(`g${g.id}`, g.kind, g.x, g.y, 0, wide);
   }
 
-  draw(view: View, mine: number[], online: boolean, dt: number): void {
-    this.clock += dt * 60;
-    this.seen.clear();
-    this.floor.clear();
-    this.air.clear();
-    this.frameCamera(view, mine, dt);
-
-    ZONE.props.forEach((o, i) => {
-      this.actor(`prop${i}`, cel(`prop:${o.kind}`, { l: -90, t: -170, r: 90, b: 50 }, 1.5, (c) => drawProp(c, o.kind, 0)), o.x, o.y);
-      this.shadow(o.x + 8, o.y + 6, o.r + 18);
-    });
-    const li = loop(this.clock, 8, 8);
-    this.actor('lamp', cel(`lamp:${li}`, { l: -90, t: -190, r: 110, b: 40 }, 1.5, (c) => drawProp(c, 'lamp', li)), ZONE.lamp.x, ZONE.lamp.y - 8);
-
-    for (const r of view.rings) {
-      if (r.delay > 0) continue;
-      const fade = clamp(1.4 - r.r / r.max, 0.2, 1);
-      for (const [w, color] of [[30, INK], [20, CREAM], [8, 0xd9703a]] as const) {
-        this.floor.ellipse(r.x, r.y * SQUASH, r.r, r.r * SQUASH).stroke({ color, width: w, alpha: fade });
+  private gate(view: View, dt: number): void {
+    const stage = STAGES[view.stage];
+    const area = view.active >= 0 ? stage.rooms[view.active]?.area : undefined;
+    const key = area ? `${view.stage}:${view.active}` : '';
+    if (this.fence && this.fence.key !== key) {
+      const u = (this.fence.mesh.material as THREE.ShaderMaterial).uniforms;
+      u.uA!.value = lerp(u.uA!.value as number, 0, min(1, dt * 6));
+      if ((u.uA!.value as number) < 0.02) {
+        this.fence.mesh.removeFromParent();
+        this.fence.mesh.geometry.dispose();
+        (this.fence.mesh.material as THREE.Material).dispose();
+        this.fence = null;
       }
     }
-    for (const g of view.graves) {
-      const i = loop(this.clock, 7, 6);
-      this.actor(`g${g.id}`, cel(`grave:${i}`, { l: -40, t: -50, r: 40, b: 20 }, 1.5, (c) => drawProp(c, 'grave', i)), g.x, g.y);
-      this.shadow(g.x, g.y, 30);
+    if (area && !this.fence) {
+      const pts: [number, number][] = area.kind === 'rect' ? [[area.x0, area.y0], [area.x1, area.y0], [area.x1, area.y1], [area.x0, area.y1]] : Array.from({ length: 72 }, (_, i) => [area.x + cos((i / 72) * PI * 2) * area.r, area.y + sin((i / 72) * PI * 2) * area.r]);
+      this.fence = { key, mesh: curtain(pts, stage.mode === 'space' ? 150 : 110, stage.mode === 'space' ? '#ff6a5a' : '#ff8a5a') };
+      this.scene.add(this.fence.mesh);
     }
-    for (const e of view.enemies) this.drawEnemy(e, view);
-    for (const p of view.players) this.drawPlayer(p, mine.includes(p.id), online);
-    for (const b of view.projectiles) {
-      const i = loop(this.clock, 4, 4);
-      const c = b.kind === 'pin'
-        ? cel(`pin:${b.pink}:${i}`, { l: -50, t: -30, r: 40, b: 30 }, 1.6, (g) => drawPin(g, b.pink, i))
-        : cel(`needle:${i % 2}`, { l: -160, t: -30, r: 120, b: 30 }, 1.6, (g) => drawThrownNeedle(g, i % 2));
-      const a = this.actor(`b${b.id}`, c, b.x, b.y, 44);
-      a.sprite.rotation = Math.atan2(b.vy * SQUASH, b.vx);
-      this.shadow(b.x, b.y, 15, 0.35);
-    }
-    this.drawThreads(view);
-    this.drawGate(view);
-    this.drawSmears(dt);
-
-    this.fx = this.fx.filter((f) => {
-      f.t += dt * 60;
-      const i = Math.floor(f.t / f.hold);
-      if (i >= FX_FRAMES[f.kind]) {
-        f.sprite.destroy();
-        return false;
-      }
-      const c = cel(`fx:${f.kind}:${i}`, { l: -80, t: -80, r: 80, b: 80 }, 1.5, (g) => drawFx(g, f.kind, i));
-      f.sprite.texture = c.texture;
-      f.sprite.anchor.set(c.anchor.x, c.anchor.y);
-      f.sprite.scale.set(c.scale * f.scale);
-      f.sprite.position.set(f.x, f.y);
-      return true;
-    });
-
-    for (const [key, a] of this.actors) {
-      if (a.flash > 0) a.flash -= dt * 60;
-      if (this.seen.has(key)) continue;
-      a.sprite.destroy();
-      a.label?.destroy();
-      this.actors.delete(key);
-    }
-    const u = this.film.uniforms;
-    u.uFrame = Math.floor(this.clock / 2.5) % 100000;
-    u.uPunch *= Math.exp(-dt * 8);
-    u.uFade = lerp(u.uFade, view.wipe > 0 ? 0.85 : 0, 1 - Math.exp(-dt * 3));
-    this.app.renderer.render(this.app.stage);
+    if (!this.fence) return;
+    const u = (this.fence.mesh.material as THREE.ShaderMaterial).uniforms;
+    u.uT!.value = this.clock;
+    if (this.fence.key === key) u.uA!.value = lerp(u.uA!.value as number, 0.8, min(1, dt * 4));
   }
 
-  /** Forget the last game. */
+  // ---- camera
+
+  private frame(view: View, mine: number[], dt: number): void {
+    const space = STAGES[view.stage].mode === 'space';
+    const alive = view.players.filter((p) => p.state !== 'dead');
+    const own = alive.filter((p) => mine.includes(p.id));
+    const focus = own.length ? own : alive.length ? alive : view.players;
+    if (!focus.length) return;
+    const boss = view.active >= 0 ? view.enemies.find((e) => isBoss(e.kind) && e.state !== 'dead') : undefined;
+    const pitch = space ? 0.98 : 0.87;
+    const pts = [...focus, ...(boss ? [boss] : [])];
+    const [x0, x1, z0, z1] = [min(...pts.map((p) => p.x)), max(...pts.map((p) => p.x)), min(...pts.map((p) => p.y)), max(...pts.map((p) => p.y))];
+    const near = (space ? (focus.some((p) => p.craft === 'ship') ? 1150 : 950) : 700) * (this.screen.aspect < 1.3 ? 1.25 : 1);
+    const pad = space ? 620 : 420;
+    const fit = max((x1 - x0 + pad) / this.screen.aspect, (z1 - z0 + pad) * sin(pitch));
+    const h = clamp(fit, near, near * (space ? 1.75 : 1.65));
+    const [px, pz] = [focus.reduce((s, p) => s + p.x, 0) / focus.length, focus.reduce((s, p) => s + p.y, 0) / focus.length];
+    // Look a little where one person is aiming; look between everyone when there are more.
+    const lead = focus.length === 1 ? (space ? 130 : 46) : 0;
+    const one = focus[0]!;
+    const pull = boss ? 0.4 : 0;
+    const tx = (focus.length > 1 && !boss ? (x0 + x1) / 2 : lerp(px, boss?.x ?? px, pull)) + one.dx * lead;
+    const tz = (focus.length > 1 && !boss ? (z0 + z1) / 2 : lerp(pz, boss?.y ?? pz, pull)) + one.dy * lead * 0.7 - (space ? 0 : 26);
+    const c = this.cam;
+    const k = c.ready ? 1 - Math.exp(-dt * 4.6) : 1;
+    c.x = lerp(c.x, tx, k);
+    c.z = lerp(c.z, tz, k);
+    c.h = lerp(c.h, h, c.ready ? 1 - Math.exp(-dt * 2) : 1);
+    c.pitch = lerp(c.pitch, pitch, k);
+    c.ready = true;
+    this.shake *= Math.exp(-dt * 8.5);
+    const jolt = (n: number) => sin(this.clock * (71 + n * 23)) * this.shake * (c.h / 760);
+    const d = c.h / 2 / TAN;
+    this.camera.position.set(c.x + jolt(0), sin(c.pitch) * d + jolt(1), c.z + cos(c.pitch) * d + jolt(2));
+    this.camera.rotation.set(-c.pitch, 0, jolt(3) * 0.0006);
+    const fog = this.scene.fog as THREE.Fog | null;
+    if (fog) {
+      const m = moodOf(STAGES[view.stage].theme).fog;
+      [fog.near, fog.far] = [m[1] - 1525 + d, m[2] - 1525 + d];
+    }
+    this.lights.aim(c.x, c.z);
+  }
+
+  draw(view: View, mine: number[], dt: number): void {
+    this.stop = max(0, this.stop - dt);
+    // Hit-stop: the drawings hang for a few frames on a solid blow while the world carries on.
+    const pose = this.stop > 0 ? dt * 0.06 : dt;
+    this.clock += pose;
+    const stage = STAGES[view.stage];
+    if (view.stage !== this.stage) {
+      this.reset();
+      this.stage = view.stage;
+      this.black = 1;
+      const m = moodOf(stage.theme);
+      const u = this.screen.finish.uniforms;
+      (u.uShade!.value as THREE.Color).set(m.shade);
+      (u.uSun!.value as THREE.Color).set(m.warm);
+      this.lights.reach(stage.mode === 'space' ? 1500 : 980);
+    }
+    for (const a of this.actors.values()) a.seen = false;
+    this.frame(view, mine, dt);
+    this.camera.updateMatrixWorld();
+    this.fx.begin(this.clock);
+    this.place.update(view, this.scene, this.lights, this.clock, this.cam.x, this.cam.z, this.screen.aspect);
+    this.things(view, this.clock);
+    for (const h of view.hazards) this.hazard(h, view);
+    for (const e of view.enemies) this.enemy(e, view, dt, pose);
+    for (const p of view.players) this.player(p, view, mine.includes(p.id), dt, pose);
+    for (const b of view.shots) {
+      const a = this.actor(`b${b.id}`, `${b.kind}${b.pink}${!!b.owner}`, b.x, b.y, (o) => {
+        const m = shotModel(b.kind, b.pink, !!b.owner);
+        m.root.scale.setScalar(stage.mode === 'space' ? 1.25 : 1);
+        o.root.add(m.root);
+        o.update = () => m.tick?.(this.clock);
+      });
+      a.root.position.set(b.x, stage.mode === 'space' ? 2 : 50, b.y);
+      a.root.rotation.y = -Math.atan2(b.vy, b.vx);
+      a.update(dt);
+      if ((b.kind === 'missile' || b.kind === 'torpedo') && Math.random() < 0.5) this.fx.spark('smoke', b.x, a.root.position.y, b.y, { size: 13, to: 2.2, life: 0.45, color: '#e4def0', alpha: 0.6 });
+    }
+    this.threads(view);
+    this.gate(view, dt);
+    this.fx.end(dt);
+    for (const [key, a] of this.actors) if (!a.seen) this.drop(key, a);
+
+    const u = this.screen.finish.uniforms;
+    u.uPunch!.value = (u.uPunch!.value as number) * Math.exp(-dt * 8);
+    u.uFade!.value = lerp(u.uFade!.value as number, view.wipe > 0 ? 0.9 : 0, 1 - Math.exp(-dt * 3));
+    this.black = max(0, this.black - dt * 1.6);
+    u.uBlack!.value = this.black;
+    this.screen.render(this.scene, this.camera, this.clock);
+  }
+
+  /** Forget the last place. */
   reset(): void {
-    for (const a of this.actors.values()) {
-      a.sprite.destroy();
-      a.label?.destroy();
-    }
-    this.actors.clear();
-    for (const f of this.fx) f.sprite.destroy();
-    this.fx = [];
-    this.smears = [];
+    for (const [key, a] of [...this.actors]) this.drop(key, a);
+    this.fired.clear();
+    this.fx.clear();
     this.cam.ready = false;
+    this.stage = null;
   }
 }
-

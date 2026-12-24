@@ -10,9 +10,10 @@ const base = process.env.SILK_URL ?? `http://localhost:${pkg.config.webPort}`;
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--ignore-gpu-blocklist'] });
 await Promise.all(process.argv.slice(2).map(async (sheet) => {
   const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+  page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !m.text().includes('ReadPixels') && console.error(sheet, m.text().slice(0, 900)));
   page.on('pageerror', (e) => console.error(sheet, e.stack));
   await page.goto(`${base}/gallery.html?sheet=${sheet}`);
-  await page.waitForFunction(() => document.title === 'ready', undefined, { timeout: 20000 });
-  await page.screenshot({ path: join(out, `sheet-${sheet}.png`) });
+  await page.waitForFunction(() => document.title === 'ready', undefined, { timeout: 60000 });
+  await page.screenshot({ path: join(out, `sheet-${sheet.replace(/&.*?id=/, '-').replace(/&.*/, '')}.png`) });
 }));
 await browser.close();

@@ -1,11 +1,8 @@
+import * as THREE from 'three';
 import { TAU } from '../../sim/math.ts';
 import type { Theme } from '../../sim/stages.ts';
-import type { Shape } from '../../sim/zone.ts';
-import { INK, alpha, blob, disc, glow, line, pen, plate, round, type Ctx, type Pt } from './ink.ts';
+import { alpha, blob, disc, glow, line, pen, plate, round, type Ctx, type Pt } from './ink.ts';
 
-/** Floor squash that fakes the three-quarter camera on foot. Space is seen side on. */
-export const SQUASH = 0.72;
-export const CHUNK = 1024;
 
 interface Style {
   void: string;
@@ -18,7 +15,7 @@ interface Style {
   light: string;
 }
 const TILE = 128;
-const T = TILE * SQUASH;
+const T = TILE;
 
 const crack = (c: Ctx, x: number, y: number, r: () => number, color: string, w = 3) => {
   const pts: Pt[] = [[x + r() * TILE, y + r() * T]];
@@ -44,8 +41,6 @@ const STYLES: Record<Theme, Style> = {
   ice: {
     void: '#101a34', floor: '#b9cfe0', wall: '#7f9fbe', cliff: '#4a6690', height: 58, light: '#cfe8ff',
     tile: (c, x, y, r) => {
-      patchy(c, x, y, r, ['#ffffff', '#8fb0cc', '#dcecf6'], 0.5);
-      patchy(c, x, y, r, ['#ffffff', '#9ab8d2'], 0.4);
       if (r() < 0.22) crack(c, x, y, r, 'rgba(70,100,150,.6)');
       if (r() < 0.1) blob(c, round(x + 60, y + 40, 34, 13, r, 0.1), '#eef7fc', { line: 0, shade: 0.12 });
     },
@@ -53,8 +48,6 @@ const STYLES: Record<Theme, Style> = {
   mars: {
     void: '#2a0f1c', floor: '#c8693e', wall: '#8f3f30', cliff: '#5a2430', height: 66, light: '#ffc890',
     tile: (c, x, y, r) => {
-      patchy(c, x, y, r, ['#e08a50', '#a84f34', '#d87a48'], 0.45);
-      patchy(c, x, y, r, ['#f0a868', '#9a4430'], 0.3);
       if (r() < 0.2) line(c, [[x + 8, y + 30], [x + 60, y + 20 + r() * 20], [x + 118, y + 36]], 3, 'rgba(120,46,38,.5)');
       if (r() < 0.16) disc(c, x + r() * 100, y + r() * 70, 9 + r() * 8, 6 + r() * 4, '#9a4a36', { line: 3 });
     },
@@ -74,7 +67,6 @@ const STYLES: Record<Theme, Style> = {
   glass: {
     void: '#1a1440', floor: '#e6d2b8', wall: '#8fb8c0', cliff: '#5a7a9a', height: 50, light: '#ffe8c8',
     tile: (c, x, y, r) => {
-      patchy(c, x, y, r, ['#fff4e0', '#c8b0b8', '#d8f0ea'], 0.5);
       line(c, [[x, y + 20 + r() * 40], [x + 64, y + 10 + r() * 50], [x + 128, y + 20 + r() * 40]], 2.5, 'rgba(150,110,140,.35)');
       if (r() < 0.16) {
         const [px, py, h] = [x + r() * 100, y + 30 + r() * 40, 12 + r() * 20];
@@ -115,98 +107,71 @@ const STYLES: Record<Theme, Style> = {
   },
   luna: null!, storm: null!, nebula: null!, rim: null!, comet: null!,
 };
-export const voidColor = (t: Theme) => STYLES[t]?.void ?? '#05060f';
 
-function trace(c: Ctx, shapes: Shape[], dy: number): void {
-  c.beginPath();
-  for (const s of shapes) {
-    if (s.kind === 'rect') {
-      const m = 14;
-      c.roundRect(s.x0 - 4, s.y0 * SQUASH - 4 + dy, s.x1 - s.x0 + 8, (s.y1 - s.y0) * SQUASH + 8, m);
-    } else {
-      c.moveTo(s.x + s.r + 4, s.y * SQUASH + dy);
-      c.ellipse(s.x, s.y * SQUASH + dy, s.r + 4, s.r * SQUASH + 4, 0, 0, TAU);
-    }
-  }
-}
-
-/** Paint one square of floor. (x0, y0) is its corner in page space, so neighbours join exactly. */
-export function drawGround(c: Ctx, theme: Theme, shapes: Shape[], x0: number, y0: number): void {
-  const st = STYLES[theme];
-  c.fillStyle = st.void;
-  c.fillRect(x0, y0, CHUNK, CHUNK);
-  const near = shapes.filter((s) => {
-    const [l, t, r, b] = s.kind === 'rect' ? [s.x0, s.y0, s.x1, s.y1] : [s.x - s.r, s.y - s.r, s.x + s.r, s.y + s.r];
-    return r > x0 - 60 && l < x0 + CHUNK + 60 && b * SQUASH > y0 - 160 && t * SQUASH < y0 + CHUNK + 160;
-  });
-  if (!near.length) return;
-  c.lineJoin = 'round';
-  // Drop in front, wall behind, then the floor over both: three offsets of one outline.
-  trace(c, near, 46);
-  c.lineWidth = 12;
-  c.strokeStyle = INK;
-  c.stroke();
-  c.fillStyle = st.cliff;
-  c.fill();
-  trace(c, near, -st.height);
-  c.stroke();
-  c.fillStyle = st.wall;
-  c.fill();
-  c.save();
-  c.clip();
-  // Panel lines on the wall face
-  c.strokeStyle = alpha(INK, 0.28);
-  c.lineWidth = 3;
-  for (let x = Math.floor(x0 / 72) * 72; x < x0 + CHUNK; x += 72) {
-    c.beginPath();
-    c.moveTo(x, y0);
-    c.lineTo(x + 14, y0 + CHUNK);
-    c.stroke();
-  }
-  c.restore();
-  trace(c, near, -st.height);
-  c.save();
-  c.clip();
-  trace(c, near, -st.height + 9);
-  c.lineWidth = 6;
-  c.strokeStyle = alpha('#ffffff', 0.28);
-  c.stroke();
-  c.restore();
-
-  trace(c, near, 0);
-  c.lineWidth = 11;
-  c.strokeStyle = INK;
-  c.stroke();
-  c.save();
-  c.clip();
-  c.fillStyle = st.floor;
-  c.fillRect(x0, y0, CHUNK, CHUNK);
-  for (let ty = Math.floor(y0 / T) - 1; ty * T < y0 + CHUNK; ty++) {
-    for (let tx = Math.floor(x0 / TILE) - 1; tx * TILE < x0 + CHUNK; tx++) st.tile(c, tx * TILE, ty * T, pen(tx * 7919 + ty * 104729 + 13));
-  }
-  // Pools of light and dark so the floor never looks like wallpaper.
-  for (let gy = Math.floor(y0 / 380) - 1; gy * 380 < y0 + CHUNK + 380; gy++) {
-    for (let gx = Math.floor(x0 / 520) - 1; gx * 520 < x0 + CHUNK + 520; gx++) {
-      const r = pen(gx * 31 + gy * 977 + 5);
-      const [x, y, q] = [gx * 520 + r() * 400, gy * 380 + r() * 300, 220 + r() * 220];
-      const g = c.createRadialGradient(x, y, 0, x, y, q);
-      const col = r() < 0.5 ? st.light : '#1a1040';
-      g.addColorStop(0, alpha(col, 0.22));
+/** Loose gouache underpainting for open ground: soft light and dark, then dry strokes all running one way. */
+const BRUSH: Partial<Record<Theme, string[]>> = {
+  ice: ['#dfeefa', '#f4fbff', '#8fb0d0', '#a4c0dc', '#cfe2f0'],
+  mars: ['#d97a48', '#e8955a', '#a84c34', '#b85c3c', '#8f3f38'],
+  glass: ['#f6e6cc', '#fff6e4', '#d0b4b4', '#dcc4ac', '#c4b8d4'],
+};
+function brushwork(c: Ctx, colors: string[]): void {
+  const r = pen(77);
+  const wrap = (x: number, y: number, reach: number, draw: (x: number, y: number) => void) => {
+    for (const dx of [-1024, 0, 1024]) for (const dy of [-1024, 0, 1024]) if (x + dx > -reach && x + dx < 1024 + reach && y + dy > -reach && y + dy < 1024 + reach) draw(x + dx, y + dy);
+  };
+  for (let i = 0; i < 26; i++) {
+    const [size, col] = [130 + r() * 190, colors[i % colors.length]!];
+    wrap(r() * 1024, r() * 1024, size, (x, y) => {
+      const g = c.createRadialGradient(x, y, 0, x, y, size);
+      g.addColorStop(0, alpha(col, 0.42));
       g.addColorStop(1, alpha(col, 0));
       c.fillStyle = g;
-      c.fillRect(x - q, y - q, q * 2, q * 2);
-    }
+      c.fillRect(x - size, y - size, size * 2, size * 2);
+    });
   }
-  // Shade under the back wall: the floor minus a copy of itself slid toward us.
-  const mask = new OffscreenCanvas(CHUNK, CHUNK);
-  const m = mask.getContext('2d') as unknown as Ctx;
-  m.translate(-x0, -y0);
-  m.fillStyle = alpha('#140a30', 0.3);
-  m.fillRect(x0, y0, CHUNK, CHUNK);
-  m.globalCompositeOperation = 'destination-out';
-  m.fillStyle = '#000';
-  trace(m, near, 24);
-  m.fill();
-  c.drawImage(mask, x0, y0);
-  c.restore();
+  for (let i = 0; i < 620; i++) {
+    const [len, w, a] = [26 + r() * 120, 3 + r() * 13, -0.22 + (r() - 0.5) * 0.3];
+    const col = alpha(colors[Math.floor(r() * colors.length)]!, 0.1 + r() * 0.2);
+    const teeth = Array.from({ length: 5 }, () => r());
+    wrap(r() * 1024, r() * 1024, len, (x, y) => {
+      c.save();
+      c.translate(x, y);
+      c.rotate(a);
+      c.fillStyle = col;
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.quadraticCurveTo(len * 0.5, -w * 0.5, len, w * 0.1);
+      // Bristles leave a ragged end.
+      teeth.forEach((q, k) => c.lineTo(len * (0.78 + q * 0.3), (w * (k + 0.5)) / 5));
+      c.lineTo(len * 0.9, w);
+      c.quadraticCurveTo(len * 0.4, w * 1.3, 3, w * 0.8);
+      c.fill();
+      c.restore();
+    });
+  }
 }
+
+const made = new Map<Theme, THREE.Texture>();
+/** One repeating square of painted floor, 1024 world units across. Tiles wrap, so there is no seam. */
+export function floorTexture(theme: Theme): THREE.Texture {
+  let t = made.get(theme);
+  if (t) return t;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 2048;
+  const c = canvas.getContext('2d')!;
+  c.scale(2, 2);
+  const st = STYLES[theme];
+  c.fillStyle = st.floor;
+  c.fillRect(0, 0, 1024, 1024);
+  const brush = BRUSH[theme];
+  if (brush) brushwork(c, brush);
+  const n = 1024 / TILE;
+  for (let ty = -1; ty <= n; ty++) for (let tx = -1; tx <= n; tx++) st.tile(c, tx * TILE, ty * TILE, pen(((tx + n) % n) * 7919 + ((ty + n) % n) * 104729 + 13));
+  t = new THREE.CanvasTexture(canvas);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  made.set(theme, t);
+  return t;
+}
+export const styleOf = (t: Theme) => STYLES[t];

@@ -73,12 +73,12 @@ const bits = (map: Record<string, number>) => Object.entries(map).reduce((b, [k,
 
 export const pads = () => [...navigator.getGamepads()].filter((p): p is Gamepad => !!p?.connected && p.index < 4);
 
-/** Read a device. `origin` is where that player stands on screen, for mouse aim. */
-export function read(device: Device, origin: { x: number; y: number }, squash: number): Raw {
+/** Read a device. `from` is where that player stands and `ground` finds the world point under the mouse. */
+export function read(device: Device, from: { x: number; y: number }, ground: (px: number, py: number) => { x: number; y: number }): Raw {
   if (device === 'keys') {
     const buttons = bits(KEYS);
-    const dx = mouse.x - origin.x;
-    const dy = (mouse.y - origin.y) / squash;
+    const at = ground(mouse.x, mouse.y);
+    const [dx, dy] = [at.x - from.x, at.y - from.y];
     const l = Math.hypot(dx, dy);
     const aim = mouse.seen && l > 8;
     return { mx: axis('KeyA', 'KeyD'), my: axis('KeyW', 'KeyS'), ax: aim ? dx / l : 0, ay: aim ? dy / l : 0, buttons };

@@ -1,7 +1,9 @@
 import '@fontsource/oswald/700.css';
 /** Developer contact sheet: /gallery.html?sheet=orihime. Not part of the build. */
 import * as THREE from 'three';
+import type { StageId } from '../sim/stages.ts';
 import type { EnemyKind } from '../sim/types.ts';
+import type { View } from './session.ts';
 import { drawSky } from './art/sky.ts';
 import { Lights, Screen } from './three/screen.ts';
 import { enemyBody, type Act } from './three/beasts.ts';
@@ -92,9 +94,37 @@ function stand(f: Figure3, x: number, z: number, turn: number, a: Anim, y = 0, k
   for (let i = 0; i < 40; i++) f.play(a, k, 1.05, 0.05, a === 'run' ? 1 : 0);
   scene.add(f.root);
 }
+/** A real mission, frozen after some steps: ?sheet=stage&id=mars&x=0&y=400&n=90&co=2 */
+async function stageSheet(q: URLSearchParams): Promise<void> {
+  const { createWorld, addPlayer, loadStage, stepWorld, newCampaign } = await import('../sim/world.ts');
+  const { cleanProfile } = await import('../net/protocol.ts');
+  const { Renderer } = await import('./renderer.ts');
+  const id = q.get('id') as StageId;
+  const w = createWorld(7, { ...newCampaign(), done: ['harbor', 'moon'] });
+  const heroes = (q.get('who') ?? 'kaito,mira').split(',');
+  for (const hero of heroes) addPlayer(w, cleanProfile({ name: hero[0]!.toUpperCase() + hero.slice(1), hero }));
+  loadStage(w, id);
+  w.done = Number(q.get('done') ?? 0);
+  w.open = Number(q.get('open') ?? 0);
+  if (q.get('x')) w.players.forEach((p, i) => Object.assign(p, { x: Number(q.get('x')) + i * 90, y: Number(q.get('y')) + i * 40, iframes: 9999 }));
+  const r = new Renderer(screen);
+  const n = Number(q.get('n') ?? 60);
+  const keys = (q.get('keys') ?? '').split(',').map(Number);
+  for (let i = 0; i < n; i++) {
+    w.scene = null;
+    stepWorld(w, new Map(w.players.map((p, k) => [p.id, [{ seq: i + 1, mx: Number(q.get('mx') ?? 0), my: Number(q.get('my') ?? 0), ax: 0.7, ay: k ? 0.7 : -0.7, buttons: i % 16 < 8 ? keys[k] ?? 0 : 0 }]])));
+    for (const p of w.players) p.hp = Math.max(p.hp, 50);
+    const view = { ...w, events: w.events.splice(0) } as unknown as View;
+    for (const e of view.events) r.react(e, view);
+    r.draw(view, w.players.map((p) => p.id), 1 / 60);
+  }
+}
 await document.fonts.load('700 40px Oswald');
 const sheet = new URLSearchParams(location.search).get('sheet') ?? 'orihime';
-SHEETS[sheet]!();
-screen.render(scene, camera, 1);
-screen.render(scene, camera, 1);
+if (sheet === 'stage') await stageSheet(new URLSearchParams(location.search));
+else {
+  SHEETS[sheet]!();
+  screen.render(scene, camera, 1);
+  screen.render(scene, camera, 1);
+}
 document.title = 'ready';
