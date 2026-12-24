@@ -121,7 +121,30 @@ async function stageSheet(q: URLSearchParams): Promise<void> {
 }
 await document.fonts.load('700 40px Oswald');
 const sheet = new URLSearchParams(location.search).get('sheet') ?? 'orihime';
-if (sheet === 'stage') await stageSheet(new URLSearchParams(location.search));
+if (sheet === 'film') {
+  // Contact sheet of every kind of shot, three across.
+  const { Cinema } = await import('./cinema.ts');
+  const { SCENES } = await import('../story/scenes.ts');
+  const cinema = new Cinema(document.body, screen);
+  const q = new URLSearchParams(location.search);
+  const all = [...new Map(Object.entries(SCENES).flatMap(([id, sc]) => sc.shots.map((sh, i) => [('on' in sh ? `${sh.on}` : '') + sh.art, [id, i]] as const))).values()].slice(Number(q.get('id')) * 12, Number(q.get('id')) * 12 + 12);
+  const page = document.createElement('canvas');
+  [page.width, page.height] = [1600, 1200];
+  const c = page.getContext('2d')!;
+  all.forEach(([id, i], n) => {
+    cinema.peek(id as never, i, Number(q.get('t') ?? 2.2));
+    c.drawImage(screen.gl.domElement, (n % 3) * 533, Math.floor(n / 3) * 300, 530, 297);
+  });
+  document.body.replaceChildren(page);
+} else if (sheet === 'busts') {
+  const { Studio } = await import('./three/studio.ts');
+  const st = new Studio(screen.gl);
+  const page = document.createElement('canvas');
+  [page.width, page.height] = [1600, 1000];
+  const c = page.getContext('2d')!;
+  (Object.keys(CAST) as CastId[]).filter((k) => k !== 'narrator').forEach((id, i) => { c.save(); c.translate((i % 5) * 310 + 10, Math.floor(i / 5) * 320 + 10); st.caller(c, 300, id, i % 2 ? 'talk' : 'open', 1); c.restore(); });
+  document.body.replaceChildren(page);
+} else if (sheet === 'stage') await stageSheet(new URLSearchParams(location.search));
 else {
   SHEETS[sheet]!();
   screen.render(scene, camera, 1);

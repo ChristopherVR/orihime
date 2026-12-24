@@ -1,0 +1,530 @@
+import * as THREE from 'three';
+import type { CastId } from '../../story/cast.ts';
+import type { ShotArt } from '../../story/scenes.ts';
+import { clouds, drawSky, galaxy, planet, stars, wash } from '../art/sky.ts';
+import { enemyBody, type Body3 } from './beasts.ts';
+import { Figure3, person, type Anim, type FigureLook } from './people.ts';
+import { fitSky, skyTexture } from './place.ts';
+import { prop } from './props.ts';
+import { Lights } from './screen.ts';
+import { VESSELS, orihime, rock, wing, wreck, type Craft3 } from './ships.ts';
+import { Skin, dice, glowSprite, glowTexture, part, rimLight, shade, type Kit, type V3 } from './toon.ts';
+
+const { PI, sin, cos, min, max } = Math;
+
+/** One moment of a shot. Models move on twos (12 drawings a second); the camera glides. */
+export interface Beat {
+  /** Seconds into the shot. */
+  t: number;
+  /** Progress through the shot, 0..1. */
+  k: number;
+  speaker: CastId | null;
+  mouth: number;
+  blink: boolean;
+}
+type Draw = (c: CanvasRenderingContext2D, w: number, h: number) => void;
+
+/** A film set: a place to put models, a camera on rails and a lighting mood. */
+export class FilmSet {
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(30, 16 / 9, 5, 20000);
+  readonly lights = new Lights(700);
+  shade = '#2a1a5a';
+  warm = '#ffd8a8';
+  title = false;
+  private rim = '#9fc4ff';
+  private sky: THREE.Texture | null = null;
+  private readonly ticks: ((b: Beat, dt: number) => void)[] = [];
+  private rail: [V3, V3, V3, V3] = [[0, 100, 500], [0, 100, 500], [0, 60, 0], [0, 60, 0]];
+  private readonly skin = new Skin();
+
+  constructor() {
+    this.scene.add(this.lights.root);
+  }
+  /** Camera travels from eye0 to eye1 while looking from at0 to at1. */
+  cam(eye0: V3, eye1: V3, at0: V3, at1: V3 = at0, fov = 30): this {
+    this.rail = [eye0, eye1, at0, at1];
+    this.camera.fov = fov;
+    this.camera.updateProjectionMatrix();
+    return this;
+  }
+  light(sun: string, k: number, sky: string, ground: string, fill: number, dir: [number, number, number], o: { rim?: string; shade?: string; warm?: string; reach?: number } = {}): this {
+    this.lights.set(sun, k, sky, ground, fill, dir);
+    this.lights.reach(o.reach ?? 700);
+    this.lights.aim(0, 0);
+    [this.rim, this.shade, this.warm] = [o.rim ?? sky, o.shade ?? this.shade, o.warm ?? this.warm];
+    return this;
+  }
+  backdrop(draw: Draw | THREE.Texture): this {
+    if (draw instanceof THREE.Texture) this.sky = draw;
+    else {
+      const c = document.createElement('canvas');
+      [c.width, c.height] = [1920, 1080];
+      draw(c.getContext('2d')!, 1920, 1080);
+      this.sky = new THREE.CanvasTexture(c);
+      this.sky.colorSpace = THREE.SRGBColorSpace;
+    }
+    this.scene.background = this.sky;
+    return this;
+  }
+  add<T extends THREE.Object3D>(o: T, x = 0, y = 0, z = 0, turn = 0, s = 1): T {
+    o.position.set(x, y, z);
+    o.rotation.y = turn;
+    if (s !== 1) o.scale.multiplyScalar(s);
+    this.scene.add(o);
+    return o;
+  }
+  make(key: string, build: (k: Kit) => void, x = 0, y = 0, z = 0, turn = 0, s = 1): THREE.Group {
+    return this.add(part(this.skin, `set:${key}`, build), x, y, z, turn, s);
+  }
+  tick(f: (b: Beat, dt: number) => void): this {
+    this.ticks.push(f);
+    return this;
+  }
+  floor(color: string, y = 0, size = 6000): this {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size).rotateX(-PI / 2), new THREE.MeshToonMaterial({ color }));
+    m.receiveShadow = true;
+    this.add(m, 0, y, 0);
+    return this;
+  }
+  /** Cast member who talks when it is their line and breathes when it is not. */
+  actor(id: CastId, x: number, z: number, turn = -PI / 2, anim: Anim = 'idle', o: Partial<FigureLook> = {}, y = 0): Figure3 {
+    const f = person(id, o);
+    this.add(f.root, x, y, z, turn);
+    const seed = x * 0.13 + z;
+    this.tick((b, dt) => {
+      const speaking = b.speaker === id;
+      f.play(speaking && anim !== 'sit' ? 'talk' : anim, 0, b.t + seed, dt, 0);
+      f.setMood(speaking && b.mouth > 0.25 ? 'talk' : (b.t + seed * 0.37) % 3.4 < 0.14 ? 'shut' : 'open');
+    });
+    return f;
+  }
+  craft(c: Craft3, x: number, y: number, z: number, turn = 0, s = 1, state: Partial<Parameters<Craft3['pose']>[1]> = {}): THREE.Group {
+    const g = new THREE.Group();
+    g.add(c.root);
+    this.tick((b) => c.pose(b.t + x, { thrust: 0.9, power: 0, aim: 0, limp: false, ...state }));
+    return this.add(g, x, y, z, turn, s);
+  }
+  beast(b: Body3, x: number, z: number, turn: number, s = 1): THREE.Group {
+    const g = new THREE.Group();
+    g.add(b.root);
+    this.tick((q, dt) => b.pose(q.t + x, dt, { act: 'move', k: 0, pose: 'swing', speed: 0, aim: 0 }));
+    return this.add(g, x, 0, z, turn, s);
+  }
+  glow(color: string, size: number, k: number, x: number, y: number, z: number, pulse = 0): THREE.Sprite {
+    const g = this.add(glowSprite(color, size, k), x, y, z);
+    if (pulse) this.tick((b) => g.scale.setScalar(size * (1 + sin(b.t * 3 + x) * pulse)));
+    return g;
+  }
+  /** Drifting points: snow, embers, dust, stars going by. */
+  drift(n: number, box: V3, size: number, color: string, v: V3, y = 0): this {
+    const d = dice(n + size);
+    const p = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) p.set([(d() - 0.5) * box[0], (d() - 0.5) * box[1] + y, (d() - 0.5) * box[2]], i * 3);
+    const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(p, 3));
+    const m = new THREE.Points(g, new THREE.PointsMaterial({ size, map: glowTexture('dot'), color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    m.frustumCulled = false;
+    this.scene.add(m);
+    return this.tick((_b, dt) => {
+      for (let i = 0; i < p.length; i++) {
+        const a = i % 3;
+        const c = a === 1 ? y : 0;
+        p[i] = ((((p[i]! + v[a]! * dt - c + box[a]! / 2) % box[a]!) + box[a]!) % box[a]!) - box[a]! / 2 + c;
+      }
+      g.getAttribute('position').needsUpdate = true;
+    });
+  }
+  /** Puffs or fireballs appearing at random. */
+  puffs(n: number, where: (d: () => number) => V3, size: number, color: string, rise: number, life = 2.2): this {
+    const d = dice(n * 7 + size);
+    const smoke = color !== '#fire';
+    const all = Array.from({ length: n }, () => {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('smoke'), transparent: true, depthWrite: false, color: smoke ? color : '#ffb45a' }));
+      s.material.rotation = d() * 6;
+      this.scene.add(s);
+      return { s, off: d() * life, at: where(d), k: 0.6 + d() * 0.8 };
+    });
+    return this.tick((b) => all.forEach((q) => {
+      const u = ((b.t + q.off) % life) / life;
+      if (u < 0.06) q.at = where(d);
+      q.s.position.set(q.at[0], q.at[1] + u * rise, q.at[2]);
+      q.s.scale.setScalar(size * q.k * (0.35 + (1 - (1 - u) ** 3)));
+      q.s.material.opacity = min(1, (1 - u) * 1.6) * min(1, u * 9);
+      if (!smoke) q.s.material.color.set(u < 0.12 ? '#fff6d8' : u < 0.35 ? '#ffb45a' : u < 0.6 ? '#c8543a' : '#4a3658').multiplyScalar(u < 0.35 ? 1.6 : 1);
+    }));
+  }
+
+  /** Move everything to this beat. `dt` is the time since the last drawing. */
+  pose(b: Beat, dt: number): void {
+    for (const f of this.ticks) f(b, dt);
+  }
+  /** Put the camera where it belongs. `move` is the script's own nudge: x, y, zoom. */
+  frame(k: number, move: readonly [number, number, number], aspect: number, t: number): void {
+    const e = k * k * (3 - 2 * k);
+    const mix = (a: V3, b: V3) => new THREE.Vector3(a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e);
+    const [eye, at] = [mix(this.rail[0], this.rail[1]), mix(this.rail[2], this.rail[3])];
+    const d = eye.distanceTo(at);
+    this.camera.position.copy(eye);
+    this.camera.lookAt(at);
+    this.camera.translateX(move[0] * d * 0.5 + sin(t * 0.7) * d * 0.002);
+    this.camera.translateY(-move[1] * d * 0.5 + sin(t * 0.9 + 1) * d * 0.002);
+    // Narrow windows see the same width of set.
+    this.camera.zoom = move[2] * min(1, aspect / 1.7);
+    this.camera.updateProjectionMatrix();
+    if (this.sky) fitSky(this.sky, aspect, move[0] * 0.3 + (e - 0.5) * 0.025, 0);
+    rimLight.value.set(this.rim).multiplyScalar(0.6);
+  }
+}
+
+// ---------------------------------------------------------------- shared pieces
+
+const space = (theme: 'luna' | 'storm' | 'nebula' | 'rim' | 'comet' | 'ship' = 'ship') => skyTexture(theme);
+const starry = (s: FilmSet) => s.light('#fff2dc', 2.1, '#8fa8ff', '#4a3a7a', 1.1, [-0.5, 0.8, 0.7], { rim: '#9fc4ff', shade: '#1a1a6a' });
+const FRONT = -PI / 2;
+
+/** The Orihime's bridge, seen from the forward windows. */
+function bridge(s: FilmSet): void {
+  s.light('#ffe8c8', 1.55, '#7a9aff', '#3a2a6a', 1.05, [-0.5, 0.9, 0.7], { rim: '#8fc8ff', shade: '#1a2a7a' }).floor('#39427a');
+  s.scene.background = new THREE.Color('#10143a');
+  s.make('bridgeback', (k) => {
+    k.box(900, 320, 20, '#d8d4c8', { at: [0, 160, -260], r: 0 });
+    for (const x of [-330, -110, 110, 330]) k.box(26, 330, 34, '#f0e9dc', { at: [x, 165, -250], r: 6 });
+    k.box(900, 26, 30, '#e8b04a', { at: [0, 232, -248], r: 4, gloss: 0.6 });
+    for (const x of [-220, 220]) { k.box(150, 100, 8, '#16305a', { at: [x, 150, -246] }); for (let i = 0; i < 6; i++) k.box(120 - (i * 37) % 70, 4, 3, i % 2 ? '#6fe8ff' : '#ffc86a', { at: [x - 8, 184 - i * 13, -240], glow: 1.2, r: 0 }); }
+    k.box(120, 200, 10, '#4a5890', { at: [0, 100, -246], r: 8 });
+    k.torus(34, 5, '#ffd98a', { at: [0, 262, -238], glow: 1.5 });
+  });
+  for (const [x, z] of [[-150, 20], [150, 20], [-250, -80], [250, -80]] as const) s.add(prop('console', 46, 1).root, x, 0, z, PI / 2);
+  s.make('dais', (k) => k.lathe([[105, 0], [100, 16], [0, 18]], '#4a5890', { gloss: 0.4 }).torus(98, 3, '#8fdcff', { at: [0, 17, 0], rot: [PI / 2, 0, 0], glow: 1.4 }), 0, 0, -110);
+  s.add(prop('chairCommand', 34, 0).root, 0, 18, -150, FRONT);
+  s.actor('maro', 0, -95, FRONT, 'command', {}, 18);
+  s.actor('kaito', -150, -42, FRONT + 0.25, 'idle', { scarf: '#ff5a4a' });
+  s.actor('mira', 150, -42, FRONT - 0.25, 'idle', { scarf: '#ffb02e' });
+  s.actor('juno', -262, -150, FRONT + 0.4);
+  s.actor('pip', 244, -146, FRONT - 0.35);
+  s.drift(40, [900, 260, 500], 5, '#8fc8ff', [4, 6, 0], 130);
+}
+
+function closeup(s: FilmSet, on: CastId): void {
+  const enemy = on === 'tessaly' || on === 'corvane' || on === 'vael';
+  const holo = on === 'ilma';
+  const cols = holo ? ['#0a1c44', '#1c5a90', '#0a1a3a'] : enemy ? ['#1c0a24', '#7a2434', '#2a0f2a'] : on === 'adeyemi' ? ['#141a2c', '#3a4a5a', '#1a2030'] : ['#0f1840', '#34549a', '#141c44'];
+  s.light(enemy ? '#ffb88a' : '#ffeacc', 1.8, holo ? '#8fe0ff' : enemy ? '#c86a9a' : '#8fb0ff', '#3a2050', 1.15, [-0.6, 0.6, 0.9], { rim: enemy ? '#ff7a5a' : '#9fd8ff', shade: enemy ? '#4a0a3a' : '#1a2a7a', reach: 160 });
+  s.backdrop((c, w, h) => {
+    wash(c, w, h, cols);
+    clouds(c, w, h, [cols[1]!, enemy ? '#ff8a5a' : '#8fd0ff'], 22, 5, 0.2, 0.6);
+    // Out-of-focus lights behind the face
+    const d = dice(on.length * 7);
+    for (let i = 0; i < 26; i++) { c.fillStyle = `rgba(${enemy ? '255,140,90' : i % 3 ? '150,215,255' : '255,215,140'},${0.05 + d() * 0.14})`; c.beginPath(); c.arc(d() * w, d() * h, 18 + d() * 62, 0, PI * 2); c.fill(); }
+  });
+  const short = on === 'pip' ? 0.72 : 1;
+  s.actor(on, 0, 0, FRONT + 0.36, 'idle');
+  if (holo) { s.glow('#6ad0ff', 420, 0.35, 0, 110, -60, 0.06); s.drift(70, [260, 220, 160], 4, '#bff0ff', [0, 14, 0], 110); }
+  s.cam([10, 113 * short, 190], [-4, 115 * short, 158], [3, 112 * short, 0], [2, 113 * short, 0], 27);
+}
+
+const iceBlock = (k: Kit) => k.add(new THREE.DodecahedronGeometry(60, 0).scale(1, 0.7, 0.9).toNonIndexed(), '#cfe4f6', { gloss: 0.7 });
+
+type Build = (s: FilmSet, on: CastId | undefined) => void;
+export const SETS: Record<ShotArt, Build> = {
+  sunDim: (s) => {
+    s.backdrop((c, w, h) => { wash(c, w, h, ['#08040f', '#1c0c1c', '#0a0614']); stars(c, w, h, 420, 3); });
+    s.light('#ffb45a', 1.2, '#ff8a4a', '#2a0a2a', 0.9, [0, 0.4, 1], { rim: '#ff9a4a', shade: '#3a0a2a' });
+    s.make('sun', (k) => k.ball(190, 190, 190, '#ffb04a', { glow: 1.35, n: 48 }));
+    s.glow('#ff8a2e', 1300, 0.9, 0, 0, -10, 0.03);
+    const threads = Array.from({ length: 34 }, (_, i) => {
+      const m = new THREE.Mesh(new THREE.TorusGeometry(214 + (i % 7) * 7, 5 + (i % 3) * 3, 6, 70, PI * (1 + (i % 4) * 0.25)), new THREE.MeshToonMaterial({ color: i % 4 ? '#1c1026' : '#3a1c40' }));
+      m.rotation.set(i * 1.9, i * 2.7, i * 0.8);
+      s.scene.add(m);
+      return m;
+    });
+    s.tick((b) => threads.forEach((m, i) => { m.visible = i < 8 + b.t * 3; m.rotation.z = i * 0.8 + b.t * 0.05 * (i % 2 ? 1 : -1); }));
+    s.cam([-260, 60, 1150], [-120, 20, 980], [40, 0, 0], [0, 0, 0]);
+  },
+  earthIce: (s) => {
+    starry(s).backdrop((c, w, h) => { wash(c, w, h, ['#04050f', '#0a1030']); stars(c, w, h, 500, 5); planet(c, w * 0.6, h * 0.95, h * 0.74, '#a8c4dc', { ice: true, halo: '#6fa8ff', light: -2.2, seed: 9 }); });
+    for (let i = 0; i < 6; i++) { const g = s.add(wreck(i), i * 190 - 480, (i % 3) * 90 - 60, -i * 120 + 60, i, 1.1); s.tick((b) => { g.rotation.x = b.t * 0.05 * (i % 2 ? 1 : -1) + i; g.position.x = i * 190 - 480 + b.t * 7; }); }
+    s.cam([0, 90, 720], [70, 70, 660], [0, 20, 0]);
+  },
+  harbor: (s, on) => SETS.shipIce(s, on),
+  council: (s) => {
+    s.light('#8fc8ff', 1.1, '#5a7ac8', '#1a1030', 0.95, [0.2, 1, 0.3], { rim: '#8fe0ff', shade: '#0a1a4a' }).floor('#232a44');
+    s.scene.background = new THREE.Color('#0c1020');
+    s.make('table', (k) => { k.lathe([[120, 0], [40, 14], [40, 52], [190, 60], [196, 70], [0, 72]], '#3a4468', { gloss: 0.5, n: 40 }).torus(186, 3, '#6fd8ff', { at: [0, 72, 0], rot: [PI / 2, 0, 0], glow: 1.7, n: 60 }); });
+    const earth = s.make('holo', (k) => { k.ball(44, 44, 44, '#5ab8e8', { glow: 0.75, n: 26 }); for (let i = 0; i < 5; i++) k.torus(48 + i * 3, 0.8, '#ff8a5a', { rot: [i, i * 2, 0], glow: 1.7 }); }, 0, 142, 0);
+    s.glow('#4ab8ff', 520, 0.55, 0, 140, 0, 0.05).renderOrder = 1;
+    s.tick((b) => void (earth.rotation.y = b.t * 0.4));
+    s.actor('adeyemi', -170, -130, FRONT + 0.55, 'command');
+    s.actor('maro', 160, -140, FRONT - 0.5);
+    const REG = { look: { skin: '#c89a7a', hair: '#2a2430', style: 'crop', coat: '#3a4258', trim: '#5a6480', eyes: '#3a2a2a' }, outfit: 'coat', arm: 'none' } as const;
+    [-330, -40, 40, 330].forEach((x, i) => { const f = new Figure3({ ...REG, soft: i % 2 === 0 }); s.add(f.root, x, 0, -260 - (i % 2) * 30, FRONT); s.tick((b, dt) => f.play('idle', 0, b.t + i, dt)); });
+    s.make('councilwall', (k) => { for (let i = 0; i < 9; i++) k.box(70, 420, 30, i % 2 ? '#1c2338' : '#242c46', { at: [(i - 4) * 130, 210, -420], r: 4 }).box(6, 300, 4, '#5a9ad8', { at: [(i - 4) * 130 + 65, 200, -400], glow: 0.9, r: 0 }); });
+    s.cam([-60, 190, 640], [40, 170, 560], [0, 105, -60]);
+  },
+  capsule: (s) => {
+    s.light('#9fdcff', 1.2, '#6a90e0', '#1a1038', 1, [0, 1, 0.5], { rim: '#a8f0ff', shade: '#0a1a5a' }).floor('#2a3154');
+    s.scene.background = new THREE.Color('#0c1024');
+    s.make('plinth', (k) => k.lathe([[120, 0], [100, 14], [62, 26], [56, 60], [70, 68], [0, 68]], '#4a5684', { gloss: 0.5, n: 8 }));
+    const egg = s.make('egg', (k) => { k.ball(36, 58, 36, '#e8dcc4', { gloss: 1, n: 30 }).torus(37, 3, '#ffd98a', { rot: [PI / 2, 0, 0], glow: 1.6 }); for (let i = 0; i < 6; i++) { const a = (i / 6) * PI * 2; k.lock([[cos(a) * 12, 56, sin(a) * 12], [cos(a) * 40, 10, sin(a) * 40], [cos(a) * 16, -52, sin(a) * 16]], 2.6, '#8fe6ff', { glow: 1.7, tip: 1 }); } }, 0, 146, 0);
+    s.glow('#7fe0ff', 520, 0.7, 0, 146, 0, 0.08);
+    s.tick((b) => { egg.position.y = 146 + sin(b.t * 1.4) * 5; egg.rotation.y = b.t * 0.35; });
+    s.actor('reyes', 170, -40, FRONT - 0.7);
+    s.actor('kaito', -180, -50, FRONT + 0.7);
+    s.drift(80, [600, 380, 500], 6, '#a8e8ff', [0, 12, 0], 180);
+    s.cam([0, 130, 620], [0, 150, 430], [0, 122, 0], [0, 142, 0]);
+  },
+  shipIce: (s) => {
+    s.light('#ffe0b0', 1.4, '#5a90e0', '#0a1a4a', 1.05, [-0.5, 0.9, 0.6], { rim: '#8fd0ff', shade: '#0a2a6a' }).floor('#a8c8e8', -46).backdrop((c, w, h) => { wash(c, w, h, ['#0a1838', '#1c4478', '#0c2048']); clouds(c, w, h, ['#4a90d0', '#a8e0ff'], 30, 8, 0.16); });
+    s.craft(orihime(), 0, 10, -40, 0.5, 2, { thrust: 0 });
+    const d = dice(5);
+    for (let i = 0; i < 26; i++) { const a = d() * PI * 2; const r = 260 + d() * 420; s.make('ice', iceBlock, cos(a) * r, -50 + d() * 30, sin(a) * r - 80, d() * 6, 0.6 + d() * 1.5); }
+    for (let i = 0; i < 16; i++) s.make('icicle', (k) => k.tube(0, 46, 330, '#bfe0f8', { n: 6, gloss: 0.8 }), (i - 8) * 120, 470 - (i % 3) * 50, -380 + (i % 4) * 60);
+    for (const [x, z] of [[-330, 180], [340, 160]] as const) { s.make('worklight', (k) => k.tube(4, 4, 150, '#5a6480', { at: [0, 30, 0] }).box(34, 20, 14, '#ffe8b0', { at: [0, 112, 0], glow: 1.9 }), x, -40, z); s.glow('#ffd890', 520, 0.7, x, 74, z + 10); }
+    s.drift(120, [1200, 600, 800], 8, '#e8f6ff', [6, -26, 0], 180);
+    s.cam([-420, 20, 760], [-300, 210, 700], [0, 40, 0], [20, 60, 0]);
+  },
+  launch: (s) => {
+    s.light('#ffcf90', 2, '#7aa0f0', '#3a3a7a', 1.15, [-0.7, 0.6, 0.6], { rim: '#ffd8a0', shade: '#1a2a7a', reach: 1000 }).floor('#b8d0e8', -60);
+    s.backdrop((c, w, h) => { wash(c, w, h, ['#1a2450', '#5a5a9a', '#e8a07a', '#a8b8d8']); clouds(c, w, h, ['#ffd0a0', '#5a5a90', '#c87a7a'], 46, 6, 0.24, 0.2, 0.1, 0.8); });
+    const ship = s.craft(orihime(), 0, 0, 0, 0.42, 1.9, { thrust: 1.3 });
+    const d = dice(8);
+    const bits = Array.from({ length: 34 }, () => { const g = s.make('ice', iceBlock, 0, 0, 0, d() * 6, 0.25 + d() * 0.8); return { g, a: d() * PI * 2, v: 90 + d() * 330, up: 160 + d() * 420, r: 90 + d() * 160 }; });
+    s.tick((b) => {
+      const u = b.t + 0.25;
+      ship.position.set(u * 26, -130 + 62 * u + u * u * 9, 0);
+      ship.children[0]!.rotation.z = 0.32 + sin(b.t * 30) * 0.004;
+      bits.forEach((q) => { q.g.position.set(cos(q.a) * (q.r + q.v * u), max(-50, -60 + q.up * u - 190 * u * u), sin(q.a) * (q.r + q.v * u)); q.g.rotation.set(u * q.v * 0.012, u, 0); });
+    });
+    s.puffs(26, (q) => [(q() - 0.5) * 760, -50, (q() - 0.5) * 420 + 40], 320, '#ffffff', 90, 2.4);
+    s.puffs(12, (q) => [(q() - 0.5) * 420, -40, (q() - 0.5) * 220], 240, '#ffcfa0', 150, 1.6);
+    s.drift(140, [1600, 900, 900], 10, '#f0f8ff', [30, -60, 0], 200);
+    s.cam([-560, 10, 900], [-440, 120, 980], [20, 60, 0], [70, 210, 0], 34);
+  },
+  bridge,
+  closeup: (s, on) => closeup(s, on ?? 'maro'),
+  flyby: (s) => {
+    starry(s).backdrop((c, w, h) => { wash(c, w, h, ['#050615', '#101a44']); stars(c, w, h, 460, 7); planet(c, w * 0.22, h * 0.72, h * 0.42, '#a8c4dc', { ice: true, halo: '#6fa8ff', light: -0.7, seed: 4 }); });
+    const ship = s.craft(orihime(), 0, 0, 0, 0.32, 1.5, { thrust: 1.1 });
+    [1, 2].forEach((i) => { const w = s.craft(wing(i > 1 ? '#ffb02e' : '#ff5a4a'), 0, 0, 0, 0.32, 1.2); s.tick((b) => { w.position.set(-560 + b.t * 118 - i * 120, 90 - i * 70 + sin(b.t * 2 + i) * 6, 190 + i * 40); w.rotation.x = sin(b.t + i) * 0.2; }); });
+    s.tick((b) => { ship.position.set(-380 + b.t * 88, sin(b.t) * 5, 0); });
+    s.drift(160, [2600, 900, 900], 7, '#dfe8ff', [-140, 0, 0]);
+    s.cam([-240, 60, 880], [220, 90, 820], [-160, 10, 0], [160, 10, 0]);
+  },
+  cannon: (s) => {
+    starry(s).backdrop(space('luna'));
+    s.craft(orihime(), -120, 0, 0, -0.62, 2.1, { power: 1, thrust: 0.4 });
+    const [x, y, z] = [70, 8, 136];
+    const core = s.glow('#ffd070', 100, 2.2, x, y, z);
+    const halo = s.glow('#ff9a3a', 100, 0.9, x, y, z - 4);
+    const d = dice(4);
+    const rays = Array.from({ length: 36 }, () => { const g = s.make('ray', (k) => k.limb([0, 0, 0], [46, 0, 0], 0.4, 1.8, '#ffe0a0', { glow: 2 })); return { g, a: d() * PI * 2, e: (d() - 0.5) * 2, off: d() }; });
+    s.tick((b) => {
+      core.scale.setScalar(60 + b.k * 420 + sin(b.t * 60) * 22);
+      halo.scale.setScalar(260 + b.k * 1100);
+      rays.forEach((r) => { const u = (b.t * 1.5 + r.off) % 1; const q = (1 - u) * 380; const v = new THREE.Vector3(cos(r.a), sin(r.a), r.e).normalize(); r.g.position.set(x + v.x * q, y + v.y * q, z + v.z * q); r.g.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), v.negate()); r.g.visible = u > 0.05 && r.off < 0.3 + b.k; });
+    });
+    s.cam([330, 30, 640], [250, 40, 520], [0, 30, 40], [30, 20, 80]);
+  },
+  fire: (s) => {
+    starry(s).backdrop(space('luna'));
+    s.craft(orihime(), -640, 0, 0, 0, 1.5, { power: 1, thrust: 0.3 });
+    const big = s.add(rock(6, 230), 760, 40, -180);
+    const foe = s.craft(VESSELS.picket!(), 560, 40, -80, PI, 1.8);
+    const beam = new THREE.Group();
+    for (const [a, w, col] of [[0, 210, '#ffa83a'], [PI / 2, 210, '#ffa83a'], [0, 84, '#ffffff'], [PI / 2, 84, '#ffffff']] as const) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(0.5, 0, 0), new THREE.MeshBasicMaterial({ map: glowTexture('beam'), color: new THREE.Color(col).multiplyScalar(2), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      m.rotation.x = a;
+      m.scale.set(1, w, 1);
+      beam.add(m);
+    }
+    s.add(beam, -470, 6, 0);
+    const flash = s.glow('#ffe8b8', 10, 3, 620, 40, -60);
+    s.tick((b) => {
+      const go = max(0, b.t - 0.5);
+      beam.scale.set(min(2600, go * 5200) + 0.01, b.t > 3.1 ? max(0.01, 1 - (b.t - 3.1) * 2.4) : 1 + sin(b.t * 70) * 0.09, 1);
+      flash.scale.setScalar(go > 0.2 ? min(3400, 400 + (go - 0.2) * 1500) * max(0.05, 1 - max(0, go - 2) * 0.5) : 0.1);
+      const gone = go > 1.5;
+      big.visible = foe.visible = !gone;
+      big.position.x = 760 + (go > 0.2 ? sin(b.t * 80) * 6 : 0);
+    });
+    const d = dice(3);
+    const bits = Array.from({ length: 24 }, (_, i) => { const g = s.add(rock(i + 20, 26 + d() * 36), 0, 0, 0); return { g, v: new THREE.Vector3(d() - 0.3, d() - 0.5, d() - 0.4).multiplyScalar(420) }; });
+    s.tick((b) => bits.forEach((q) => { const u = b.t - 2; q.g.visible = u > 0; q.g.position.set(700 + q.v.x * u, 40 + q.v.y * u, -120 + q.v.z * u); q.g.rotation.set(u, u * 2, 0); }));
+    s.cam([-820, 200, 1050], [-560, 240, 1250], [0, 10, 0], [140, 10, 0], 38);
+  },
+  stitch: (s) => {
+    starry(s).backdrop((c, w, h) => { wash(c, w, h, ['#05041a', '#1c1050', '#05041a']); stars(c, w, h, 300, 12); clouds(c, w, h, ['#5a3aff', '#3ac8ff'], 20, 4, 0.16); });
+    const ship = s.craft(orihime(), 0, 0, 0, PI / 2 + 0.12, 1.1, { thrust: 1.3 });
+    const rings = Array.from({ length: 11 }, (_, i) => s.make(`ring${i % 2}`, (k) => { k.torus(210, 4, i % 2 ? '#8fe6ff' : '#ffd070', { glow: 1.9, n: 70 }); for (let q = 0; q < 14; q++) { const a = (q / 14) * PI * 2; k.limb([cos(a) * 196, sin(a) * 196, 0], [cos(a + 0.24) * 224, sin(a + 0.24) * 224, 0], 1.6, 1.6, '#ffffff', { glow: 1.7 }); } }, 0, 0, -i * 260));
+    const flash = s.glow('#c8f0ff', 200, 1.6, 0, 0, -2700);
+    s.tick((b) => { const go = b.t ** 1.8 * 90; ship.position.z = 160 - go * 1.5; rings.forEach((g, i) => { g.rotation.z = b.t * (i % 2 ? 0.8 : -0.8); g.position.z = -((i * 260 - go * 0.6) % 2860 + 2860) % 2860; }); flash.scale.setScalar(300 + b.k ** 3 * 5200); });
+    s.drift(240, [1500, 1000, 3000], 9, '#c8e8ff', [0, 0, 620]);
+    s.cam([140, 90, 760], [30, 40, 560], [0, 0, -200], [0, 0, -700], 42);
+  },
+  throne: (s) => {
+    s.light('#ffb070', 1.35, '#a04a8a', '#2a0a2a', 0.9, [0.3, 0.9, 0.6], { rim: '#ff8a5a', shade: '#4a0a3a', reach: 900 }).floor('#3a1830');
+    s.scene.background = new THREE.Color('#14060f');
+    s.scene.fog = new THREE.Fog('#14060f', 700, 2000);
+    s.make('throne', (k) => { for (let i = 0; i < 5; i++) k.box(420 - i * 62, 20, 330 - i * 44, i % 2 ? '#4a1c3a' : '#5a2444', { at: [0, 10 + i * 20, -60], r: 2 }); k.box(90, 34, 70, '#6a1c34', { at: [0, 117, -90], r: 6 }); k.slab([[-54, 0], [-70, 190], [-30, 300], [0, 380], [30, 300], [70, 190], [54, 0]], 18, '#d9b45a', { at: [0, 100, -130], gloss: 0.8, bevel: 4 }); k.slab([[-40, 6], [-52, 180], [0, 330], [52, 180], [40, 6]], 22, '#6a1c34', { at: [0, 106, -128] }); for (const z of [-1, 1]) k.box(16, 40, 66, '#d9b45a', { at: [z * 50, 140, -84], gloss: 0.8 }); });
+    for (let i = 0; i < 8; i++) s.make('column', (k) => k.lathe([[40, 0], [40, 20], [28, 34], [26, 520], [44, 540]], '#4a2040', { n: 10 }).torus(30, 5, '#ff7a3a', { at: [0, 110, 0], rot: [PI / 2, 0, 0], glow: 1.5 }), i % 2 ? 330 : -330, 0, 260 - Math.floor(i / 2) * 230);
+    s.actor('vael', 0, -78, FRONT, 'sit', {}, 100);
+    s.actor('corvane', -170, 150, PI / 2 + 0.35, 'idle', {}, 0);
+    s.glow('#ff6a3a', 900, 0.5, 0, 330, -240);
+    s.drift(60, [900, 500, 700], 6, '#ffa86a', [0, 16, 0], 220);
+    s.cam([190, 120, 660], [110, 190, 520], [-20, 170, -60], [-10, 200, -70]);
+  },
+  enemyBridge: (s) => {
+    s.light('#ffc08a', 1.4, '#7a5ab8', '#2a1040', 0.95, [0.5, 0.8, 0.6], { rim: '#ff9a7a', shade: '#2a0a4a' }).floor('#33264a').backdrop(space('rim'));
+    s.make('ribs', (k) => { for (let i = -3; i <= 3; i++) k.lock([[i * 170, 0, -200], [i * 178, 210, -190], [i * 120, 430, -120]], 17, '#4a5a4a', { tip: 0.7, gloss: 0.4 }); k.box(1200, 40, 40, '#3a2f52', { at: [0, 20, -200], r: 6 }); k.box(1200, 6, 10, '#ffb43a', { at: [0, 42, -178], glow: 1.4, r: 0 }); });
+    s.actor('corvane', 0, 0, FRONT + 0.42, 'command');
+    for (const [x, t] of [[-250, 0.7], [250, -0.7]] as const) { const b = enemyBody('trooper'); s.beast(b, x, -80, FRONT + t); }
+    s.cam([-150, 120, 460], [-60, 125, 370], [0, 95, 0], [0, 105, 0]);
+  },
+  enemyFleet: (s) => {
+    s.light('#ffb08a', 1.9, '#8a5ac8', '#3a0a3a', 1.05, [0.6, 0.7, 0.6], { rim: '#ff8a6a', shade: '#4a0a4a', reach: 1500 });
+    s.backdrop((c, w, h) => { wash(c, w, h, ['#0c0414', '#3a1030', '#1a0820']); stars(c, w, h, 260, 4); clouds(c, w, h, ['#c83a4a', '#7a2a8a', '#ff8a5a'], 40, 9, 0.22, 0.35); });
+    const lead = s.craft(VESSELS.carrion!(), 0, 0, 0, PI + 0.55, 1.6, { power: 0.5 });
+    s.tick((b) => void lead.position.set(60 - b.t * 13, sin(b.t * 0.6) * 5, b.t * 8));
+    for (let i = 0; i < 10; i++) { const side = i % 2 ? 1 : -1; const r = Math.floor(i / 2) + 1; const g = s.craft((i % 3 ? VESSELS.destroyer : VESSELS.carrier)!(), 0, 0, 0, PI + 0.55, 0.85); s.tick((b) => void g.position.set(260 + r * 150 - b.t * 13, side * 46 + 40 * (i % 3) - 30, -r * 210 * (side > 0 ? 1 : 0.35) - 120 + b.t * 8)); }
+    s.drift(120, [2000, 800, 1200], 7, '#ffb0a0', [40, 0, 0]);
+    s.cam([-620, -90, 760], [-540, -40, 700], [40, 30, -40], [20, 30, -40], 36);
+  },
+  forge: (s) => {
+    s.light('#c8a0ff', 1.5, '#7a4ad8', '#4a1020', 1, [-0.4, 0.9, 0.5], { rim: '#ff8a4a', shade: '#2a0a6a', reach: 1200 });
+    s.backdrop((c, w, h) => { wash(c, w, h, ['#05030f', '#1a0c34', '#0a0618']); stars(c, w, h, 380, 6); planet(c, w * 0.5, h * 1.42, h * 0.95, '#5a4a7a', { craters: 50, light: -1.4 }); });
+    const wheel = s.make('forgewheel', (k) => { k.torus(260, 26, '#3a2c5c', { n: 60 }).torus(260, 9, '#ff7a2e', { at: [0, 0, 24], glow: 1.7, n: 60 }); for (let i = 0; i < 12; i++) { const a = (i / 12) * PI * 2; k.box(60, 40, 70, '#5a4a84', { at: [cos(a) * 280, sin(a) * 280, 0], rot: [0, 0, a] }); k.limb([0, 0, 0], [cos(a) * 250, sin(a) * 250, 0], 5, 3, '#c87aff', { glow: 1.4 }); } k.ball(70, 70, 70, '#ffb04a', { glow: 1.6 }); }, 120, 90, -260);
+    s.glow('#ff6a2a', 1300, 0.6, 120, 90, -250, 0.05);
+    for (let i = 0; i < 9; i++) s.make('forgetower', (k) => k.box(70, 400, 70, '#2c2148', { r: 6 }).box(74, 8, 74, '#ff7a3a', { at: [0, 90, 0], glow: 1.4 }).box(74, 8, 74, '#ff7a3a', { at: [0, 20, 0], glow: 1.4 }), (i - 4) * 170 + 60, -330 + (i % 3) * 60, -120 - (i % 2) * 160);
+    s.tick((b) => void (wheel.rotation.z = b.t * 0.12));
+    const ship = s.craft(orihime(), -420, -30, 220, 0.3, 0.8);
+    s.tick((b) => void (ship.position.x = -470 + b.t * 9));
+    s.drift(90, [1400, 800, 700], 7, '#ff9a5a', [0, 30, 0]);
+    s.cam([-240, 40, 980], [-120, 60, 860], [40, 50, 0]);
+  },
+  forgeFall: (s, on) => {
+    SETS.forge(s, on);
+    s.puffs(30, (q) => [(q() - 0.5) * 900 + 80, (q() - 0.4) * 520, -80 + q() * 180], 260, '#fire', 60, 1.1);
+    const flash = s.glow('#ffe0b0', 100, 2, 120, 90, -100);
+    s.tick((b) => { flash.scale.setScalar(200 + b.k ** 2 * 3000); s.camera.position.x += sin(b.t * 60) * 6; });
+  },
+  sunrise: (s) => {
+    s.light('#ffd890', 2.2, '#8fb0ff', '#6a5a9a', 1.15, [0.5, 0.45, -0.75], { rim: '#ffd89a', shade: '#2a3a8a', warm: '#ffe0a0' }).floor('#c4d8ee');
+    s.backdrop((c, w, h) => { wash(c, w, h, ['#22306a', '#8a7ab0', '#ffc88a', '#fff0c8']); clouds(c, w, h, ['#fff0c0', '#ffb08a', '#4a4a80'], 40, 3, 0.26, 0.18, 0.05, 0.6); });
+    s.make('newsun', (k) => k.ball(90, 90, 90, '#fff0c0', { glow: 1.9 }), 240, 250, -1500);
+    s.glow('#ffd070', 1700, 0.8, 240, 250, -1490, 0.03);
+    for (let i = 0; i < 9; i++) { const m = new THREE.Mesh(new THREE.TorusGeometry(120 + i * 5, 7, 6, 60, PI * 1.55), new THREE.MeshBasicMaterial({ color: '#4a2a4a' })); s.add(m, 240, 250, -1480); m.rotation.set(i * 0.5, i * 0.9, i); }
+    s.add(prop('crane', 58, 0).root, -430, 0, -260, 0, 1.4);
+    const KID = [['#d9a987', '#5a3020', '#c8483a'], ['#7c4a34', '#231a22', '#e0a83a'], ['#eec3a4', '#c9612e', '#3a8aa0'], ['#c08a66', '#2b2a33', '#7a5ab0']] as const;
+    KID.forEach(([skin, hair, coat], i) => { const f = new Figure3({ look: { skin, hair, style: i % 2 ? 'crop' : 'swept', coat, trim: shade(coat, 0.3), eyes: '#4a3a2a' }, outfit: 'uniform', arm: 'none', size: 0.62 + (i % 2) * 0.08, scarf: shade(coat, 0.2), soft: true }); s.add(f.root, i * 74 - 130, 0, -40 + (i % 2) * 46, FRONT + (i - 1.5) * 0.35 + (i === 1 ? PI : 0)); s.tick((b, dt) => f.play(i % 2 ? 'cheer' : 'idle', 0, b.t + i, dt)); });
+    s.drift(60, [1200, 500, 700], 8, '#fff0d0', [10, -10, 0], 200);
+    s.cam([-150, 40, 560], [-60, 100, 600], [40, 90, -100], [60, 130, -100], 36);
+  },
+  desert: (s) => {
+    s.light('#fff0c0', 2, '#c0a8f8', '#8a5a9a', 1.25, [-0.7, 0.8, 0.5], { rim: '#fff0c8', shade: '#5a2a8a', reach: 900 }).floor('#ecd8bc');
+    s.backdrop((c, w, h) => { wash(c, w, h, ['#5a6ac8', '#b8a0e0', '#ffd0c0', '#fff0d0']); planet(c, w * 0.74, h * 0.3, h * 0.15, '#ffe0a0', { halo: '#fff0c0', light: -2 }); planet(c, w * 0.6, h * 0.2, h * 0.05, '#ff9a8a', { halo: '#ffb0a0' }); clouds(c, w, h, ['#ffffff', '#ffc0d0'], 30, 5, 0.2, 0.16, 0.2, 0.7); });
+    for (let i = 0; i < 12; i++) s.add(prop('crystal', 60, i).root, (i - 6) * 130 + (i % 3) * 40, -6, -240 - (i % 4) * 130, i, 0.9 + (i % 3) * 0.5);
+    for (let i = 0; i < 6; i++) s.make('dune', (k) => k.ball(300, 60, 160, '#f4e4c8'), (i - 3) * 330, -14, -420 - (i % 2) * 200);
+    s.actor('juno', -110, 20, FRONT + 0.5, 'idle', { outfit: 'void', scarf: '#2ac0d8' });
+    s.actor('reyes', 20, -30, FRONT - 0.1, 'idle', { outfit: 'coat', scarf: '#9a7aff' });
+    s.actor('kaito', 150, 10, FRONT - 0.5, 'idle', { scarf: '#ff5a4a', arm: 'sabre' });
+    s.drift(90, [1200, 500, 700], 7, '#fff8e0', [50, 4, 0], 180);
+    s.cam([-130, 90, 540], [90, 110, 520], [0, 95, 0]);
+  },
+  choir: (s) => {
+    s.light('#ffd0f8', 1.8, '#a07aff', '#2a1a8a', 1.25, [-0.4, 0.8, 0.7], { rim: '#ff9ae8', shade: '#3a0a8a', reach: 1400 }).backdrop(space('nebula'));
+    const whale = s.craft(VESSELS.leviathan!(), 230, 60, -420, PI + 0.5, 3.2);
+    const ship = s.craft(orihime(), -300, -70, 180, 0.2, 0.75);
+    s.tick((b) => { whale.position.y = 60 + sin(b.t * 0.5) * 18; ship.position.x = -340 + b.t * 7; });
+    s.drift(160, [1800, 900, 900], 10, '#ffb8f0', [-10, 14, 0]);
+    s.cam([-160, -30, 980], [-60, 10, 900], [60, 30, -100]);
+  },
+  galaxy: (s) => {
+    starry(s).backdrop((c, w, h) => { wash(c, w, h, ['#02020a', '#070a24', '#02020a']); stars(c, w, h, 300, 21); galaxy(c, w * 0.56, h * 0.48, w * 0.36, -0.35, ['#ffd9b0', '#8fb8ff'], 11); });
+    const ship = s.craft(orihime(), 0, 0, 0, 0.35, 0.55);
+    s.tick((b) => void ship.position.set(-330 + b.t * 8, -110 + b.t * 2.5, 100));
+    s.drift(80, [1800, 900, 700], 6, '#ffffff', [-12, 0, 0]);
+    s.cam([0, 0, 900], [40, 10, 820], [0, 0, 0]);
+  },
+  crossing: (s) => {
+    starry(s).backdrop((c, w, h) => { wash(c, w, h, ['#010108', '#04051a', '#010108']); galaxy(c, w * 0.1, h * 0.66, w * 0.44, -0.4, ['#ffd9b0', '#8fb8ff'], 11); stars(c, w * 0.5, h, 80, 2); });
+    const ship = s.craft(orihime(), 0, 0, 0, 0.15, 0.8);
+    s.tick((b) => void ship.position.set(30 + b.t * 12, sin(b.t * 0.6) * 3, 0));
+    s.glow('#ffd890', 240, 0.5, 70, 20, 6, 0.1);
+    s.cam([-60, 40, 640], [160, 80, 1300], [60, 0, 0], [180, 0, 0]);
+  },
+  grave: (s) => {
+    s.light('#ffb880', 1.9, '#c86a7a', '#4a1040', 1.1, [-0.6, 0.7, 0.6], { rim: '#ffb88a', shade: '#5a0a4a', reach: 1300 }).backdrop(space('storm'));
+    const hulk = s.craft(VESSELS.carrion!(), 0, 0, 0, PI + 0.4, 2, { limp: true, thrust: 0 });
+    s.tick((b) => { hulk.position.set(60, 60 - b.t * 9, -120); hulk.rotation.z = 0.24 + b.t * 0.012; });
+    s.puffs(22, (q) => [(q() - 0.5) * 760 + 60, (q() - 0.3) * 160, -60 + q() * 140], 170, '#fire', 130, 2);
+    s.puffs(16, (q) => [(q() - 0.5) * 1000, -170 + q() * 60, q() * 200], 520, '#d88a6a', 30, 5);
+    for (let i = 0; i < 9; i++) { const g = s.add(wreck(i + 3), 0, 0, 0, i, 0.5); s.tick((b) => { g.position.set((i - 4) * 150, 190 - ((b.t * (14 + i * 3) + i * 60) % 420), 60 + (i % 3) * 70); g.rotation.x = b.t * 0.4 + i; }); }
+    s.cam([-220, 80, 940], [-120, 160, 1120], [40, 10, 0], [40, 0, 0]);
+  },
+  box: (s) => {
+    s.light('#ffd890', 1.9, '#c88aa8', '#5a1a4a', 1.1, [-0.4, 0.9, 0.6], { rim: '#ffe0a0', shade: '#5a0a4a', reach: 700 }).floor('#7a3044');
+    s.scene.background = new THREE.Color('#2a0f22');
+    s.make('musicbox', (k) => { k.box(420, 150, 300, '#8a4a34', { at: [0, 75, 0], r: 10, gloss: 0.5 }); k.box(436, 14, 316, '#e0b04a', { at: [0, 150, 0], r: 4, gloss: 0.9 }); k.box(380, 6, 260, '#c8485e', { at: [0, 157, 0], r: 2 }); k.box(430, 260, 16, '#8a4a34', { at: [0, 280, -160], rot: [-0.24, 0, 0], r: 8, gloss: 0.5 }); k.box(380, 214, 18, '#e8d4b0', { at: [0, 280, -154], rot: [-0.24, 0, 0], r: 4 }); });
+    const drum = s.make('drum', (k) => { k.tube(40, 40, 200, '#e0b04a', { rot: [0, 0, PI / 2], gloss: 1 }); const d = dice(2); for (let i = 0; i < 40; i++) { const a = d() * PI * 2; k.ball(3, 3, 3, '#fff0c0', { at: [(d() - 0.5) * 180, cos(a) * 41, sin(a) * 41], n: 6 }); } }, -40, 200, 30);
+    const doll = s.beast(enemyBody('baron'), 110, 10, FRONT, 0.34);
+    doll.position.y = 160;
+    s.tick((b) => { drum.rotation.x = b.t; doll.rotation.y = FRONT + b.t * 0.8; });
+    s.add(prop('spool', 58, 2).root, -330, 0, 120);
+    s.add(prop('button', 62, 1).root, 330, 0, 150);
+    s.glow('#ffc86a', 760, 0.5, 0, 230, 0, 0.06);
+    s.actor('juno', -90, 260, PI / 2 + 0.3, 'idle', {}).root.scale.setScalar(0.62);
+    s.actor('kaito', 0, 285, PI / 2, 'idle', {}).root.scale.setScalar(0.62);
+    s.actor('pip', 84, 262, PI / 2 - 0.3, 'idle', {}).root.scale.setScalar(0.46);
+    s.drift(50, [800, 500, 600], 6, '#ffe8b0', [0, 10, 0], 220);
+    s.cam([-90, 200, 820], [20, 170, 660], [0, 140, 0]);
+  },
+  derelict: (s) => {
+    s.light('#8fc0f0', 1, '#3a6a98', '#0a1428', 0.8, [-0.6, 0.8, 0.4], { rim: '#6fe8ff', shade: '#0a1a4a', reach: 1200 }).backdrop((c, w, h) => { wash(c, w, h, ['#140a1c', '#5a2a34', '#2a1428']); clouds(c, w, h, ['#c86a4a', '#3a1a30', '#ffa070'], 60, 12, 0.2, 0.2); });
+    const hulk = s.craft(orihime(), 0, 0, 0, 0.4, 2, { limp: true, thrust: 0 });
+    hulk.traverse((o) => { if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshToonMaterial) o.material.color.set('#4a5a78'); });
+    s.tick((b) => { hulk.rotation.z = 0.2 + sin(b.t * 0.3) * 0.02; hulk.position.x = b.t * 3; });
+    for (let i = 0; i < 9; i++) { const g = s.add(wreck(i), (i - 4) * 180, ((i * 53) % 200) - 100, 140 - (i % 3) * 140, i, 0.6); s.tick((b) => void (g.rotation.y = i + b.t * 0.1)); }
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(170, 900, 40, 1, true).translate(0, -450, 0), new THREE.MeshBasicMaterial({ color: '#8fd8ff', transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    s.add(cone, -520, 420, 420);
+    s.tick((b) => cone.rotation.set(-0.7, 0, 0.75 + sin(b.t * 0.5) * 0.12));
+    s.drift(90, [1500, 800, 700], 6, '#a8d8ff', [6, 0, 0]);
+    s.cam([-420, 20, 860], [-240, 60, 800], [-40, 10, 0], [20, 10, 0]);
+  },
+  vault: (s) => {
+    s.light('#fff0c0', 1.7, '#8fd8ff', '#2a5a9a', 1.25, [-0.3, 0.9, 0.6], { rim: '#fff0b0', shade: '#0a3a8a', reach: 1200 }).backdrop(space('comet'));
+    for (let i = 0; i < 30; i++) { const a = (i / 30) * PI * 2; const g = s.add(prop('crystal', 60, i).root, cos(a) * 640, sin(a) * 380, -300 - (i % 5) * 90, 0, 1.4 + (i % 3) * 0.5); g.rotation.z = a + PI / 2; }
+    for (let i = 0; i < 26; i++) { const [x, y, z] = [((i * 211) % 1000) - 500, ((i * 97) % 520) - 260, -((i * 61) % 420)]; const l = s.make('lantern', (k) => k.lathe([[7, 0], [12, 10], [12, 24], [6, 34], [0, 36]], '#ffe0a0', { glow: 1.5 }), x, y, z); s.glow('#ffd080', 130, 0.6, x, y + 18, z, 0.1); s.tick((b) => void (l.position.y = y + sin(b.t + i) * 5)); }
+    const ship = s.craft(orihime(), -100, -40, 80, 0.4, 0.8);
+    s.tick((b) => void (ship.position.x = -140 + b.t * 8));
+    s.cam([-140, 0, 900], [-40, 30, 780], [0, 0, -80]);
+  },
+  title: (s) => {
+    starry(s).backdrop((c, w, h) => { drawSky(c, w, h, 'rim'); });
+    const ship = s.craft(orihime(), 0, -40, 0, 0.5, 1.5, { thrust: 1 });
+    s.tick((b) => { ship.position.y = -46 + sin(b.t * 0.7) * 5; ship.children[0]!.rotation.x = sin(b.t * 0.5) * 0.02; });
+    s.drift(160, [2200, 1000, 900], 7, '#dfe8ff', [-90, 0, 40]);
+    s.cam([130, 30, 780], [70, 60, 700], [0, 24, 0], [0, 20, 0]);
+    s.title = true;
+  },
+  mess: (s) => {
+    s.light('#ffd8a0', 1.7, '#8a9af0', '#4a2a5a', 1.1, [-0.2, 1, 0.5], { rim: '#ffe0b0', shade: '#2a1a6a', warm: '#ffd8a0' }).floor('#8a6a5a');
+    s.scene.background = new THREE.Color('#241c3a');
+    s.make('messroom', (k) => { k.box(1000, 330, 20, '#d8c8b0', { at: [0, 165, -230], r: 0 }); k.box(1000, 90, 24, '#6a7ab0', { at: [0, 45, -228], r: 0 }); for (const x of [-270, 0, 270]) { k.tube(52, 52, 12, '#e8b04a', { at: [x, 210, -218], rot: [PI / 2, 0, 0], gloss: 0.8 }).tube(43, 43, 14, '#0c1238', { at: [x, 210, -216], rot: [PI / 2, 0, 0], gloss: 1 }); for (let i = 0; i < 6; i++) k.ball(1.8, 1.8, 1, '#ffffff', { at: [x - 28 + i * 11, 196 + ((i * 17) % 30), -207], glow: 2, n: 6 }); } });
+    s.make('messtable', (k) => { k.box(460, 9, 120, '#e8dcc8', { at: [0, 64, 0], r: 4 }); for (const x of [-180, 180]) k.box(16, 62, 80, '#7a84b0', { at: [x, 31, 0] }); for (const [x, c] of [[-150, '#ff7a5a'], [-40, '#ffb43a'], [70, '#5fc8d8'], [160, '#b08aff']] as const) k.tube(9, 11, 17, c, { at: [x, 77, 26] }).tube(20, 24, 4, '#ffffff', { at: [x + 34, 70, 10] }); });
+    s.actor('mira', -170, -72, FRONT + 0.3);
+    s.actor('kaito', -56, -80, FRONT + 0.1);
+    s.actor('juno', 62, -80, FRONT - 0.15);
+    s.actor('pip', 180, -66, FRONT - 0.4);
+    s.make('lamp', (k) => k.tube(2, 2, 160, '#3a3a50', { at: [0, 90, 0] }).lathe([[46, -18], [30, 4], [8, 14], [0, 14]], '#e0503c').ball(14, 12, 14, '#fff0c0', { at: [0, -12, 0], glow: 2 }), 0, 262, 0);
+    s.glow('#ffd890', 560, 0.6, 0, 240, 10);
+    s.cam([-110, 140, 520], [-30, 130, 440], [0, 100, -30]);
+  },
+};
+
+export function buildSet(art: ShotArt, on: CastId | undefined): FilmSet {
+  const s = new FilmSet();
+  SETS[art](s, on);
+  // Let cloth and limbs settle before the first frame is seen.
+  for (let i = 0; i < 24; i++) s.pose({ t: i * 0.01, k: 0, speaker: null, mouth: 0, blink: false }, 0.05);
+  return s;
+}

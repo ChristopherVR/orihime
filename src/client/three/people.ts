@@ -226,7 +226,7 @@ function head(k: Kit, l: FigureLook['look'], soft: boolean): void {
     default: break;
   }
   if (l.extra === 'goggles') {
-    k.torus(16.6, 1.7, '#7a4a34', { at: [-1, 11, 0], rot: [PI / 2, -0.32, 0], n: 30 });
+    k.torus(17.2, 1.5, '#7a4a34', { at: [-2, 7, 0], rot: [PI / 2, -0.36, 0], n: 30 });
     k.tube(5, 4.4, 5, '#e4e6f0', { at: [15, 13.5, 5.6], rot: [0, 0, -1.25], mirror: true, gloss: 0.8 });
     k.tube(3.7, 3.7, 0.8, '#5fe0d0', { at: [17.6, 14.4, 5.6], rot: [0, 0, -1.25], mirror: true, glow: 1.1 });
   }
