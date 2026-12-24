@@ -1,0 +1,18 @@
+/** Saves contact sheets of the art to ./shots: node scripts/gallery.ts people machines … */
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { chromium } from 'playwright-core';
+import pkg from '../package.json' with { type: 'json' };
+
+const out = join(import.meta.dirname, '../shots');
+mkdirSync(out, { recursive: true });
+const base = process.env.SILK_URL ?? `http://localhost:${pkg.config.webPort}`;
+const browser = await chromium.launch({ channel: 'chrome' });
+await Promise.all(process.argv.slice(2).map(async (sheet) => {
+  const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+  page.on('pageerror', (e) => console.error(sheet, e.stack));
+  await page.goto(`${base}/gallery.html?sheet=${sheet}`);
+  await page.waitForFunction(() => document.title === 'ready', undefined, { timeout: 8000 });
+  await page.screenshot({ path: join(out, `sheet-${sheet}.png`) });
+}));
+await browser.close();

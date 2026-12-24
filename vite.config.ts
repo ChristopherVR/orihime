@@ -11,7 +11,7 @@ export default defineConfig({
     // Fail instead of drifting to another port: the review URL must stay put.
     strictPort: true,
     // Work in progress lives in worktrees; it must not reload the review build.
-    watch: { ignored: ['**/.worktrees/**', '**/tools/.cache/**'] },
+    watch: { ignored: [`${import.meta.dirname.replaceAll('\\', '/')}/.worktrees/**`, '**/tools/.cache/**', '**/public/audio/**'] },
     proxy: { '/ws': { target: `ws://localhost:${gamePort}`, ws: true } },
   },
   build: { target: 'es2023', chunkSizeWarningLimit: 900 },

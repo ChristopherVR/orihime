@@ -1,210 +1,212 @@
 import { TAU } from '../../sim/math.ts';
-import type { Zone } from '../../sim/zone.ts';
-import { INK, line, pen, type Ctx } from './ink.ts';
+import type { Theme } from '../../sim/stages.ts';
+import type { Shape } from '../../sim/zone.ts';
+import { INK, alpha, blob, disc, glow, line, pen, plate, round, type Ctx, type Pt } from './ink.ts';
 
-/** Floor squash that fakes the three-quarter camera. */
+/** Floor squash that fakes the three-quarter camera on foot. Space is seen side on. */
 export const SQUASH = 0.72;
-export const GROUND = { l: -1000, t: -1560 * SQUASH, r: 1000, b: 1780 * SQUASH };
+export const CHUNK = 1024;
 
-const PATCH = 128;
-/** Tabletop colour; the renderer clears to it so the painting has no visible edge. */
-export const TABLE = '#2a1c26';
-const CLOTHS = ['#c9a878', '#a9604f', '#6f8f86', '#d6bd8a', '#8a6a7c', '#b98a4e'];
-
-function patch(c: Ctx, x: number, y: number, r: () => number): void {
-  const base = CLOTHS[Math.floor(r() * CLOTHS.length)]!;
-  c.save();
-  c.beginPath();
-  c.rect(x, y, PATCH, PATCH);
-  c.clip();
-  c.fillStyle = base;
-  c.fillRect(x, y, PATCH, PATCH);
-  c.fillStyle = c.strokeStyle = r() < 0.5 ? 'rgba(255,240,205,.28)' : 'rgba(60,25,30,.2)';
-  const kind = Math.floor(r() * 5);
-  if (kind === 0) {
-    for (let i = 0; i < 25; i++) {
-      c.beginPath();
-      c.arc(x + 14 + (i % 5) * 25, y + 14 + Math.floor(i / 5) * 25, 5.5, 0, TAU);
-      c.fill();
-    }
-  } else if (kind === 1) {
-    for (let i = 0; i < 4; i++) {
-      c.fillRect(x + i * 32, y, 16, PATCH);
-      c.fillRect(x, y + i * 32, PATCH, 16);
-    }
-  } else if (kind === 2) {
-    c.lineWidth = 7;
-    for (let i = -4; i < 6; i++) {
-      c.beginPath();
-      c.moveTo(x + i * 26, y);
-      c.lineTo(x + i * 26 + PATCH, y + PATCH);
-      c.stroke();
-    }
-  }
-  c.restore();
-  c.setLineDash([11, 8]);
-  c.lineWidth = 3;
-  c.strokeStyle = 'rgba(255,244,214,.75)';
-  c.strokeRect(x + 7, y + 7, PATCH - 14, PATCH - 14);
-  c.setLineDash([]);
+interface Style {
+  void: string;
+  floor: string;
+  /** Face of the wall behind, and of the drop in front. */
+  wall: string;
+  cliff: string;
+  height: number;
+  tile: (c: Ctx, x: number, y: number, r: () => number) => void;
+  light: string;
 }
+const TILE = 128;
+const T = TILE * SQUASH;
 
-/** Loose washes of colour so flats never look like flats. */
-function washes(c: Ctx, x: number, y: number, w: number, h: number, n: number, r: () => number): void {
-  for (let i = 0; i < n; i++) {
-    const px = x + r() * w;
-    const py = y + r() * h;
-    const q = 60 + r() * 190;
-    const g = c.createRadialGradient(px, py, 0, px, py, q);
-    const tint = r() < 0.5 ? '255,236,190' : '52,20,36';
-    g.addColorStop(0, `rgba(${tint},${0.05 + r() * 0.08})`);
-    g.addColorStop(0.8, `rgba(${tint},.05)`);
-    g.addColorStop(1, `rgba(${tint},0)`);
-    c.fillStyle = g;
-    c.fillRect(px - q, py - q, q * 2, q * 2);
-  }
-}
-
-/** Paint the whole zone floor once, in squashed floor space. */
-export function drawGround(c: Ctx, zone: Zone): void {
-  const r = pen(42);
-  c.save();
-  c.scale(1, SQUASH);
-  const [room, tape] = zone.floor;
-  if (room?.kind !== 'rect' || tape?.kind !== 'rect') throw new Error('drawGround expects the sewing room layout');
-
-  // Tabletop lost in the dark, with drapes of cloth.
-  c.fillStyle = TABLE;
-  c.fillRect(-1000, -1560, 2000, 3340);
-  for (let i = 1; i < 23; i++) {
-    c.globalAlpha = 0.16;
-    line(c, [[-1000, -1500 + i * 135 + r() * 40], [r() * 800 - 400, -1440 + i * 135 + r() * 120], [1000, -1500 + i * 135 + r() * 40]], 16 + r() * 34, i % 2 ? '#4a2c3a' : '#17101a');
-  }
-  c.globalAlpha = 1;
-
-  // Quilted lamp room.
-  c.fillStyle = 'rgba(0,0,0,.45)';
-  c.fillRect(room.x0 - 6, room.y0 + 12, room.x1 - room.x0 + 34, room.y1 - room.y0 + 26);
-  const hem = new Path2D();
-  hem.roundRect(room.x0, room.y0, room.x1 - room.x0, room.y1 - room.y0, 30);
-  c.save();
-  c.clip(hem);
-  for (let y = room.y0; y < room.y1; y += PATCH) for (let x = room.x0; x < room.x1; x += PATCH) patch(c, x, y, r);
-  washes(c, room.x0, room.y0, room.x1 - room.x0, room.y1 - room.y0, 30, r);
-  const glow = c.createRadialGradient(zone.lamp.x, zone.lamp.y, 10, zone.lamp.x, zone.lamp.y, 330);
-  glow.addColorStop(0, 'rgba(255,232,150,.6)');
-  glow.addColorStop(1, 'rgba(255,220,130,0)');
-  c.fillStyle = glow;
-  c.fillRect(room.x0, room.y0, 1280, 800);
-  c.restore();
-  c.lineWidth = 20;
-  c.strokeStyle = INK;
-  c.stroke(hem);
-  c.lineWidth = 9;
-  c.strokeStyle = '#b8433a';
-  c.stroke(hem);
-
-  // Embroidery hoop arena.
-  const { x, y, r: R } = zone.arena;
-  const disc = (q: number, fill: string) => {
-    c.beginPath();
-    c.arc(x, y, q, 0, TAU);
-    c.fillStyle = fill;
-    c.fill();
-  };
-  c.save();
-  c.translate(10, 30);
-  disc(R + 50, 'rgba(0,0,0,.45)');
-  c.restore();
-  disc(R + 48, INK);
-  disc(R + 42, '#b5763a');
-  disc(R + 24, '#8d5527');
-  disc(R + 21, '#d9a05c');
-  disc(R + 4, INK);
-  disc(R, '#ead9ae');
-  c.save();
+const crack = (c: Ctx, x: number, y: number, r: () => number, color: string, w = 3) => {
+  const pts: Pt[] = [[x + r() * TILE, y + r() * T]];
+  for (let i = 0; i < 3; i++) pts.push([pts[i]![0] + (r() - 0.5) * 90, pts[i]![1] + (r() - 0.5) * 60]);
+  line(c, pts, w, color, true);
+};
+const patchy = (c: Ctx, x: number, y: number, r: () => number, colors: string[], a: number) => {
+  c.fillStyle = alpha(colors[Math.floor(r() * colors.length)]!, a);
   c.beginPath();
-  c.arc(x, y, R, 0, TAU);
-  c.clip();
-  // Linen weave.
-  c.lineWidth = 1.5;
-  c.strokeStyle = 'rgba(120,84,50,.13)';
-  for (let i = -R; i < R; i += 9) {
-    c.beginPath();
-    c.moveTo(x + i, y - R);
-    c.lineTo(x + i, y + R);
-    c.moveTo(x - R, y + i);
-    c.lineTo(x + R, y + i);
-    c.stroke();
-  }
-  // A great embroidered rose, stitch by stitch.
-  const stitch = (path: () => void, color: string, width: number) => {
-    path();
-    c.setLineDash([22, 9]);
-    c.lineCap = 'butt';
-    c.lineWidth = width;
-    c.strokeStyle = color;
-    c.stroke();
-    c.setLineDash([]);
-  };
-  for (const [n, q, size, color] of [[10, 420, 150, '#b9544a'], [8, 270, 120, '#cf7a5c'], [6, 135, 90, '#d99a5e']] as const) {
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * TAU + q;
-      for (const s of [size, size * 0.62]) {
-        stitch(() => {
-          c.beginPath();
-          c.ellipse(x + Math.cos(a) * q, y + Math.sin(a) * q, s * 0.95, s * 0.62, a, 0, TAU);
-        }, color, 8);
+  c.ellipse(x + r() * TILE, y + r() * T, 30 + r() * 80, 14 + r() * 36, r() * 0.6 - 0.3, 0, TAU);
+  c.fill();
+};
+const slab = (c: Ctx, x: number, y: number, fill: string, edge: string, m = 3) => {
+  c.fillStyle = fill;
+  c.fillRect(x + m, y + m, TILE - m * 2, T - m * 2);
+  c.lineWidth = 2.5;
+  c.strokeStyle = edge;
+  c.strokeRect(x + m, y + m, TILE - m * 2, T - m * 2);
+  line(c, [[x + m + 3, y + T - m - 4], [x + m + 3, y + m + 3], [x + TILE - m - 4, y + m + 3]], 2, 'rgba(255,255,255,.16)', true);
+};
+
+const STYLES: Record<Theme, Style> = {
+  ice: {
+    void: '#101a34', floor: '#b9cfe0', wall: '#7f9fbe', cliff: '#4a6690', height: 58, light: '#cfe8ff',
+    tile: (c, x, y, r) => {
+      patchy(c, x, y, r, ['#ffffff', '#8fb0cc', '#dcecf6'], 0.5);
+      patchy(c, x, y, r, ['#ffffff', '#9ab8d2'], 0.4);
+      if (r() < 0.22) crack(c, x, y, r, 'rgba(70,100,150,.6)');
+      if (r() < 0.1) blob(c, round(x + 60, y + 40, 34, 13, r, 0.1), '#eef7fc', { line: 0, shade: 0.12 });
+    },
+  },
+  mars: {
+    void: '#2a0f1c', floor: '#c8693e', wall: '#8f3f30', cliff: '#5a2430', height: 66, light: '#ffc890',
+    tile: (c, x, y, r) => {
+      patchy(c, x, y, r, ['#e08a50', '#a84f34', '#d87a48'], 0.45);
+      patchy(c, x, y, r, ['#f0a868', '#9a4430'], 0.3);
+      if (r() < 0.2) line(c, [[x + 8, y + 30], [x + 60, y + 20 + r() * 20], [x + 118, y + 36]], 3, 'rgba(120,46,38,.5)');
+      if (r() < 0.16) disc(c, x + r() * 100, y + r() * 70, 9 + r() * 8, 6 + r() * 4, '#9a4a36', { line: 3 });
+    },
+  },
+  forge: {
+    void: '#0c0716', floor: '#4a4163', wall: '#2f2747', cliff: '#1a1430', height: 74, light: '#ff9a4e',
+    tile: (c, x, y, r) => {
+      const k = r();
+      slab(c, x, y, k < 0.3 ? '#54496f' : k < 0.6 ? '#443b5c' : '#4d4468', '#241c3a');
+      if (k < 0.1) {
+        for (let i = 0; i < 5; i++) line(c, [[x + 18 + i * 22, y + 16], [x + 18 + i * 22, y + T - 16]], 6, '#ff7a3a');
+        glow(c, x + 64, y + 46, 80, '#ff6a2a', 0.5);
+      } else if (k > 0.9) line(c, [[x + 4, y + 46], [x + 124, y + 46]], 5, '#d9a13a');
+      for (const [px, py] of [[12, 12], [116, 12], [12, T - 12], [116, T - 12]] as const) disc(c, x + px, y + py, 2.6, 2.2, '#2a2142', { line: 0, shade: 0 });
+    },
+  },
+  glass: {
+    void: '#1a1440', floor: '#e6d2b8', wall: '#8fb8c0', cliff: '#5a7a9a', height: 50, light: '#ffe8c8',
+    tile: (c, x, y, r) => {
+      patchy(c, x, y, r, ['#fff4e0', '#c8b0b8', '#d8f0ea'], 0.5);
+      line(c, [[x, y + 20 + r() * 40], [x + 64, y + 10 + r() * 50], [x + 128, y + 20 + r() * 40]], 2.5, 'rgba(150,110,140,.35)');
+      if (r() < 0.16) {
+        const [px, py, h] = [x + r() * 100, y + 30 + r() * 40, 12 + r() * 20];
+        plate(c, [[px - 6, py], [px - 1, py - h], [px + 7, py]], '#a8eee0', { line: 3 });
       }
-    }
-  }
-  for (let i = 0; i < 10; i++) {
-    const a = ((i + 0.5) / 10) * TAU + 0.8;
-    stitch(() => {
-      c.beginPath();
-      c.ellipse(x + Math.cos(a) * 610, y + Math.sin(a) * 610, 84, 30, a, 0, TAU);
-    }, '#5d8068', 9);
-  }
-  washes(c, x - R, y - R, R * 2, R * 2, 46, r);
-  const edge = c.createRadialGradient(x, y, R * 0.72, x, y, R);
-  edge.addColorStop(0, 'rgba(60,24,30,0)');
-  edge.addColorStop(1, 'rgba(60,24,30,.36)');
-  c.fillStyle = edge;
-  c.fillRect(x - R, y - R, R * 2, R * 2);
-  c.restore();
-  // Brass screw at the top of the hoop.
-  c.fillStyle = INK;
-  c.fillRect(x - 64, y - R - 104, 128, 66);
-  c.fillStyle = '#e0b64c';
-  c.fillRect(x - 56, y - R - 96, 112, 50);
-  for (let i = 0; i < 7; i++) line(c, [[x - 46 + i * 15, y - R - 94], [x - 46 + i * 15, y - R - 50]], 4, '#94691f');
+    },
+  },
+  box: {
+    void: '#2a1420', floor: '#a8465a', wall: '#6a2a3a', cliff: '#40182a', height: 80, light: '#ffd8a0',
+    tile: (c, x, y, r) => {
+      // Quilted lining
+      c.fillStyle = r() < 0.5 ? '#b04e62' : '#a04054';
+      c.fillRect(x, y, TILE, T);
+      line(c, [[x, y], [x + TILE, y + T]], 3, 'rgba(70,20,40,.5)', true);
+      line(c, [[x + TILE, y], [x, y + T]], 3, 'rgba(70,20,40,.5)', true);
+      c.setLineDash([9, 7]);
+      line(c, [[x + 5, y], [x + TILE + 5, y + T]], 2, 'rgba(255,220,180,.5)', true);
+      c.setLineDash([]);
+      disc(c, x, y, 7, 5, '#e8c878', { line: 3 });
+    },
+  },
+  derelict: {
+    void: '#05070f', floor: '#3a4656', wall: '#28323f', cliff: '#121824', height: 70, light: '#8fd8ff',
+    tile: (c, x, y, r) => {
+      const k = r();
+      slab(c, x, y, k < 0.4 ? '#3f4c5e' : '#364252', '#18202c');
+      if (k < 0.2) patchy(c, x, y, r, ['#8a5a3a', '#10161f'], 0.4);
+      if (k > 0.86) crack(c, x, y, r, '#121924', 4);
+      if (k > 0.95) glow(c, x + 60, y + 40, 60, '#6fe8ff', 0.35);
+    },
+  },
+  ship: {
+    void: '#060814', floor: '#c8c6cc', wall: '#e4dfd2', cliff: '#39406a', height: 78, light: '#fff3d8',
+    tile: (c, x, y, r) => {
+      slab(c, x, y, r() < 0.5 ? '#c2c1ca' : '#cccad0', '#8a8a9c');
+      if (r() < 0.14) for (let i = 0; i < 4; i++) line(c, [[x + 26, y + 26 + i * 12], [x + 102, y + 26 + i * 12]], 4, '#8f90a4');
+    },
+  },
+  luna: null!, storm: null!, nebula: null!, rim: null!, comet: null!,
+};
+export const voidColor = (t: Theme) => STYLES[t]?.void ?? '#05060f';
 
-  // Measuring-tape bridge.
-  const w = tape.x1 - tape.x0;
-  const top = y + R - 34;
-  const bottom = room.y0 + 46;
-  c.fillStyle = 'rgba(0,0,0,.4)';
-  c.fillRect(tape.x0 + 14, top + 60, w, bottom - top - 90);
-  c.fillStyle = INK;
-  c.fillRect(tape.x0 - 8, top, w + 16, bottom - top);
-  c.fillStyle = '#e8b84a';
-  c.fillRect(tape.x0, top + 6, w, bottom - top - 12);
-  c.font = '44px Ranchers, sans-serif';
-  c.textAlign = 'center';
-  for (let i = 0, ty = bottom - 34; ty > top + 14; ty -= 22, i++) {
-    const long = i % 5 === 0;
-    line(c, [[tape.x0 + 4, ty], [tape.x0 + (long ? 58 : 30), ty]], 4);
-    line(c, [[tape.x1 - 4, ty], [tape.x1 - (long ? 58 : 30), ty]], 4);
-    if (long) {
-      c.fillStyle = INK;
-      c.fillText(String(i / 5 + 1), 0, ty + 15);
+function trace(c: Ctx, shapes: Shape[], dy: number): void {
+  c.beginPath();
+  for (const s of shapes) {
+    if (s.kind === 'rect') {
+      const m = 14;
+      c.roundRect(s.x0 - 4, s.y0 * SQUASH - 4 + dy, s.x1 - s.x0 + 8, (s.y1 - s.y0) * SQUASH + 8, m);
+    } else {
+      c.moveTo(s.x + s.r + 4, s.y * SQUASH + dy);
+      c.ellipse(s.x, s.y * SQUASH + dy, s.r + 4, s.r * SQUASH + 4, 0, 0, TAU);
     }
   }
+}
+
+/** Paint one square of floor. (x0, y0) is its corner in page space, so neighbours join exactly. */
+export function drawGround(c: Ctx, theme: Theme, shapes: Shape[], x0: number, y0: number): void {
+  const st = STYLES[theme];
+  c.fillStyle = st.void;
+  c.fillRect(x0, y0, CHUNK, CHUNK);
+  const near = shapes.filter((s) => {
+    const [l, t, r, b] = s.kind === 'rect' ? [s.x0, s.y0, s.x1, s.y1] : [s.x - s.r, s.y - s.r, s.x + s.r, s.y + s.r];
+    return r > x0 - 60 && l < x0 + CHUNK + 60 && b * SQUASH > y0 - 160 && t * SQUASH < y0 + CHUNK + 160;
+  });
+  if (!near.length) return;
+  c.lineJoin = 'round';
+  // Drop in front, wall behind, then the floor over both: three offsets of one outline.
+  trace(c, near, 46);
+  c.lineWidth = 12;
+  c.strokeStyle = INK;
+  c.stroke();
+  c.fillStyle = st.cliff;
+  c.fill();
+  trace(c, near, -st.height);
+  c.stroke();
+  c.fillStyle = st.wall;
+  c.fill();
   c.save();
-  c.beginPath();
-  c.rect(tape.x0, top + 6, w, bottom - top - 12);
   c.clip();
-  washes(c, tape.x0, top, w, bottom - top, 14, r);
+  // Panel lines on the wall face
+  c.strokeStyle = alpha(INK, 0.28);
+  c.lineWidth = 3;
+  for (let x = Math.floor(x0 / 72) * 72; x < x0 + CHUNK; x += 72) {
+    c.beginPath();
+    c.moveTo(x, y0);
+    c.lineTo(x + 14, y0 + CHUNK);
+    c.stroke();
+  }
   c.restore();
+  trace(c, near, -st.height);
+  c.save();
+  c.clip();
+  trace(c, near, -st.height + 9);
+  c.lineWidth = 6;
+  c.strokeStyle = alpha('#ffffff', 0.28);
+  c.stroke();
+  c.restore();
+
+  trace(c, near, 0);
+  c.lineWidth = 11;
+  c.strokeStyle = INK;
+  c.stroke();
+  c.save();
+  c.clip();
+  c.fillStyle = st.floor;
+  c.fillRect(x0, y0, CHUNK, CHUNK);
+  for (let ty = Math.floor(y0 / T) - 1; ty * T < y0 + CHUNK; ty++) {
+    for (let tx = Math.floor(x0 / TILE) - 1; tx * TILE < x0 + CHUNK; tx++) st.tile(c, tx * TILE, ty * T, pen(tx * 7919 + ty * 104729 + 13));
+  }
+  // Pools of light and dark so the floor never looks like wallpaper.
+  for (let gy = Math.floor(y0 / 380) - 1; gy * 380 < y0 + CHUNK + 380; gy++) {
+    for (let gx = Math.floor(x0 / 520) - 1; gx * 520 < x0 + CHUNK + 520; gx++) {
+      const r = pen(gx * 31 + gy * 977 + 5);
+      const [x, y, q] = [gx * 520 + r() * 400, gy * 380 + r() * 300, 220 + r() * 220];
+      const g = c.createRadialGradient(x, y, 0, x, y, q);
+      const col = r() < 0.5 ? st.light : '#1a1040';
+      g.addColorStop(0, alpha(col, 0.22));
+      g.addColorStop(1, alpha(col, 0));
+      c.fillStyle = g;
+      c.fillRect(x - q, y - q, q * 2, q * 2);
+    }
+  }
+  // Shade under the back wall: the floor minus a copy of itself slid toward us.
+  const mask = new OffscreenCanvas(CHUNK, CHUNK);
+  const m = mask.getContext('2d') as unknown as Ctx;
+  m.translate(-x0, -y0);
+  m.fillStyle = alpha('#140a30', 0.3);
+  m.fillRect(x0, y0, CHUNK, CHUNK);
+  m.globalCompositeOperation = 'destination-out';
+  m.fillStyle = '#000';
+  trace(m, near, 24);
+  m.fill();
+  c.drawImage(mask, x0, y0);
   c.restore();
 }

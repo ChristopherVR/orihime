@@ -1,13 +1,14 @@
 /**
  * The house pen. Everything on screen is drawn with these strokes so it all looks like it came
- * off the same animator's desk: heavy brown-black outlines, flat gouache fills, a little wobble.
+ * off the same animator's desk: confident ink outlines and flat two-tone cel paint, as on
+ * a 1970s space-opera animation stand.
  */
 export type Ctx = CanvasRenderingContext2D;
 export type Pt = readonly [number, number];
 
-export const INK = '#1d1410';
+export const INK = '#15111d';
 export const PAPER = '#f4e7c5';
-export const PINK = '#ff7fb0';
+export const PINK = '#ff5fa8';
 
 /** Small deterministic noise source; one per drawn frame gives the lines their "boil". */
 export function pen(seed: number): () => number {
@@ -55,7 +56,7 @@ export function gouache(c: Ctx, path: () => void, fill: string, o: { line?: numb
     c.clip();
     // Shade everything except a copy of the shape nudged toward the light.
     path();
-    c.fillStyle = `rgba(40,12,30,${shade})`;
+    c.fillStyle = `rgba(24,14,52,${shade})`;
     c.fill();
     c.translate(dx, dy);
     path();
@@ -96,10 +97,10 @@ export function hose(c: Ctx, a: Pt, b: Pt, bend: number, width: number, fill: st
   }
 }
 
-export function line(c: Ctx, pts: Pt[], width: number, color: string = INK): void {
+export function line(c: Ctx, pts: Pt[], width: number, color: string = INK, straight = false): void {
   c.beginPath();
   c.moveTo(pts[0]![0], pts[0]![1]);
-  if (pts.length === 3) c.quadraticCurveTo(pts[1]![0], pts[1]![1], pts[2]![0], pts[2]![1]);
+  if (pts.length === 3 && !straight) c.quadraticCurveTo(pts[1]![0], pts[1]![1], pts[2]![0], pts[2]![1]);
   else for (const p of pts.slice(1)) c.lineTo(p[0], p[1]);
   c.lineCap = c.lineJoin = 'round';
   c.lineWidth = width;
@@ -227,4 +228,65 @@ export function grin(c: Ctx, x: number, y: number, w: number, h: number, teeth: 
   c.lineJoin = 'round';
   c.strokeStyle = INK;
   c.stroke();
+}
+
+// ---------------------------------------------------------------- cel paint helpers
+
+const parse = (h: string): [number, number, number] => {
+  const f = h.length === 4 ? [...h.slice(1)].map((d) => d + d).join('') : h.slice(1);
+  return [0, 2, 4].map((i) => parseInt(f.slice(i, i + 2), 16)) as [number, number, number];
+};
+/** k > 0 toward white, k < 0 toward the shadow colour (a cool violet, never plain black). */
+export function tone(hex: string, k: number): string {
+  const [r, g, b] = parse(hex);
+  const [tr, tg, tb] = k > 0 ? [255, 250, 235] : [26, 16, 54];
+  const m = Math.abs(k);
+  return `rgb(${Math.round(r + (tr - r) * m)},${Math.round(g + (tg - g) * m)},${Math.round(b + (tb - b) * m)})`;
+}
+export function alpha(hex: string, a: number): string {
+  const [r, g, b] = parse(hex);
+  return `rgba(${r},${g},${b},${a})`;
+}
+
+/** Straight-edged panel: armour, hulls, machinery. Lit from the upper left like everything else. */
+export function plate(c: Ctx, pts: Pt[], fill: string, o: { line?: number; shade?: number; dx?: number; dy?: number } = {}): void {
+  gouache(c, () => {
+    c.beginPath();
+    pts.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])));
+    c.closePath();
+  }, fill, { line: 4, shade: 0.34, dx: -3, dy: -5, ...o });
+}
+export function disc(c: Ctx, x: number, y: number, rx: number, ry: number, fill: string, o: { line?: number; shade?: number; dx?: number; dy?: number } = {}): void {
+  gouache(c, () => {
+    c.beginPath();
+    c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  }, fill, { line: 4, shade: 0.34, dx: -rx * 0.22, dy: -ry * 0.25, ...o });
+}
+/** Airbrushed light. */
+export function glow(c: Ctx, x: number, y: number, r: number, color: string, a = 0.8): void {
+  const g = c.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, alpha(color, a));
+  g.addColorStop(0.35, alpha(color, a * 0.4));
+  g.addColorStop(1, alpha(color, 0));
+  c.save();
+  c.globalCompositeOperation = 'lighter';
+  c.fillStyle = g;
+  c.fillRect(x - r, y - r, r * 2, r * 2);
+  c.restore();
+}
+
+/** Knee or elbow for a two-part limb from a to b. */
+export function joint(a: Pt, b: Pt, l1: number, l2: number, side: number): Pt {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const d = Math.min(l1 + l2 - 0.01, Math.max(Math.abs(l1 - l2) + 0.01, Math.hypot(dx, dy)));
+  const base = Math.atan2(dy, dx);
+  const q = Math.acos((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d));
+  return [a[0] + Math.cos(base + q * side) * l1, a[1] + Math.sin(base + q * side) * l1];
+}
+/** Jointed limb drawn as one inked tube with a shadow side. */
+export function limb(c: Ctx, pts: Pt[], w: number, fill: string, ink = 5): void {
+  line(c, pts, w + ink, INK, true);
+  line(c, pts, w, tone(fill, -0.3), true);
+  line(c, pts.map((p) => [p[0] - w * 0.14, p[1] - w * 0.1] as const), w * 0.68, fill, true);
 }

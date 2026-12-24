@@ -18,8 +18,8 @@
     "dev:down": "node --experimental-strip-types scripts/dev-up.ts down"
   },
   "dependencies": {
-    "@fontsource/limelight": "^5.3.1",
-    "@fontsource/ranchers": "^5.3.1",
+    "@fontsource/barlow": "^5.3.1",
+    "@fontsource/oswald": "^5.3.1",
     "pixi.js": "^8.24.0",
     "ws": "^8.23.4"
   },

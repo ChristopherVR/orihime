@@ -122,6 +122,9 @@ test('a fallen friend can be raised; a lost party drops its scrap once', () => {
   run(w, 60, (p) => (p === b ? { buttons: Btn.Interact } : {}));
   expect(a.state).toBe('free');
   a.scrap = 200;
+  // Away from where they will wake up, or they would land on the pile.
+  Object.assign(a, { x: 0, y: 800 });
+  Object.assign(b, { x: 40, y: 800 });
   for (const p of [a, b]) fell(w, p);
   const [gx, gy] = [a.x, a.y];
   run(w, 300);
