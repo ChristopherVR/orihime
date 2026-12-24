@@ -207,8 +207,15 @@ kbd { display: inline-block; margin-right: 8px; padding: 1px 9px; font-weight: 5
 .sliders label { display: grid; grid-template-columns: 110px 1fr 56px; gap: 16px; align-items: center; }
 .sliders output { text-align: right; font-variant-numeric: tabular-nums; }
 .settings .btn { justify-self: start; }
-.controls td, .controls th { padding: 6px 34px 6px 0; text-align: left; } .controls th { color: var(--soft); font-weight: 500; }
-table.controls { border-collapse: collapse; } .controls tr + tr { border-top: 1px solid #26326c; }
+.bindings { display: grid; gap: 16px; width: 100%; }
+.device[aria-pressed='true'] { border-color: var(--gold); background: #2a2650; }
+.binds { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 0 44px; }
+.bind { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-top: 1px solid #26326c; }
+.bind span { flex: 1; }
+.btn.key { min-width: 54px; min-height: 36px; padding: 6px 11px; font-size: 16px; color: #0c1236; background: var(--cream); border-color: transparent; }
+.btn.key:hover:not(:disabled) { background: #fff; }
+.btn.key.waiting { background: var(--gold); }
+.fixed { color: var(--soft); }
 
 @media (max-width: 1240px) {
   .body.gear { grid-template-columns: minmax(380px, 1fr) minmax(260px, 340px); } .gear .doll { display: none; }

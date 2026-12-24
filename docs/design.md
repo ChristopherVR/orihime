@@ -36,6 +36,10 @@ In space one player flies the Orihime and the others launch in fighters. Aboard 
 - **Line**: two players hold Thread to pull a line taut. Bosses caught on it lose balance; one that charges into it is floored.
 - Downed players can be revived until they bleed out. If everyone falls, the party returns to the last beacon and leaves its scrap behind.
 
+## Controls
+
+Each device has its own keys, changed on the Controls page and kept in the browser: the main keyboard and mouse, a second player on the same keyboard, and each gamepad. Choosing a key that is taken trades the two, across both keyboard players, so nothing is left without a key. Sticks, Esc, Start, Enter and M stay fixed, and menus keep their own keys.
+
 ## RPG layer
 
 - Four heroes with their own weapon, passive and special. Four stats, trained with scrap at beacons or aboard.
@@ -44,4 +48,4 @@ In space one player flies the Orihime and the others launch in fighters. Aboard 
 
 ## Not in the build
 
-Rebinding keys, reconnecting after a dropped connection, saves on the server (they live in the browser and can be edited by their owner), public hosting, and Act Two.
+Reconnecting after a dropped connection, saves on the server (they live in the browser and can be edited by their owner), public hosting, and Act Two.

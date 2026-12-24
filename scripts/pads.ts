@@ -53,6 +53,20 @@ expect(await page.locator('.tab[aria-current=true]').textContent() === 'Training
 await tap(2, 1);
 expect(!(await page.locator('.panel').isVisible()), 'B closes it');
 
+await tap(2, 9);
+await page.getByRole('button', { name: 'Controls', exact: true }).click();
+expect(await page.locator('.device[aria-pressed=true]').textContent() === 'Gamepad 3', 'Controls opens on the asking pad');
+await page.locator('[data-k=bind-dodge-0]').focus();
+await tap(2, 0);
+await tap(2, 1);
+expect(await page.locator('[data-k=bind-dodge-0]').textContent() === 'B' && await page.locator('[data-k=bind-heal-0]').textContent() === 'A', 'B answers instead of closing, and trades with A');
+await page.screenshot({ path: join(import.meta.dirname, '../shots/31-pad-controls.png') });
+await tap(2, 1);
+expect(!(await page.locator('.panel').isVisible()), 'B still closes menus');
+const rolled = page.waitForFunction(() => (window as any).orihime.session().locals[2].now.state === 'dodge', undefined, { timeout: 3000 }).then(() => true, () => false);
+await tap(2, 1);
+expect(await rolled, 'B now rolls');
+
 // Everyone in the middle of the last battle.
 await page.evaluate(() => {
   const w = (window as any).orihime.session().debugWorld;

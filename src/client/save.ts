@@ -1,4 +1,4 @@
-import { cleanCampaign, cleanProfile } from '../net/protocol.ts';
+import { cleanBindings, cleanCampaign, cleanProfile } from '../net/protocol.ts';
 import { HEROES, type Bag } from '../sim/items.ts';
 import type { Campaign, HeroId, Player, Profile } from '../sim/types.ts';
 
@@ -15,6 +15,10 @@ const put = (k: string, v: unknown) => localStorage.setItem(key(k), JSON.stringi
 
 export const loadText = (k: string) => String(get(k) ?? '');
 export const saveText = (k: string, v: string) => put(k, v);
+
+/** Key bindings belong to this browser, not to a voyage. */
+export const loadControls = () => cleanBindings(get('controls'));
+export const saveControls = (b: Record<string, readonly string[]>) => put('controls', b);
 
 /** One character per hero and couch seat. */
 export function loadProfile(seat: number, hero: HeroId, name: string): Profile {

@@ -13,7 +13,7 @@ import { bed, music, playEvent, preload, startAudio, toggleMute } from './audio.
 import { Cinema } from './cinema.ts';
 import { Hud } from './hud.ts';
 import { Icons } from './icons.ts';
-import { endInputTick, joiners, padEdges, pads, read, startInput, type Device } from './input.ts';
+import { endInputTick, joiners, listenToPads, padEdges, pads, read, startInput, wantsBag, type Device } from './input.ts';
 import { Menu, type Mode } from './menu.ts';
 import { Panels, TRACKS, type PanelHost, type Tab } from './panels.ts';
 import { Radio } from './radio.ts';
@@ -27,6 +27,8 @@ import { Studio } from './three/studio.ts';
 const $ = (q: string) => document.querySelector<HTMLElement>(q)!;
 const [stage, film] = [$('#stage'), $('#film')];
 const screen = new Screen(stage);
+// First, so that choosing a new key is heard before any menu acts on it.
+startInput(stage);
 const studio = new Studio(screen.gl);
 const icons = new Icons(studio);
 const renderer = new Renderer(screen);
@@ -110,16 +112,25 @@ function touch(pid: number, buttons: number): void {
   if (spot) open(pid, ({ helm: 'chart', bench: 'workshop', dj: 'jukebox', trials: 'trials', crew: 'gear' } as const)[spot.kind]);
 }
 
-function padMenus(s: Session): void {
+function padMenus(s: Session, taken: boolean): void {
   for (const l of s.locals) {
     if (!l.device.startsWith('pad')) continue;
     const e = padEdges(Number(l.device.slice(3)));
+    // Read even when the press was meant for the controls page, so it does not count again next frame.
+    if (taken) continue;
     if (cinema.playing) {
       if (e.ok || e.back || e.menu) cinema.skip();
     } else if (panels.isOpen) panels.pad(e);
     else if (e.bag) open(l.pid, 'gear');
     else if (e.menu) open(l.pid, 'settings');
   }
+}
+const playerOn = (s: Session, d: Device) => s.locals.find((l) => l.device === d)?.pid;
+/** Whoever the main keyboard speaks for: its own player, or the first one here if everyone holds a pad. */
+const keyboardPlayer = (s: Session) => playerOn(s, 'keys') ?? s.locals[0]?.pid;
+function keyboardBags(s: Session): void {
+  const pid = wantsBag('keys') ? keyboardPlayer(s) : wantsBag('keys2') ? playerOn(s, 'keys2') : undefined;
+  if (pid !== undefined) open(pid, 'gear');
 }
 addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement || !session || e.repeat) return;
@@ -129,12 +140,8 @@ addEventListener('keydown', (e) => {
   }
   if (e.code === 'KeyM') hud.say(toggleMute() ? 'Sound off' : 'Sound on');
   if (panels.isOpen) return;
-  const by = (d: Device) => session!.locals.find((l) => l.device === d)?.pid;
-  const me = by('keys') ?? session.locals[0]?.pid;
-  if (me === undefined) return;
-  if (e.code === 'Tab') (e.preventDefault(), open(me, 'gear'));
-  if (e.code === 'Escape') open(me, 'settings');
-  if (e.code === 'NumpadDivide' && by('keys2') !== undefined) open(by('keys2')!, 'gear');
+  const me = keyboardPlayer(session);
+  if (me !== undefined && e.code === 'Escape') open(me, 'settings');
 });
 cinema.onDone = (scene) => session?.locals.forEach((l) => session!.act(l.pid, { a: 'ready', scene }));
 
@@ -184,21 +191,23 @@ function frame(now: number): void {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   screen.watch(dt);
+  const taken = listenToPads();
   if (!session) {
     music((song = 'theme'));
     bed('engine_loop', 0);
     bed('wind_loop', 0);
-    if (menu.shown) menu.pads();
+    if (menu.shown) menu.pads(taken);
     return drawTitle(dt);
   }
   const s = session;
-  padMenus(s);
+  padMenus(s, taken);
   // Alone on one screen, opening a menu stops the clock.
   s.frozen = !s.online && panels.isOpen;
 
   debt += dt;
   while (debt >= DT) {
     debt -= DT;
+    if (!cinema.playing) keyboardBags(s);
     if (!panels.isOpen && !cinema.playing && s.locals.length && s.locals.length === s.usedDevices.length && s.locals.length < 4) {
       const d = joiners(s.usedDevices)[0];
       if (d) {
@@ -261,7 +270,6 @@ function frame(now: number): void {
 
 addEventListener('pagehide', persist);
 document.addEventListener('visibilitychange', () => document.hidden && persist());
-startInput(stage);
 requestAnimationFrame(frame);
 
 // Handle for scripts/shots.ts and the console; stripped from production builds.

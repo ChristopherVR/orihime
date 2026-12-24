@@ -5,10 +5,10 @@ import type { Craft, GameEvent, Player } from '../sim/types.ts';
 import { nearLamp } from '../sim/world.ts';
 import { envOf, inside } from '../sim/zone.ts';
 import { castOf } from '../story/cast.ts';
+import { bindingsVersion, keyFor, withKeys } from './bindings.ts';
 import { RARITY_COLORS, slotColor } from './colors.ts';
 import { el } from './dom.ts';
 import type { Icons } from './icons.ts';
-import { promptsFor } from './input.ts';
 import type { Session, View } from './session.ts';
 
 function bar(cls: string): { root: HTMLElement; set: (k: number) => void } {
@@ -62,14 +62,14 @@ function plate(p: Player, mine: boolean, icons: Icons): Plate {
 
 /** How each way of fighting is played, shown when you take it up. */
 const HINTS: Record<Craft, [string, string][]> = {
-  foot: [['Click', 'blade'], ['Right click', 'gun'], ['C', 'heavy'], ['Space', 'roll'], ['Q', 'turn aside magenta'], ['F', 'special'], ['R', 'repair']],
-  ship: [['Click', 'main guns'], ['C', 'missiles'], ['Space', 'burn'], ['Q', 'screen'], ['F', 'Dawn Cannon, when charged'], ['R', 'repair']],
-  wing: [['Click', 'guns'], ['C', 'missiles'], ['Space', 'burn'], ['Q', 'deflect'], ['Shift', 'line, with a friend'], ['R', 'repair']],
-  strider: [['Click', 'arm cannons'], ['C', 'rockets'], ['Space', 'leap and stomp'], ['Q', 'deflect'], ['F', 'special'], ['R', 'repair']],
-  skiff: [['Click', 'guns'], ['C', 'drop a charge'], ['Space', 'boost and ram'], ['Q', 'deflect'], ['R', 'repair']],
+  foot: [['{attack}', 'blade'], ['{shoot}', 'gun'], ['{heavy}', 'heavy'], ['{dodge}', 'roll'], ['{parry}', 'turn aside magenta'], ['{special}', 'special'], ['{heal}', 'repair']],
+  ship: [['{attack}', 'main guns'], ['{heavy}', 'missiles'], ['{dodge}', 'burn'], ['{parry}', 'screen'], ['{special}', 'Dawn Cannon, when charged'], ['{heal}', 'repair']],
+  wing: [['{attack}', 'guns'], ['{heavy}', 'missiles'], ['{dodge}', 'burn'], ['{parry}', 'deflect'], ['{thread}', 'line, with a friend'], ['{heal}', 'repair']],
+  strider: [['{attack}', 'arm cannons'], ['{heavy}', 'rockets'], ['{dodge}', 'leap and stomp'], ['{parry}', 'deflect'], ['{special}', 'special'], ['{heal}', 'repair']],
+  skiff: [['{attack}', 'guns'], ['{heavy}', 'drop a charge'], ['{dodge}', 'boost and ram'], ['{parry}', 'deflect'], ['{heal}', 'repair']],
 };
 const RULES = {
-  stealth: [['Hold E', 'creep'], ['Stay out of', 'cones and lights'], ['Click from behind', 'silent kill'], ['Gunshots', 'raise the alarm']],
+  stealth: [['Hold {interact}', 'creep'], ['Stay out of', 'cones and lights'], ['{attack} from behind', 'silent kill'], ['Gunshots', 'raise the alarm']],
   dark: [['Face them', 'your lamp holds them'], ['Unlit', 'they barely feel it']],
 } as Record<'stealth' | 'dark', [string, string][]>;
 
@@ -195,11 +195,14 @@ export class Hud {
       if (this.area) this.title('', area, '', 'small');
       this.area = area;
     }
-    if (me && me.craft + view.stage !== this.craft) {
-      this.craft = me.craft + view.stage;
+    // Also after a key has moved, so the new one is seen.
+    const craft = me && `${me.craft}:${view.stage}:${bindingsVersion()}`;
+    if (me && craft && craft !== this.craft) {
+      this.craft = craft;
       this.hintUntil = now + (stage.mode === 'hub' ? 0 : 22000);
-      const keys = session.locals[0]!.device === 'keys' ? [...(stage.rule ? RULES[stage.rule] : []), ...HINTS[me.craft]] : [];
-      this.hints.replaceChildren(...keys.map(([k, what]) => el('span', '', '', el('kbd', '', k), document.createTextNode(what))));
+      const { device } = session.locals[0]!;
+      const keys = [...(stage.rule ? RULES[stage.rule] : []), ...HINTS[me.craft]];
+      this.hints.replaceChildren(...keys.map(([k, what]) => el('span', '', '', el('kbd', '', withKeys(k, device)), document.createTextNode(what))));
     }
     this.hints.classList.toggle('on', now < this.hintUntil && !bosses.length);
 
@@ -258,7 +261,7 @@ export class Hud {
     for (const l of session.locals) {
       const p = view.players.find((o) => o.id === l.pid);
       if (!p || p.state === 'dead') continue;
-      const key = promptsFor(l.device);
+      const key = { interact: keyFor(l.device, 'interact'), special: keyFor(l.device, 'special'), bag: keyFor(l.device, 'bag') };
       if (p.state === 'down') return view.players.length > 1 ? `${p.name} is down. A friend can hold ${key.interact} beside them.` : '';
       const pal = view.players.find((o) => o.state === 'down' && Math.hypot(o.x - p.x, o.y - p.y) < 85 * (p.craft === 'ship' ? 2.4 : 1));
       if (pal) return `Hold ${key.interact} to revive ${pal.name}`;
