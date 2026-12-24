@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { cleanCampaign, cleanProfile, parseClientMsg, type ServerMsg, type Snapshot } from '../src/net/protocol.ts';
 import { HOLD_SECONDS, Room } from '../src/net/room.ts';
-import { Rooms } from '../src/server/rooms.ts';
+import { makeSpace, tickRooms } from '../src/server/rooms.ts';
 import { TICK_RATE } from '../src/sim/types.ts';
 import { loadStage } from '../src/sim/world.ts';
 import { input } from './helpers.ts';
@@ -10,6 +10,18 @@ const HOLD = HOLD_SECONDS * TICK_RATE;
 const aboard = cleanCampaign({ done: ['harbor'] });
 const profile = (name: string) => cleanProfile({ name, hero: 'kaito', scrap: 100 });
 
+/** A server's worth of games, opened the way the server does. */
+function server(max: number) {
+  const rooms = new Map<string, Room>();
+  let n = 0;
+  const open = () => {
+    if (!makeSpace(rooms, max)) return null;
+    const room = new Room(`R${n++}`, 1, aboard);
+    rooms.set(room.code, room);
+    return room;
+  };
+  return { rooms, open, tick: () => tickRooms(rooms) };
+}
 function line() {
   const got: ServerMsg[] = [];
   return {
@@ -138,49 +150,49 @@ test('the party plays on: the wheel changes hands and missions change without th
 });
 
 test('an abandoned game waits, then is cleaned up', () => {
-  const rooms = new Rooms(5);
-  const room = rooms.open(aboard)!;
+  const { rooms, open, tick } = server(5);
+  const room = open()!;
   const a = join(room, 'a');
-  rooms.tick();
+  tick();
   a.leave();
   const at = room.world.tick;
-  for (let i = 0; i < HOLD - 1; i++) rooms.tick();
+  for (let i = 0; i < HOLD - 1; i++) tick();
   expect(room.world.tick).toBe(at);
   expect(rooms.get(room.code)).toBe(room);
-  rooms.tick();
+  tick();
   expect(rooms.size).toBe(0);
 
-  const next = rooms.open(aboard)!;
+  const next = open()!;
   const b = join(next, 'b');
   b.receive({ t: 'bye' });
-  rooms.tick();
+  tick();
   expect(rooms.size).toBe(0);
 });
 
 test('coming back to an abandoned game carries on where it stopped', () => {
-  const rooms = new Rooms(5);
-  const room = rooms.open(aboard)!;
+  const { rooms, open, tick } = server(5);
+  const room = open()!;
   join(room, 'a').leave();
-  for (let i = 0; i < HOLD - 1; i++) rooms.tick();
+  for (let i = 0; i < HOLD - 1; i++) tick();
   const back = resume(room, 'a')!;
   const at = room.world.tick;
-  for (let i = 0; i < HOLD + 10; i++) rooms.tick();
+  for (let i = 0; i < HOLD + 10; i++) tick();
   expect(rooms.get(room.code)).toBe(room);
   expect(room.world.tick).toBe(at + HOLD + 10);
   expect(room.world.helm).toBe(back.pids()[0]);
 });
 
 test('a full server drops abandoned games before turning anyone away', () => {
-  const rooms = new Rooms(2);
-  const busy = rooms.open(aboard)!;
+  const { rooms, open } = server(2);
+  const busy = open()!;
   join(busy, 'a');
-  const left = rooms.open(aboard)!;
+  const left = open()!;
   join(left, 'b').leave();
-  const fresh = rooms.open(aboard)!;
+  const fresh = open()!;
   join(fresh, 'c');
   expect(rooms.get(left.code)).toBeUndefined();
   expect(rooms.get(busy.code)).toBe(busy);
-  expect(rooms.open(aboard)).toBeNull();
+  expect(open()).toBeNull();
 });
 
 test('a missing player loses nothing when the rest of the party falls', () => {

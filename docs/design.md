@@ -48,4 +48,4 @@ A player who drops keeps their place for two minutes (`HOLD_SECONDS` in `src/net
 
 ## Not in the build
 
-Rebinding keys, saves on the server (they live in the browser and can be edited by their owner), public hosting, and Act Two.
+Rebinding keys, reconnecting after a dropped connection, saves on the server (they live in the browser and can be edited by their owner), public hosting, and Act Two.
