@@ -13,10 +13,11 @@ import { DANGER, PARRY, slotColor } from './colors.ts';
 import type { View } from './session.ts';
 import { enemyBody, type Act, type BodyState } from './three/beasts.ts';
 import { Effects, curtain } from './three/fx.ts';
-import { BLADES, Figure3, isSoft, person, type Anim, type Outfit } from './three/people.ts';
+import { BLADES, Figure3, isSoft, person, type Anim } from './three/people.ts';
 import { Place, moodOf } from './three/place.ts';
 import { shotModel, thing, type Thing } from './three/props.ts';
 import { skiff, strider, type Ride3 } from './three/rides.ts';
+import { OUTFIT } from './icons.ts';
 import type { Screen } from './three/screen.ts';
 import { Lights } from './three/screen.ts';
 import { orihime, wing } from './three/ships.ts';
@@ -83,7 +84,7 @@ function heroPose(p: Player, shooting: boolean): [Anim, number] {
     default: return [shooting ? 'aim' : 'idle', 0];
   }
 }
-const OUTFIT: Record<string, Outfit> = { jacket: 'uniform', plate: 'plate', fieldcoat: 'coat', voidsuit: 'void' };
+
 
 export class Renderer {
   readonly screen: Screen;

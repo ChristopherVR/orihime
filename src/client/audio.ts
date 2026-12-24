@@ -189,6 +189,8 @@ export function playEvent(e: GameEvent, where: (x: number) => number, gunOf: (wh
     case 'boss': return sfx('alarm', 0.7);
     case 'cleared': return sfx('door', 0.7);
     case 'rest': return sfx('revive', 0.8);
+    case 'alarm': return sfx('alarm', 1, at);
+    case 'mount': return sfx('door', 0.6, at);
     default: return;
   }
 }

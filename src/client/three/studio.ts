@@ -79,7 +79,7 @@ export class Studio {
   full(f: Figure3, w: number, h: number, turn = -1): HTMLCanvasElement {
     this.settle(f);
     f.root.rotation.y = turn;
-    const c = this.shoot(f.root, w, h, [0, 92, 520], [0, 70, 0], 19);
+    const c = this.shoot(f.root, w, h, [0, 98, 520], [0, 77, 0], 19.5);
     f.dispose();
     return c;
   }

@@ -27,7 +27,7 @@ interface Link {
   send: (m: ClientMsg) => void;
   close: () => void;
   /** Loopback only: advance the in-page server. */
-  tick?: () => void;
+  tick?: (frozen: boolean) => void;
 }
 
 export interface SessionEvents {
@@ -49,6 +49,8 @@ export class Session {
   readonly bags = new Map<number, Bag>();
   /** Loopback only: the live world, for debugging and screenshots. */
   debugWorld: World | null = null;
+  /** Loopback only: the world stands still, but menus still work. */
+  frozen = false;
   private link: Link;
   private snaps: Snapshot[] = [];
   private playTick = 0;
@@ -75,7 +77,7 @@ export class Session {
       const copy = structuredClone(m);
       queueMicrotask(() => this.receive(copy));
     }, profiles);
-    return { send: (m) => seat.receive(m), close: () => seat.leave(), tick: () => room.tick() };
+    return { send: (m) => seat.receive(m), close: () => seat.leave(), tick: (frozen) => (frozen ? room.sync() : room.tick()) };
   }
 
   private dial(code: string, players: Profile[], campaign: Campaign): Link {
@@ -202,7 +204,7 @@ export class Session {
   step(sample: (l: Local) => Omit<PlayerInput, 'seq'>): void {
     const latest = this.snaps.at(-1);
     // The world holds its breath during a cinematic, so there is nothing to predict.
-    if (latest && !latest.scene) {
+    if (latest && !latest.scene && !this.frozen) {
       const env = envOf(latest);
       for (const l of this.locals) {
         if (!l.now) continue;
@@ -217,8 +219,8 @@ export class Session {
         l.ey *= 0.85;
       }
     }
-    this.link.tick?.();
-    this.playTick++;
+    this.link.tick?.(this.frozen);
+    if (!this.frozen) this.playTick++;
   }
 
   /** Build the frame: locals from prediction, everything else slightly in the past. */

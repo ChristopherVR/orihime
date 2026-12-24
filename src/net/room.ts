@@ -140,12 +140,25 @@ export class Room {
       inputs.set(p.id, take);
     }
     stepWorld(this.world, inputs);
+    this.flushBags();
+    if (this.world.tick % this.snapEvery !== 0) return;
+    this.publish();
+  }
+
+  /** Tell everyone how things stand without moving time on: for a paused couch game. */
+  sync(): void {
+    this.flushBags();
+    this.publish();
+  }
+
+  private flushBags(): void {
     for (const pid of this.world.dirty) {
       const bag = this.world.bags.get(pid);
       for (const peer of this.peers) if (bag && peer.pids.includes(pid)) peer.send({ t: 'bag', pid, bag });
     }
     this.world.dirty.clear();
-    if (this.world.tick % this.snapEvery !== 0) return;
+  }
+  private publish(): void {
     const msg: ServerMsg = { t: 'snap', s: snapshot(this.world) };
     for (const peer of this.peers) peer.send(msg);
     this.world.events = [];

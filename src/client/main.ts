@@ -1,116 +1,68 @@
-import '@fontsource/limelight';
-import '@fontsource/ranchers';
+import '@fontsource/barlow/latin-500.css';
+import '@fontsource/barlow/latin-700.css';
+import '@fontsource/oswald/latin-500.css';
+import '@fontsource/oswald/latin-700.css';
 import './style.css';
-import { cleanProfile } from '../net/protocol.ts';
-import { HEROES, HERO_IDS } from '../sim/data.ts';
-import { DT, type HeroId, type Player, type Profile } from '../sim/types.ts';
-import { drawHero } from './art/hero.ts';
-import { SQUASH } from './art/ground.ts';
-import { playEvent, setMood, startAudio, toggleMute } from './audio.ts';
-import { Hud, el } from './hud.ts';
-import { endInputTick, joiners, pads, read, startInput, type Device } from './input.ts';
+import { HERO_IDS } from '../sim/items.ts';
+import { STAGES, type TrackId } from '../sim/stages.ts';
+import { Btn, DT } from '../sim/types.ts';
+import { newCampaign } from '../sim/world.ts';
+import { inside } from '../sim/zone.ts';
+import { sceneOf } from '../story/scenes.ts';
+import { bed, music, playEvent, preload, startAudio, toggleMute } from './audio.ts';
+import { Cinema } from './cinema.ts';
+import { Hud } from './hud.ts';
+import { Icons } from './icons.ts';
+import { endInputTick, joiners, padEdges, pads, read, startInput, type Device } from './input.ts';
+import { Menu, type Mode } from './menu.ts';
+import { Panels, TRACKS, type PanelHost, type Tab } from './panels.ts';
+import { Radio } from './radio.ts';
 import { Renderer } from './renderer.ts';
+import { loadCampaign, loadProfile, mergeCampaign, saveCampaign, saveProfile } from './save.ts';
 import { Session, type View } from './session.ts';
+import { Screen } from './three/screen.ts';
+import { buildSet, type FilmSet } from './three/stages.ts';
+import { Studio } from './three/studio.ts';
 
-const stage = document.querySelector<HTMLElement>('#stage')!;
-const menu = document.querySelector<HTMLElement>('#menu')!;
-const hud = new Hud(document.querySelector<HTMLElement>('#hud')!);
-const renderer = new Renderer();
+const $ = (q: string) => document.querySelector<HTMLElement>(q)!;
+const [stage, film] = [$('#stage'), $('#film')];
+const screen = new Screen(stage);
+const studio = new Studio(screen.gl);
+const icons = new Icons(studio);
+const renderer = new Renderer(screen);
+const cinema = new Cinema(film, screen);
+const hud = new Hud($('#hud'), icons);
+const radio = new Radio($('#hud'), studio);
+const panels = new Panels($('#panels'));
+const menu = new Menu($('#menu'), icons, start);
 let session: Session | null = null;
 let lastView: View | null = null;
+/** What the Airlock Club is playing. */
+let disc: TrackId = TRACKS[0]![0];
+let song: TrackId | null = null;
 
-// ---- saves: one character per hero and couch seat, kept in this browser
+// ---------------------------------------------------------------- coming and going
 
-const saveKey = (seat: number, hero: HeroId) => `silk:${seat}:${hero}`;
-function load(seat: number, hero: HeroId, name: string): Profile {
-  let raw: unknown;
-  try {
-    raw = JSON.parse(localStorage.getItem(saveKey(seat, hero)) ?? '{}');
-  } catch {
-    raw = {};
-  }
-  return { ...cleanProfile(raw), hero, name: cleanProfile({ name }).name };
-}
-function save(seat: number, p: Player): void {
-  localStorage.setItem(saveKey(seat, p.hero), JSON.stringify({ stats: p.stats, buttons: p.buttons }));
-}
-
-// ---- menu
-
-let hero: HeroId = localStorage.getItem('silk:hero') === 'thimble' ? 'thimble' : 'bobbin';
-const nameBox = el('input');
-nameBox.maxLength = 14;
-nameBox.placeholder = 'Your name';
-nameBox.setAttribute('aria-label', 'Your name');
-nameBox.value = localStorage.getItem('silk:name') ?? '';
-const codeBox = el('input');
-codeBox.maxLength = 4;
-codeBox.placeholder = 'Room code';
-codeBox.setAttribute('aria-label', 'Room code');
-codeBox.value = new URLSearchParams(location.search).get('room')?.slice(0, 4).toUpperCase() ?? '';
-const note = el('p', 'note');
-note.setAttribute('role', 'status');
-
-function button(text: string, cls: string, run: () => void): HTMLButtonElement {
-  const b = el('button', `btn ${cls}`, text);
-  b.type = 'button';
-  b.onclick = run;
-  return b;
-}
-
-function buildMenu(): void {
-  const picks = HERO_IDS.map((id, slot) => {
-    const art = el('canvas');
-    art.width = art.height = 260;
-    const c = art.getContext('2d')!;
-    c.translate(104, 240);
-    c.scale(1.32, 1.32);
-    drawHero(c, id, slot, 'idle', 1, false);
-    const b = el('button', 'hero', '', art, el('b', '', HEROES[id].name), el('small', '', HEROES[id].blurb));
-    b.type = 'button';
-    b.onclick = () => {
-      hero = id;
-      picks.forEach((p, i) => p.setAttribute('aria-pressed', String(HERO_IDS[i] === id)));
-    };
-    b.setAttribute('aria-pressed', String(id === hero));
-    return b;
-  });
-  const keys = el('p', 'keys');
-  for (const [k, v] of [
-    ['WASD', 'move'], ['Mouse', 'aim'], ['Click', 'attack'], ['Right click', 'heavy'], ['Space', 'roll'], ['Q', 'parry pink'],
-    ['R', 'oil'], ['F', 'special'], ['E', 'rest / revive'], ['Shift', 'thread (with a friend)'],
-  ] as const) keys.append(el('b', '', k), ` ${v}   `);
-  menu.append(el('div', 'card', '',
-    el('h1', '', 'Silk'),
-    el('p', 'tag', 'A co-operative calamity in needle and thread'),
-    el('div', 'heroes', '', ...picks),
-    el('div', 'row', '', nameBox, button('Play here', 'main', () => start({ online: false }))),
-    el('div', 'row', '', button('Host online', '', () => start({ online: true, code: '' })), codeBox,
-      button('Join', '', () => (codeBox.value.trim() ? start({ online: true, code: codeBox.value }) : void (note.textContent = 'Type the room code first.')))),
-    note, keys));
-}
-
-function start(mode: { online: false } | { online: true; code: string }): void {
+function start(mode: Mode): void {
   if (session) return;
   startAudio();
-  localStorage.setItem('silk:name', nameBox.value);
-  localStorage.setItem('silk:hero', hero);
-  note.textContent = mode.online ? 'Threading the line…' : '';
+  preload(['hit', 'hit_big', 'swing_light', 'swing_heavy', 'dodge', 'parry', 'hurt', 'boom_small', 'boom_big', 'enemy_bolt', 'shell', 'radio_open', 'pickup']);
   // Whoever pressed Play with a pad plays with the pad.
-  const device: Device = pads().find((p) => p.buttons.some((b) => b.pressed)) ? 'pad0' : 'keys';
-  const me = session = new Session(mode, [{ profile: load(0, hero, nameBox.value), device }], {
+  const pad = pads().find((p) => p.buttons.some((b) => b.pressed));
+  const device: Device = pad ? (`pad${pad.index}` as Device) : 'keys';
+  const me: Session = (session = new Session(mode, [{ profile: loadProfile(0, menu.hero, menu.playerName), device }], loadCampaign() ?? newCampaign(), {
     onReady: (room) => {
-      menu.hidden = true;
-      note.textContent = '';
+      menu.show(false);
+      hud.clear();
       hud.show(true);
-      if (room) {
-        history.replaceState(null, '', `?room=${room}`);
-        hud.say(`Room ${room}: share the code or this page's link`);
-      }
+      if (!room) return;
+      history.replaceState(null, '', `?room=${room}`);
+      hud.say(`Room ${room}. Share the code or this page's link.`);
     },
     onClosed: (why) => me === session && leave(why),
     onNotice: (msg) => hud.say(msg),
-  });
+    onBag: () => {},
+  }));
 }
 
 function leave(why = ''): void {
@@ -118,11 +70,13 @@ function leave(why = ''): void {
   session?.close();
   session = null;
   lastView = null;
+  panels.close();
+  cinema.stop();
+  radio.clear();
   renderer.reset();
+  hud.clear();
   hud.show(false);
-  setMood('silent');
-  menu.hidden = false;
-  note.textContent = why;
+  menu.show(true, why);
   history.replaceState(null, '', location.pathname);
 }
 
@@ -130,11 +84,96 @@ function persist(): void {
   if (!session || !lastView) return;
   session.locals.forEach((l, seat) => {
     const p = lastView!.players.find((q) => q.id === l.pid);
-    if (p) save(seat, p);
+    const bag = session!.bags.get(l.pid);
+    if (p && bag) saveProfile(seat, p, bag);
   });
+  // Whoever opened the room owns its story; a guest only ever gains from it.
+  const host = !session.online || lastView.players[0]?.id === session.locals[0]?.pid;
+  saveCampaign(host ? lastView.campaign : mergeCampaign(loadCampaign(), lastView.campaign));
 }
 
-// ---- main loop
+const game = (): PanelHost => ({ session: session!, icons, leave, jukebox: (t) => (disc = t), playing: () => song });
+function open(pid: number, tab: Tab): void {
+  if (session && lastView && !lastView.scene && !panels.isOpen) panels.open(game(), lastView, pid, tab);
+}
+
+// ---------------------------------------------------------------- input beyond the fight
+
+const held = new Map<number, number>();
+/** Interact opens whatever you are standing at; the server only hears about it if it matters there. */
+function touch(pid: number, buttons: number): void {
+  const fresh = buttons & ~(held.get(pid) ?? 0);
+  held.set(pid, buttons);
+  if (!(fresh & Btn.Interact) || !lastView || lastView.active >= 0) return;
+  const p = lastView.players.find((o) => o.id === pid);
+  const spot = p && STAGES[lastView.stage].spots?.find((s) => s.kind !== 'crew' && Math.hypot(s.x - p.x, s.y - p.y) < 115);
+  if (spot) open(pid, ({ helm: 'chart', bench: 'workshop', dj: 'jukebox', trials: 'trials', crew: 'gear' } as const)[spot.kind]);
+}
+
+function padMenus(s: Session): void {
+  for (const l of s.locals) {
+    if (!l.device.startsWith('pad')) continue;
+    const e = padEdges(Number(l.device.slice(3)));
+    if (cinema.playing) {
+      if (e.ok || e.back || e.menu) cinema.skip();
+    } else if (panels.isOpen) panels.pad(e);
+    else if (e.bag) open(l.pid, 'gear');
+    else if (e.menu) open(l.pid, 'settings');
+  }
+}
+addEventListener('keydown', (e) => {
+  if (e.target instanceof HTMLInputElement || !session || e.repeat) return;
+  if (cinema.playing) {
+    if (['Space', 'Enter', 'Escape'].includes(e.code)) cinema.skip();
+    return;
+  }
+  if (e.code === 'KeyM') hud.say(toggleMute() ? 'Sound off' : 'Sound on');
+  if (panels.isOpen) return;
+  const by = (d: Device) => session!.locals.find((l) => l.device === d)?.pid;
+  const me = by('keys') ?? session.locals[0]?.pid;
+  if (me === undefined) return;
+  if (e.code === 'Tab') (e.preventDefault(), open(me, 'gear'));
+  if (e.code === 'Escape') open(me, 'settings');
+  if (e.code === 'NumpadDivide' && by('keys2') !== undefined) open(by('keys2')!, 'gear');
+});
+cinema.onDone = (scene) => session?.locals.forEach((l) => session!.act(l.pid, { a: 'ready', scene }));
+
+// ---------------------------------------------------------------- sound
+
+function songFor(v: View, s: Session): TrackId | null {
+  const def = STAGES[v.stage];
+  if (v.scene) return sceneOf(v.scene.id).music;
+  if (v.wipe) return null;
+  if (v.active >= 0) return def.rooms[v.active]!.music ?? def.fight;
+  const me = v.players.find((p) => p.id === s.locals[0]?.pid);
+  const area = me && def.areas?.find((a) => a.music && inside(a.shape, me.x, me.y, 0));
+  return area ? disc : def.music;
+}
+
+// ---------------------------------------------------------------- the title screen's backdrop
+
+let poster: FilmSet | null = null;
+let posterT = 0;
+let posterStep = -1;
+function drawTitle(dt: number): void {
+  poster ??= buildSet('title', undefined);
+  posterT += dt;
+  const step = Math.floor(posterT * 12);
+  if (step !== posterStep) {
+    posterStep = step;
+    poster.pose({ t: step / 12, k: 0, speaker: null, mouth: 0, blink: false }, 1 / 12);
+  }
+  const sway = 0.5 + Math.sin(posterT * 0.13) * 0.5;
+  poster.frame(sway, [-0.12, -0.04, 1.1], screen.aspect, posterT);
+  const u = screen.finish.uniforms;
+  (u.uShade!.value as { set: (c: string) => void }).set(poster.shade);
+  (u.uSun!.value as { set: (c: string) => void }).set(poster.warm);
+  u.uFade!.value = u.uPunch!.value = 0;
+  u.uBlack!.value = Math.max(0, 1 - posterT / 0.8);
+  screen.render(poster.scene, poster.camera, posterT);
+}
+
+// ---------------------------------------------------------------- main loop
 
 let last = performance.now();
 let debt = 0;
@@ -144,52 +183,86 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  if (!session) return;
+  screen.watch(dt);
+  if (!session) {
+    music((song = 'theme'));
+    bed('engine_loop', 0);
+    bed('wind_loop', 0);
+    if (menu.shown) menu.pads();
+    return drawTitle(dt);
+  }
   const s = session;
+  padMenus(s);
+  // Alone on one screen, opening a menu stops the clock.
+  s.frozen = !s.online && panels.isOpen;
 
   debt += dt;
   while (debt >= DT) {
     debt -= DT;
-    if (s.locals.length && s.locals.length === s.usedDevices.length && s.locals.length < 4) {
-      for (const d of joiners(s.usedDevices)) {
-        const other = HERO_IDS[(HERO_IDS.indexOf(hero) + s.locals.length) % HERO_IDS.length]!;
-        s.addLocal(load(s.locals.length, other, `Player ${s.locals.length + 1}`), d);
-        break;
+    if (!panels.isOpen && !cinema.playing && s.locals.length && s.locals.length === s.usedDevices.length && s.locals.length < 4) {
+      const d = joiners(s.usedDevices)[0];
+      if (d) {
+        const taken = lastView?.players.map((p) => p.hero) ?? [];
+        s.addLocal(loadProfile(s.locals.length, HERO_IDS.find((h) => !taken.includes(h)) ?? 'mira', ''), d);
       }
     }
-    s.step((l) => read(l.device, l.now ? renderer.toScreen(l.now.x, l.now.y) : { x: 0, y: 0 }, SQUASH));
+    s.step((l) => {
+      const i = read(l.device, l.now ?? { x: 0, y: 0 }, (x, y) => renderer.groundAt(x, y));
+      // While somebody has a menu up, their hands are off the controls.
+      const idle = panels.isOpen && (panels.owner === l.pid || l.device === 'keys');
+      const out = idle ? { mx: 0, my: 0, ax: 0, ay: 0, buttons: 0 } : i;
+      touch(l.pid, out.buttons);
+      return out;
+    });
     endInputTick();
   }
 
   const view = s.view(debt / DT);
   if (!view) return;
   lastView = view;
-  for (const e of view.events) {
-    renderer.react(e, view);
-    hud.react(e);
-    playEvent(e);
+  const pids = s.locals.map((l) => l.pid);
+
+  const scene = view.scene?.id ?? null;
+  if (scene !== cinema.playing) {
+    if (scene) {
+      radio.clear();
+      cinema.play(scene);
+    } else cinema.stop();
+    hud.show(!scene);
+    if (!scene) persist();
   }
-  const boss = view.enemies.find((e) => e.kind === 'baron');
-  setMood(view.wipe ? 'silent' : view.fight === 'active' ? (boss?.phase === 2 ? 'frenzy' : 'fight') : 'calm');
-  renderer.draw(view, s.locals.map((l) => l.pid), s.online, dt);
-  hud.update(view, s);
+  if ((song = songFor(view, s)) !== undefined) music(song);
+  const space = STAGES[view.stage].mode === 'space';
+  const outside = ['ice', 'mars', 'glass'].includes(STAGES[view.stage].theme);
+  bed('engine_loop', scene ? 0 : space ? 0.32 : STAGES[view.stage].mode === 'hub' ? 0.12 : 0);
+  bed('wind_loop', scene ? 0 : outside ? 0.4 : 0);
+
+  for (const e of view.events) {
+    if (e.e === 'radio') radio.say(e.id);
+    if (scene) continue;
+    renderer.react(e, view);
+    hud.react(e, s);
+    playEvent(e, (x) => renderer.pan(x), (id) => view.players.find((p) => p.id === id)?.d.gunKind ?? 'pistol', (id) => pids.includes(id));
+  }
+  panels.update(view);
+  if (scene) {
+    cinema.update(dt, view.scene!.ready.length, view.players.length);
+  } else {
+    radio.update(dt);
+    renderer.talking = radio.talking;
+    renderer.draw(view, pids, s.frozen ? 0 : dt);
+    hud.update(view, s, (x, y, h) => renderer.toScreen(x, y, h));
+  }
   if ((sinceSave += dt) > 5) {
     sinceSave = 0;
     persist();
   }
 }
 
-addEventListener('keydown', (e) => {
-  if (e.target instanceof HTMLInputElement || !session) return;
-  if (e.code === 'Escape') leave();
-  if (e.code === 'KeyM') hud.say(toggleMute() ? 'Sound off' : 'Sound on');
-});
 addEventListener('pagehide', persist);
-
-buildMenu();
+document.addEventListener('visibilitychange', () => document.hidden && persist());
 startInput(stage);
-await renderer.init(stage);
 requestAnimationFrame(frame);
 
 // Handle for scripts/shots.ts and the console; stripped from production builds.
-if (import.meta.env.DEV) Object.assign(window, { silk: { view: () => lastView, session: () => session, renderer } });
+if (import.meta.env.DEV) Object.assign(window, { orihime: { view: () => lastView, session: () => session, renderer, cinema, panels, open } });
