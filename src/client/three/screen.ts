@@ -59,6 +59,10 @@ export class Screen {
     addEventListener('resize', () => this.resize());
     this.resize();
   }
+  /** Pale floors bounce enough light already; full bloom there hides the players. */
+  glow(k: number): void {
+    this.bloom.strength = 0.55 * k;
+  }
   get aspect(): number {
     return innerWidth / Math.max(1, innerHeight);
   }

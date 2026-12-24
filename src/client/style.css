@@ -119,7 +119,7 @@ kbd { display: inline-block; margin-right: 8px; padding: 1px 9px; font-weight: 5
 .card.small b { font-size: 40px; }
 .card.on { animation: show 4s both; }
 .card.small.on { animation-duration: 2.2s; }
-.banner { top: 38%; padding: 18px 0; font: 700 clamp(46px, 10vh, 104px)/1.05 Oswald, sans-serif; background: linear-gradient(90deg, transparent, rgb(6 8 26 / .82) 25% 75%, transparent); }
+.banner { top: 20%; padding: 18px 0; font: 700 clamp(46px, 10vh, 104px)/1.05 Oswald, sans-serif; background: linear-gradient(90deg, transparent, rgb(6 8 26 / .82) 25% 75%, transparent); }
 .banner.good { color: var(--gold); }
 .banner.bad { color: var(--red); }
 .banner.on { animation: show 3.6s both; }

@@ -77,6 +77,7 @@ export class Cinema {
       at += s.hold ?? 0.4;
     });
     this.total = at;
+    this.sub.hidden = true;
     this.root.hidden = false;
   }
 
@@ -139,6 +140,7 @@ export class Cinema {
       this.built = shot;
       this.step = -1;
       this.set = buildSet(s.art, s.on);
+      this.screen.glow(1);
       this.caption.textContent = s.caption ?? '';
       this.caption.hidden = !s.caption;
       this.logo.hidden = !this.set.title;

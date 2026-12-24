@@ -14,6 +14,6 @@ await Promise.all(process.argv.slice(2).map(async (sheet) => {
   page.on('pageerror', (e) => console.error(sheet, e.stack));
   await page.goto(`${base}/gallery.html?sheet=${sheet}`);
   await page.waitForFunction(() => document.title === 'ready', undefined, { timeout: 60000 });
-  await page.screenshot({ path: join(out, `sheet-${sheet.replace(/&.*?id=/, '-').replace(/&.*/, '')}.png`) });
+  await page.screenshot({ path: join(out, `sheet-${sheet.replace(/&id=/, '-').replace(/&(?!tag).*?(?=&tag|$)/, '').replace('&tag=', '-')}.png`) });
 }));
 await browser.close();

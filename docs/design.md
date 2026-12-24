@@ -1,38 +1,47 @@
-# Silk: design
+# Orihime: design
 
-**Pitch.** Two to four sewing-box heroes fight oversized haberdashery in a lost 1930s cartoon. Bosses are learned the Souls way; the thread between players is what makes it a co-op game rather than a game with extra players.
+**Pitch.** The sun is being wrapped in thread. One old ship, rebuilt around a gift from a stranger, has 412 days to reach another galaxy and come back with the cure. A classic space-opera voyage, played as a co-op action RPG with soulslike bosses.
 
-The original reference was a post on r/aigamedev that could not be opened from the build environment, so this design follows the brief instead: top-down action RPG, co-op first, Cuphead-era look, soulslike bosses, TypeScript in the browser, online and couch.
+The look mixes five things the brief asked for: a 2.5D tilted camera and quick, readable rooms; cel-shaded 1970s space-opera anime; the bounce and ink of old cartoons; and patient, punishing bosses. Characters, ships, names, music and story are our own.
 
 ## Pillars
 
-1. **Together or not at all.** Every system asks what it does with two players. Loot is shared, revives are risky, the best openings need a partner.
-2. **Fair and fierce.** Every attack is telegraphed by a drawing. Attacks commit you. Death costs something you can win back.
-3. **It moves like a cartoon.** Readable silhouettes, bounce, squash and stretch. Style never hides a hitbox.
+1. **Together.** Every system asks what it does with two players. Loot is never shared out, revives are risky, and a taut line between two players opens up bosses.
+2. **Fair and fierce.** Every attack is telegraphed. Magenta can always be parried. Death costs scrap you can win back.
+3. **No two missions alike.** Space and ground alternate, and each ground mission changes how you fight.
+4. **The clock is running.** Each mission shows the days Earth has left.
+
+## Act One: The First Stitch
+
+| Days left | Mission | How it is fought | Boss |
+| --- | --- | --- | --- |
+| 412 | Frozen Harbor, Earth | On foot: blade and gun | Bulwark Walker |
+| 411 | First Light, lunar orbit | Fleet battle, first use of the Dawn Cannon | Picket Cruiser Harrow |
+| 405 | The Red Relay, Mars | Strider frames: cannons, rockets, stomps | Relay Wardens (two at once) |
+| 396 | Storm Anchor, Jupiter | Fleet battle: strip a dreadnought's turrets | Dreadnought Carrion |
+| 383 | The Nightforge, Pluto | Stealth: sight cones, searchlights, silent kills | Commander Tessaly Vane |
+| 371 | The Reef of Ships | Hunted among wrecks by a cloaked ship | Hunter Mirage |
+| 352 | The Glass Desert, Kharis | Sand skiffs, then on foot | The Burrower, The Glass Sovereign |
+| 330 | The Choir, a nebula | A living labyrinth | The Choir |
+| 309 | The Rimward Gate | Flagship against flagship | Flagship Noctuary |
+
+Three secret levels are entered from inside other missions: **The Sewing Box** (Mars), **The Penelope** (Jupiter, fought in the dark by lamplight) and **The Lit Comet** (The Choir).
+
+In space one player flies the Orihime and the others launch in fighters. Aboard ship there is the bridge and star chart, sick bay, Mira's workshop, and the Airlock Club with PIP-9 on the decks.
 
 ## Combat
 
-- Stamina gates attacks, rolls and parries. Any stamina lets you act; emptying it delays recovery.
-- Roll has invulnerable frames. Pink attacks and pins can be parried for meter and boss poise damage.
-- Breaking poise staggers a boss for a big damage window.
-- **Thread**: two players holding Thread pull a taut line. Bosses caught on it lose poise and slow down; a boss that rolls into it is floored outright.
-- Downed players crawl until revived or until they unravel. A full party wipe returns to the lamp and drops everyone's buttons where they fell.
-- Bosses gain health, poise and tempo per extra player.
+- Stamina gates attacks, rolls and parries. Emptying it delays recovery. Guns run on heat and jam if pushed.
+- Breaking a boss's balance staggers it for a long damage window.
+- **Line**: two players hold Thread to pull a line taut. Bosses caught on it lose balance; one that charges into it is floored.
+- Downed players can be revived until they bleed out. If everyone falls, the party returns to the last beacon and leaves its scrap behind.
 
 ## RPG layer
 
-Buttons are both currency and experience. Rest at a lamp to heal, refill oil, respawn lint and spend buttons on Vigor (health), Grit (stamina) or Edge (damage). Characters are saved in the browser, per hero.
+- Four heroes with their own weapon, passive and special. Four stats, trained with scrap at beacons or aboard.
+- Five equipment slots, 27 base items, five rarities, random bonuses, nine perks that change how you play. Upgrade gear and the ship at the workshop.
+- **Difficulty**: Cadet, Officer, Captain, Legend change enemy health, damage, balance, tempo, numbers and salvage. Enemies also scale with party size, mission level and repeat voyages (`src/sim/difficulty.ts`).
 
-## In the build now
+## Not in the build
 
-Two heroes, one mob, one two-phase boss with seven attacks, the lamp room and arena, levelling, corpse runs, a harder repeat of the boss after each win, online rooms, up to four players, synthesised sound.
-
-## Next, in suggested order
-
-1. Play it with a second person and tune feel: roll distance, hit pause, boss tempo.
-2. A co-op attack that needs answering: the Baron pins one player to the floor and a partner must pull the needle.
-3. Second mob (ranged) and a second boss, which will show what the boss code should share.
-4. Loot: thread colours and needles with trade-offs, dropped per player.
-5. A world map linking zones, with zones moved from code to data files.
-6. Recorded music and hand-drawn sheets for the heroes.
-7. Hosting, reconnect after a dropped connection, and saves on the server. Until then saves can be edited by their owner.
+Rebinding keys, reconnecting after a dropped connection, saves on the server (they live in the browser and can be edited by their owner), public hosting, and Act Two.

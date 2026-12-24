@@ -1,7 +1,7 @@
 /**
  * Plays the real game in headless Chrome and saves screenshots to ./shots.
  * Needs the dev build running (pnpm dev:up). Exits non-zero on any page error.
- *   node scripts/shots.ts [solo] [ship] [online]
+ *   node scripts/shots.ts [solo] [ship] [online] [voyage]
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -164,7 +164,69 @@ async function online(): Promise<void> {
   console.log('online', JSON.stringify(await state(guest)), await pace(guest));
 }
 
-const runs = { solo, ship, online };
+/** The whole act in the real client, with a heavy thumb on the scale: every room, boss, scene, secret level and the ending. */
+async function voyage(): Promise<void> {
+  const a = await open();
+  await a.getByRole('button', { name: 'Begin voyage' }).click();
+  await a.getByRole('button', { name: /Cadet/ }).click();
+  await skip(a);
+  await a.keyboard.press('NumpadEnter');
+  await a.waitForFunction(() => (window as any).orihime.view()?.players.length === 2);
+  for (const id of ['harbor', 'moon', 'mars', 'box', 'jupiter', 'penelope', 'nightforge', 'reef', 'kharis', 'choir', 'vault', 'gate']) {
+    if (id !== 'harbor') {
+      await a.evaluate((to) => {
+        const { session } = (window as any).orihime;
+        const w = session().debugWorld;
+        // The secret levels are normally found on foot; see test/missions.test.ts for that.
+        if (['box', 'penelope', 'vault'].includes(to) && !w.campaign.found.includes(to)) w.campaign.found.push(to);
+        session().act(session().locals[0].pid, { a: 'travel', to });
+      }, id);
+    }
+    const there = () => a.waitForFunction((s) => (window as any).orihime.view()?.stage === s && !(window as any).orihime.view().scene, id, { timeout: 800 }).then(() => true, () => false);
+    for (let i = 0; i < 20 && !(await there()); i++) await a.keyboard.press('Space');
+    const done = await a.evaluate(async (want) => {
+      const { STAGES } = await import('/src/sim/stages.ts' as string);
+      const { damageEnemy } = await import('/src/sim/combat.ts' as string);
+      const w = (window as any).orihime.session().debugWorld;
+      const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+      const def = STAGES[want];
+      for (let i = 0; i < 400 && w.stage === want && !w.complete; i++) {
+        if (!w.scene && w.active < 0) {
+          const n = def.rooms.findIndex((_: unknown, k: number) => !(w.done & (1 << k)));
+          const r = def.rooms[n]?.area;
+          if (r) w.players.forEach((p: any, k: number) => Object.assign(p, { x: (r.kind === 'circle' ? r.x : (r.x0 + r.x1) / 2) + k * 60, y: (r.kind === 'circle' ? r.y : (r.y0 + r.y1) / 2) + 90, vx: 0, vy: 0 }));
+        } else if (!w.scene && i % 5 === 0) {
+          // Bosses go down in steps, so every phase gets its turn on screen.
+          for (const e of [...w.enemies]) if (e.room === w.active && !['dead', 'sleep', 'wake'].includes(e.state)) damageEnemy(w, e, e.maxHp > 900 ? e.maxHp * 0.22 : 1e6, 0, w.players[0], e);
+        }
+        for (const p of w.players) Object.assign(p, { hp: p.d.maxHp, iframes: 5, stamina: 100, meter: 100 });
+        await wait(110);
+        if (w.scene) (window as any).orihime.cinema.skip();
+      }
+      return { complete: w.complete, active: w.active, done: w.done, left: w.enemies.filter((e: any) => e.state !== 'dead').length };
+    }, id).catch((e) => ({ complete: false, error: String(e) }));
+    await shot(a, `40-${id}`);
+    if (!done.complete) errors.push(`${id} was not finished: ${JSON.stringify(done)}`);
+    await a.evaluate(async (want) => {
+      const { STAGES } = await import('/src/sim/stages.ts' as string);
+      const w = (window as any).orihime.session().debugWorld;
+      const out = STAGES[want].exits.find((x: any) => x.secret === undefined);
+      for (const p of w.players) Object.assign(p, { x: out.x, y: out.y, state: 'free', t: 0 });
+    }, id);
+    const home = () => a.waitForFunction(() => (window as any).orihime.view()?.stage === 'orihime' && !(window as any).orihime.view().scene, undefined, { timeout: 800 }).then(() => true, () => false);
+    let back = false;
+    for (let i = 0; i < 25 && !(back = await home()); i++) await a.keyboard.press('Space');
+    if (!back) errors.push(`${id} did not lead home: ${JSON.stringify(await state(a))}`);
+    console.log('voyage', id, JSON.stringify(done));
+  }
+  await a.keyboard.press('Tab');
+  await a.getByRole('button', { name: 'Star chart', exact: true }).click();
+  await shot(a, '41-act-complete');
+  await a.getByRole('button', { name: /Sail again/ }).click();
+  await a.waitForFunction(() => (window as any).orihime.view().campaign.loop === 1);
+}
+
+const runs = { solo, ship, online, voyage };
 const want = process.argv.slice(2);
 for (const [name, r] of Object.entries(runs)) {
   if (want.length && !want.includes(name)) continue;

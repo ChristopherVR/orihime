@@ -203,7 +203,7 @@ export class Hud {
     }
     this.hints.classList.toggle('on', now < this.hintUntil && !bosses.length);
 
-    write(this.purse, me ? `${me.scrap} scrap   ${me.cores} cores` : '');
+    write(this.purse, me ? `${me.scrap} scrap   ${me.cores} ${me.cores === 1 ? 'core' : 'cores'}` : '');
     write(this.room, [session.online ? `Room ${session.room}   ${Math.round(session.rtt)} ms` : '', view.campaign.loop ? `Voyage ${view.campaign.loop + 1}` : ''].filter(Boolean).join('   '));
 
     const quiet = stage.rule === 'stealth' && view.active >= 0 && stage.rooms[view.active]?.quiet && view.wave === 0;

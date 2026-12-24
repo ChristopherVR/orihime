@@ -14,6 +14,6 @@ export default defineConfig({
     watch: { ignored: [`${import.meta.dirname.replaceAll('\\', '/')}/.worktrees/**`, '**/tools/.cache/**', '**/public/audio/**'] },
     proxy: { '/ws': { target: `ws://localhost:${gamePort}`, ws: true } },
   },
-  build: { target: 'es2023', chunkSizeWarningLimit: 900 },
+  build: { target: 'es2023', chunkSizeWarningLimit: 1200 },
   test: { include: ['test/**/*.test.ts'] },
 });

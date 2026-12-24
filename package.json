@@ -1,5 +1,5 @@
 {
-  "name": "silk",
+  "name": "orihime",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -14,13 +14,13 @@
     "test": "vitest run",
     "check": "pnpm typecheck && pnpm test",
     "shots": "node --experimental-strip-types scripts/shots.ts",
+    "pads": "node --experimental-strip-types scripts/pads.ts",
     "dev:up": "node --experimental-strip-types scripts/dev-up.ts",
     "dev:down": "node --experimental-strip-types scripts/dev-up.ts down"
   },
   "dependencies": {
     "@fontsource/barlow": "^5.3.1",
     "@fontsource/oswald": "^5.3.1",
-    "pixi.js": "^8.24.0",
     "three": "^0.188.0",
     "ws": "^8.23.4"
   },

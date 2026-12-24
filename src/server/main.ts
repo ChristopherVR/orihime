@@ -47,7 +47,8 @@ function decodeURIComponentSafe(s: string): string {
   }
 }
 
-const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: 65_536 });
+// Snapshots repeat themselves: compression cuts a full party from about 270 to 50 KB/s each.
+const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: 65_536, perMessageDeflate: { threshold: 1024, zlibDeflateOptions: { level: 3 } } });
 
 wss.on('connection', (ws: WebSocket) => {
   let seat: ReturnType<Room['join']> | null = null;

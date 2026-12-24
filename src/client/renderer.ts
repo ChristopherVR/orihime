@@ -687,6 +687,7 @@ export class Renderer {
       (u.uShade!.value as THREE.Color).set(m.shade);
       (u.uSun!.value as THREE.Color).set(m.warm);
       this.lights.reach(stage.mode === 'space' ? 1500 : 980);
+      this.screen.glow(stage.theme === 'glass' ? 0.4 : stage.theme === 'ice' ? 0.7 : 1);
     }
     for (const a of this.actors.values()) a.seen = false;
     this.frame(view, mine, dt);
