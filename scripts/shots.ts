@@ -1,7 +1,7 @@
 /**
  * Plays the real game in headless Chrome and saves screenshots to ./shots.
  * Needs the dev build running (pnpm dev:up). Exits non-zero on any page error.
- *   node scripts/shots.ts [solo] [ship] [online] [voyage]
+ *   node scripts/shots.ts [solo] [controls] [ship] [online] [voyage]
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -110,6 +110,68 @@ async function solo(): Promise<void> {
   await a.keyboard.press('Escape');
   await a.getByRole('button', { name: 'Save and leave' }).click();
   await a.getByRole('button', { name: 'Continue voyage' }).waitFor();
+}
+
+/** Change keys on the title screen, find them kept after a reload, play with them, and put them back in the game. */
+async function controls(): Promise<void> {
+  const a = await open(URL_, true);
+  const expect = (ok: boolean, what: string) => { console.log(ok ? 'ok  ' : 'FAIL', what); if (!ok) errors.push(what); };
+  const key = (name: string, n = 0) => a.locator('.bind', { has: a.getByText(name, { exact: true }) }).locator('.key').nth(n);
+  const reads = async (name: string, want: string, n = 0) => expect((await key(name, n).textContent()) === want, `${name} reads ${want}`);
+  await a.getByRole('button', { name: 'Controls', exact: true }).click();
+  await key('Roll / burn').click();
+  await shot(a, '06-press-a-key');
+  await a.keyboard.press('x');
+  await reads('Roll / burn', 'X');
+  await key('Parry magenta / screen').click();
+  await a.keyboard.press('Escape');
+  await reads('Parry magenta / screen', 'Q');
+  await key('Parry magenta / screen').click();
+  await a.keyboard.press('e');
+  await reads('Use, rest, revive (hold)', 'Q');
+  // The click that answers must not also press the button under it.
+  await key('Loadout').click();
+  await key('Loadout').click({ button: 'middle' });
+  await reads('Loadout', 'Middle click');
+  await reads('Heavy attack / missiles', 'Tab', 2);
+  expect(await a.locator('.key.waiting').count() === 0, 'the answering click starts nothing new');
+  await key('Loadout').click();
+  await a.keyboard.press('i');
+  await key('Move up').click();
+  await a.keyboard.press('ArrowUp');
+  await shot(a, '07-keys-changed');
+  await a.getByRole('button', { name: 'Second keyboard player' }).click();
+  await reads('Move up', 'W');
+  await a.reload();
+  await a.waitForSelector('.hero canvas');
+  await a.getByRole('button', { name: 'Continue voyage' }).click();
+  await a.waitForFunction(() => (window as any).orihime.view()?.stage === 'orihime');
+  await a.waitForTimeout(600);
+  const me = () => a.evaluate(() => { const p = (window as any).orihime.view().players[0]; return { y: p.y as number, state: p.state as string }; });
+  const from = await me();
+  await a.keyboard.down('ArrowUp');
+  await a.waitForTimeout(500);
+  await a.keyboard.up('ArrowUp');
+  expect((await me()).y < from.y - 30, 'the new key walks');
+  await a.keyboard.press('x');
+  expect(await a.waitForFunction(() => (window as any).orihime.view().players[0].state === 'dodge', undefined, { timeout: 1500 }).then(() => true, () => false), 'the new key rolls');
+  await a.waitForTimeout(900);
+  await a.keyboard.press('i');
+  await a.locator('.panel').waitFor();
+  await a.keyboard.press('i');
+  expect(!(await a.locator('.panel').isVisible()), 'the new loadout key opens and closes it');
+  await a.evaluate(() => { const s = (window as any).orihime.session(); s.act(s.locals[0].pid, { a: 'travel', to: 'nightforge' }); });
+  await skip(a);
+  await a.waitForTimeout(1500);
+  const hints = await a.locator('.hints').innerText();
+  expect(/Hold Q\s*creep/.test(hints) && /X\s*roll/.test(hints), 'the hints name the new keys');
+  await shot(a, '08-hints-with-new-keys');
+  await a.keyboard.press('Escape');
+  await a.getByRole('button', { name: 'Controls', exact: true }).click();
+  await a.getByRole('button', { name: 'Reset to defaults' }).click();
+  await reads('Roll / burn', 'Space');
+  await a.getByRole('button', { name: 'Second keyboard player' }).click();
+  await reads('Move up', '↑');
 }
 
 /** Aboard ship: every menu, then out to a mission. */
@@ -252,7 +314,7 @@ async function voyage(): Promise<void> {
   await a.waitForFunction(() => (window as any).orihime.view().campaign.loop === 1);
 }
 
-const runs = { solo, ship, online, voyage };
+const runs = { solo, controls, ship, online, voyage };
 const want = process.argv.slice(2);
 for (const [name, r] of Object.entries(runs)) {
   if (want.length && !want.includes(name)) continue;

@@ -40,6 +40,10 @@ In space one player flies the Orihime and the others launch in fighters. Aboard 
 
 A player who drops keeps their place for two minutes (`HOLD_SECONDS` in `src/net/room.ts`). The game retries by itself, and reloading the page and pressing Join works too. Until they are back they are out of the world: enemies ignore them and no cinematic or exit waits for them. They return with the same gear, health and scrap. If they were flying the ship, whoever took the wheel keeps it. With everybody gone the game stands still, and is deleted once the last place runs out. *Save and leave* gives the place up at once.
 
+## Controls
+
+Each device has its own keys, changed on the Controls page and kept in the browser: the main keyboard and mouse, a second player on the same keyboard, and each gamepad. Choosing a key that is taken trades the two, across both keyboard players, so nothing is left without a key. Sticks, Esc, Start, Enter and M stay fixed, and menus keep their own keys.
+
 ## RPG layer
 
 - Four heroes with their own weapon, passive and special. Four stats, trained with scrap at beacons or aboard.
@@ -48,4 +52,4 @@ A player who drops keeps their place for two minutes (`HOLD_SECONDS` in `src/net
 
 ## Not in the build
 
-Rebinding keys, saves on the server (they live in the browser and can be edited by their owner), and Act Two.
+Saves on the server (they live in the browser and can be edited by their owner), and Act Two.

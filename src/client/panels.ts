@@ -8,11 +8,13 @@ import type { Player, ShipPart, Stat } from '../sim/types.ts';
 import { nearLamp, type Action } from '../sim/world.ts';
 import { drawSky, galaxy } from './art/sky.ts';
 import { setVolumes, sfx, volumes, type Volumes } from './audio.ts';
+import { codesOf } from './bindings.ts';
 import { RARITY_COLORS, slotColor } from './colors.ts';
+import { controlsPage } from './controls.ts';
 import { button, el } from './dom.ts';
 import { focusFirst, moveFocus, pressFocused } from './focus.ts';
 import type { Icons } from './icons.ts';
-import { CONTROLS, setUiOpen, type padEdges } from './input.ts';
+import { setUiOpen, stopListening, type padEdges } from './input.ts';
 import type { Session, View } from './session.ts';
 
 export type Tab = 'gear' | 'training' | 'workshop' | 'chart' | 'trials' | 'jukebox' | 'settings' | 'controls';
@@ -51,12 +53,6 @@ export function volumeSliders(): HTMLElement {
     return el('label', '', '', el('span', '', name), r, out);
   }));
 }
-export function controlsTable(): HTMLElement {
-  const t = el('table', 'controls');
-  t.append(el('tr', '', '', el('th', '', 'Action'), el('th', '', 'Keyboard and mouse'), el('th', '', 'Gamepad')));
-  for (const row of CONTROLS) t.append(el('tr', '', '', ...row.map((x) => el('td', '', x))));
-  return t;
-}
 
 export interface PanelHost {
   session: Session;
@@ -81,6 +77,8 @@ export class Panels {
   private picked = 0;
   private course: StageId | null = null;
   private sky: HTMLCanvasElement | null = null;
+  /** Kept between redraws, so one cannot interrupt choosing a key. */
+  private controls: HTMLElement | null = null;
   isOpen = false;
 
   constructor(host: HTMLElement) {
@@ -98,12 +96,14 @@ export class Panels {
       if (dir) {
         e.preventDefault();
         moveFocus(this.root, dir);
-      } else if (e.code === 'Escape' || (e.code === 'Tab' && !e.shiftKey)) {
+      } else if (e.code === 'KeyE') this.turn(1);
+      else if (e.code === 'KeyQ') this.turn(-1);
+      // Menus keep their own keys, wherever the loadout key has been moved to.
+      else if (e.code === 'Escape' || (!e.shiftKey && e.code !== 'Space' && [...codesOf('keys', 'bag'), ...codesOf('keys2', 'bag')].includes(e.code))) {
         e.preventDefault();
         e.stopImmediatePropagation();
         this.close();
-      } else if (e.code === 'KeyE') this.turn(1);
-      else if (e.code === 'KeyQ') this.turn(-1);
+      }
     }, true);
   }
 
@@ -119,6 +119,7 @@ export class Panels {
     this.picked = game.session.bags.get(pid)?.worn.weapon ?? 0;
     this.course = MISSIONS.find((id) => unlocked(view.campaign, id) && !view.campaign.done.includes(id)) ?? null;
     this.isOpen = true;
+    this.controls = null;
     this.root.hidden = false;
     this.host.classList.add('paneled');
     setUiOpen(true);
@@ -128,6 +129,7 @@ export class Panels {
   close(): void {
     if (!this.isOpen) return;
     this.isOpen = false;
+    stopListening();
     this.root.hidden = true;
     this.host.classList.remove('paneled');
     setUiOpen(false);
@@ -142,6 +144,7 @@ export class Panels {
     return TABS.map(([t]) => t).filter((t) => hub || (t !== 'jukebox' && t !== 'workshop'));
   }
   private show(t: Tab): void {
+    this.controls = null;
     this.tab = t;
     this.render(true);
   }
@@ -154,7 +157,8 @@ export class Panels {
     if (e.ok) pressFocused();
     if (e.next) this.turn(1);
     if (e.prev) this.turn(-1);
-    if (e.back || e.menu || e.bag) this.close();
+    const used = e.up || e.down || e.left || e.right || e.ok || e.next || e.prev;
+    if (e.back || e.menu || (e.bag && !used)) this.close();
   }
 
   /** Called every frame; only rebuilds when something it shows has changed. */
@@ -194,7 +198,7 @@ export class Panels {
     this.purse.replaceChildren(el('b', '', p.name), el('span', 'scrap', `${p.scrap} scrap`), el('span', 'cores', cores(p.cores)));
     const pages: Record<Tab, () => Node[]> = {
       gear: () => this.gear(p, bag), training: () => this.training(p, near), workshop: () => this.workshop(p), chart: () => this.chart(p), trials: () => this.trials(),
-      jukebox: () => this.jukebox(), settings: () => this.settings(), controls: () => [controlsTable()],
+      jukebox: () => this.jukebox(), settings: () => this.settings(), controls: () => [(this.controls ??= controlsPage(this.game!.session.locals.find((l) => l.pid === this.pid)?.device ?? 'keys'))],
     };
     this.body.className = `body ${this.tab}`;
     this.body.replaceChildren(...pages[this.tab]());

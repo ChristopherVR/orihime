@@ -5,11 +5,12 @@ import type { Campaign, HeroId } from '../sim/types.ts';
 import { newCampaign } from '../sim/world.ts';
 import { sfx, startAudio } from './audio.ts';
 import { slotColor } from './colors.ts';
+import { controlsPage } from './controls.ts';
 import { button, el } from './dom.ts';
 import { focusFirst, moveFocus, pressFocused } from './focus.ts';
 import type { Icons } from './icons.ts';
-import { padEdges, pads } from './input.ts';
-import { controlsTable, volumeSliders } from './panels.ts';
+import { padEdges, pads, stopListening } from './input.ts';
+import { volumeSliders } from './panels.ts';
 import { forgetVoyage, loadCampaign, loadText, saveCampaign, saveText } from './save.ts';
 
 export type Mode = { online: false } | { online: true; code: string };
@@ -65,9 +66,11 @@ export class Menu {
   tell(why: string): void {
     this.note.textContent = why;
   }
-  pads(): void {
+  /** `taken`: this frame's presses already chose a new button on the controls page. */
+  pads(taken: boolean): void {
     for (const p of pads()) {
       const e = padEdges(p.index);
+      if (taken) continue;
       if (e.up) moveFocus(this.root, 'up');
       if (e.down) moveFocus(this.root, 'down');
       if (e.left) moveFocus(this.root, 'left');
@@ -78,6 +81,7 @@ export class Menu {
   }
 
   private go(page: Menu['page']): void {
+    stopListening();
     this.page = page;
     this.render();
     focusFirst(this.root);
@@ -97,7 +101,7 @@ export class Menu {
 
   private render(): void {
     const c = loadCampaign();
-    const pages = { main: () => this.main(c), settings: () => this.sub('Settings', volumeSliders()), controls: () => this.sub('Controls', controlsTable()), fresh: () => this.fresh() };
+    const pages = { main: () => this.main(c), settings: () => this.sub('Settings', volumeSliders()), controls: () => this.sub('Controls', controlsPage('keys')), fresh: () => this.fresh() };
     this.root.className = `menu ${this.page}`;
     this.root.replaceChildren(...pages[this.page](), this.note);
   }

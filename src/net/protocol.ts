@@ -131,6 +131,11 @@ export function cleanCampaign(raw: unknown): Campaign {
   };
 }
 
+/** Saved keys: names to short lists of codes. Which codes are allowed where is up to `client/bindings.ts`. */
+export function cleanBindings(raw: unknown): Record<string, string[]> {
+  return Object.fromEntries(Object.entries(obj(raw)).slice(0, 128).map(([k, v]) => [k, list(v, 4).filter((c) => typeof c === 'string' && c.length <= 24) as string[]]));
+}
+
 export function cleanAction(raw: unknown): Action | null {
   const a = obj(raw);
   const uid = int(a.uid, 0, 1e9);
