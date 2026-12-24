@@ -1,140 +1,194 @@
+import type { TrackId } from '../sim/stages.ts';
 import type { GameEvent } from '../sim/types.ts';
 
-/** Everything is synthesised, so there are no audio assets to license. Swap for recordings later. */
+/** Music, voices and effects are all files in public/audio; how each was made is in tools/audio. */
+export interface Volumes {
+  master: number;
+  music: number;
+  effects: number;
+  voice: number;
+}
+const KEY = 'orihime:volumes';
+export const volumes: Volumes = { master: 0.8, music: 0.6, effects: 0.8, voice: 1, ...read() };
+function read(): Partial<Volumes> {
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, unknown>;
+    return Object.fromEntries(Object.entries(v).filter(([, x]) => typeof x === 'number' && x >= 0 && x <= 1));
+  } catch {
+    return {};
+  }
+}
+
 let ctx: AudioContext | null = null;
-let master: GainNode;
-let band: GainNode;
-let noise: AudioBuffer;
-let muted = false;
+let bus: Record<keyof Volumes, GainNode>;
+let duck: GainNode;
+const buffers = new Map<string, Promise<AudioBuffer | null>>();
 
 /** Browsers only allow audio after a click, so call this from one. */
 export function startAudio(): void {
   if (ctx) return void ctx.resume();
   ctx = new AudioContext();
-  master = ctx.createGain();
-  master.gain.value = 0.5;
-  // A gramophone horn: no deep bass, no sparkle.
-  const lo = new BiquadFilterNode(ctx, { type: 'highpass', frequency: 130 });
-  const hi = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 5200 });
-  const squash = new DynamicsCompressorNode(ctx, { threshold: -18, ratio: 5 });
-  master.connect(lo).connect(hi).connect(squash).connect(ctx.destination);
-  band = ctx.createGain();
-  band.gain.value = 0.32;
-  band.connect(master);
-  noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
-  const d = noise.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  setInterval(playBand, 60);
+  const out = new DynamicsCompressorNode(ctx, { threshold: -14, ratio: 4 });
+  out.connect(ctx.destination);
+  const gain = (to: AudioNode) => {
+    const g = ctx!.createGain();
+    g.connect(to);
+    return g;
+  };
+  const master = gain(out);
+  duck = gain(master);
+  bus = { master, music: gain(duck), effects: gain(master), voice: gain(master) };
+  setVolumes({});
 }
-
+export function setVolumes(v: Partial<Volumes>): void {
+  Object.assign(volumes, v);
+  localStorage.setItem(KEY, JSON.stringify(volumes));
+  if (ctx) for (const k of Object.keys(bus) as (keyof Volumes)[]) bus[k].gain.setTargetAtTime(volumes[k] ** 1.5, ctx.currentTime, 0.05);
+}
+let quiet = false;
 export function toggleMute(): boolean {
-  muted = !muted;
-  if (ctx) master.gain.value = muted ? 0 : 0.5;
-  return muted;
+  quiet = !quiet;
+  if (ctx) bus.master.gain.value = quiet ? 0 : volumes.master ** 1.5;
+  return quiet;
 }
 
-function tone(type: OscillatorType, from: number, to: number, dur: number, gain: number, at = 0, out: AudioNode = master): void {
-  const t = ctx!.currentTime + at;
-  const o = new OscillatorNode(ctx!, { type, frequency: from });
-  const g = new GainNode(ctx!, { gain: 0 });
-  o.frequency.setValueAtTime(from, t);
-  o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + dur);
-  g.gain.setValueAtTime(0, t);
-  g.gain.linearRampToValueAtTime(gain, t + 0.006);
-  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  o.connect(g).connect(out);
-  o.start(t);
-  o.stop(t + dur + 0.02);
-}
-
-function hiss(freq: number, q: number, dur: number, gain: number, at = 0, out: AudioNode = master): void {
-  const t = ctx!.currentTime + at;
-  const s = new AudioBufferSourceNode(ctx!, { buffer: noise, loop: true });
-  const f = new BiquadFilterNode(ctx!, { type: 'bandpass', frequency: freq, Q: q });
-  const g = new GainNode(ctx!, { gain });
-  g.gain.setValueAtTime(gain, t);
-  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  s.connect(f).connect(g).connect(out);
-  s.start(t, Math.random() * 0.5);
-  s.stop(t + dur);
-}
-
-export function playEvent(e: GameEvent): void {
-  if (!ctx) return;
-  switch (e.e) {
-    case 'swing': return hiss(e.big ? 700 : 1500, 1.4, e.big ? 0.2 : 0.11, 0.35);
-    case 'hit':
-      tone('square', e.big ? 190 : 270, 70, 0.1, 0.22);
-      return hiss(e.big ? 900 : 1900, 0.8, 0.08, 0.5);
-    case 'ouch':
-      tone('sawtooth', 420, 110, 0.22, 0.28);
-      return hiss(500, 0.7, 0.14, 0.5);
-    case 'parry':
-      tone('triangle', 880, 1760, 0.16, 0.4);
-      return tone('triangle', 1320, 2640, 0.24, 0.3, 0.05);
-    case 'evade': return tone('sine', 600, 1100, 0.09, 0.12);
-    case 'dodge': return tone('sine', 260, 560, 0.16, 0.2);
-    case 'heal': return [523, 659, 784].forEach((f, i) => tone('triangle', f, f, 0.2, 0.25, i * 0.07));
-    case 'special': return tone('sawtooth', 300, 1400, 0.24, 0.22);
-    case 'down': return tone('triangle', 520, 60, 0.8, 0.4);
-    case 'revived':
-    case 'levelup': return [392, 523, 659, 1047].forEach((f, i) => tone('triangle', f, f, 0.25, 0.26, i * 0.08));
-    case 'slam':
-      tone('sine', 170, 40, 0.5, 0.9);
-      return hiss(240, 0.6, 0.35, 0.9);
-    case 'bonk': return tone('sine', 900, 140, 0.4, 0.5);
-    case 'break': return [220, 330, 440].forEach((f) => tone('square', f, f * 0.5, 0.5, 0.14));
-    case 'roar':
-      tone('sawtooth', 130, 60, 1, 0.5);
-      return hiss(420, 1.2, 0.9, 0.6);
-    case 'pins': return [0, 1, 2].forEach((i) => tone('triangle', 1500 + i * 300, 900, 0.08, 0.16, i * 0.03));
-    case 'whoosh': return hiss(420, 1, 0.7, 0.5);
-    case 'poof': return hiss(800, 0.5, 0.25, 0.5);
-    case 'snare': return tone('triangle', 200, 210, 0.3, 0.4);
-    case 'pickup': return tone('square', 900, 1400, 0.12, 0.14);
-    case 'rest': return [392, 494, 587, 784].forEach((f, i) => tone('sine', f, f, 0.6, 0.2, i * 0.12));
-    case 'wipe': return [440, 415, 392, 330].forEach((f, i) => tone('triangle', f, f * 0.97, 0.45, 0.34, i * 0.32));
-    case 'victory': return [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone('square', f, f, 0.24, 0.16, i * 0.13));
-    case 'fight': return;
+function load(path: string): Promise<AudioBuffer | null> {
+  let b = buffers.get(path);
+  if (!b) {
+    b = fetch(`/audio/${path}.ogg`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(path)))).then((d) => ctx!.decodeAudioData(d)).catch(() => null);
+    buffers.set(path, b);
   }
+  return b;
 }
 
-// ---- the band: a tiny stride-piano trio that vamps over a rag progression
+// ---------------------------------------------------------------- music
 
-export type Mood = 'calm' | 'fight' | 'frenzy' | 'silent';
-let mood: Mood = 'silent';
-let beat = 0;
-let nextBeat = 0;
-export const setMood = (m: Mood) => void (mood = m);
+let track: TrackId | null = null;
+let playing: { gain: GainNode; src: AudioBufferSourceNode } | null = null;
+/** Decoded songs are large, so only the last few are kept. */
+const songs: string[] = [];
 
-const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
-/** I - VI7 - II7 - V7, two bars each: the backbone of half the rags ever written. */
-const CHORDS = [
-  [48, 52, 55, 60], [48, 52, 55, 60], [45, 49, 52, 55], [45, 49, 52, 55],
-  [50, 54, 57, 60], [50, 54, 57, 60], [43, 47, 50, 53], [43, 47, 50, 53],
-] as const;
+export function music(id: TrackId | null): void {
+  if (!ctx || id === track) return;
+  track = id;
+  if (playing) {
+    playing.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.45);
+    playing.src.stop(ctx.currentTime + 2.5);
+    playing = null;
+  }
+  if (!id) return;
+  const path = `music/${id}`;
+  songs.splice(0, songs.length, ...songs.filter((s) => s !== path), path);
+  while (songs.length > 3) buffers.delete(songs.shift()!);
+  void load(path).then((buffer) => {
+    if (!buffer || track !== id || playing) return;
+    const gain = ctx!.createGain();
+    gain.gain.value = 0;
+    gain.gain.setTargetAtTime(1, ctx!.currentTime, 0.35);
+    const src = new AudioBufferSourceNode(ctx!, { buffer, loop: true });
+    src.connect(gain).connect(bus.music);
+    src.start();
+    playing = { gain, src };
+  });
+}
 
-function playBand(): void {
-  if (!ctx || mood === 'silent' || muted) return void (nextBeat = 0);
-  const spb = 60 / { calm: 92, fight: 176, frenzy: 208 }[mood];
-  if (!nextBeat || nextBeat < ctx.currentTime - 1) nextBeat = ctx.currentTime + 0.05;
-  while (nextBeat < ctx.currentTime + 0.2) {
-    const at = nextBeat - ctx.currentTime;
-    const chord = CHORDS[Math.floor(beat / 4) % CHORDS.length]!;
-    if (beat % 2 === 0) {
-      const bass = chord[beat % 4 === 0 ? 0 : 2]! - 12;
-      tone('triangle', hz(bass), hz(bass), spb * 0.9, 0.6, at, band);
-    } else {
-      for (const n of chord.slice(1)) tone('square', hz(n + 12), hz(n + 12), spb * 0.35, 0.09, at, band);
-      if (mood !== 'calm') hiss(3600, 1.2, 0.06, 0.3, at, band);
-    }
-    // Right hand improvises chord tones on swung eighths.
-    for (const swing of [0, 0.64]) {
-      if (Math.random() > (mood === 'calm' ? 0.3 : 0.62)) continue;
-      const n = chord[Math.floor(Math.random() * 4)]! + 24 + (Math.random() < 0.15 ? 1 : 0);
-      tone('square', hz(n), hz(n), spb * 0.42, 0.13, at + swing * spb, band);
-    }
-    beat++;
-    nextBeat += spb;
+// ---------------------------------------------------------------- voices
+
+let speech: AudioBufferSourceNode | null = null;
+export function hush(): void {
+  speech?.stop();
+  speech = null;
+  if (ctx) duck.gain.setTargetAtTime(1, ctx.currentTime, 0.3);
+}
+/** Speak a recorded line. The music leans back while someone talks. */
+export function speak(id: string): void {
+  if (!ctx) return;
+  hush();
+  const mine = (speech = new AudioBufferSourceNode(ctx));
+  void load(`voice/${id}`).then((buffer) => {
+    if (!buffer || speech !== mine) return;
+    mine.buffer = buffer;
+    mine.connect(bus.voice);
+    duck.gain.setTargetAtTime(0.42, ctx!.currentTime, 0.1);
+    mine.onended = () => speech === mine && hush();
+    mine.start();
+  });
+}
+
+// ---------------------------------------------------------------- effects
+
+const last = new Map<string, number>();
+const loops = new Map<string, { gain: GainNode }>();
+/** `pan` -1..1. The same sound will not stack on itself within a few milliseconds. */
+export function sfx(name: string, gain = 1, pan = 0, gap = 45): void {
+  if (!ctx) return;
+  const now = performance.now();
+  if (now - (last.get(name) ?? -1e9) < gap) return;
+  last.set(name, now);
+  void load(`sfx/${name}`).then((buffer) => {
+    if (!buffer || performance.now() - now > 400) return;
+    // A little pitch variety keeps repeated hits from sounding like a machine.
+    const src = new AudioBufferSourceNode(ctx!, { buffer, playbackRate: name.startsWith('ui') ? 1 : 0.94 + Math.random() * 0.12 });
+    src.connect(new GainNode(ctx!, { gain })).connect(new StereoPannerNode(ctx!, { pan: Math.max(-0.8, Math.min(0.8, pan)) })).connect(bus.effects);
+    src.start();
+  });
+}
+/** Looping bed such as wind or engines; call every frame with the level wanted. */
+export function bed(name: string, level: number): void {
+  if (!ctx) return;
+  const l = loops.get(name);
+  if (l) return void l.gain.gain.setTargetAtTime(level, ctx.currentTime, 0.4);
+  if (!level) return;
+  const gain = new GainNode(ctx, { gain: 0 });
+  gain.connect(bus.effects);
+  loops.set(name, { gain });
+  void load(`sfx/${name}`).then((buffer) => {
+    if (!buffer) return;
+    const src = new AudioBufferSourceNode(ctx!, { buffer, loop: true });
+    src.connect(gain);
+    src.start();
+  });
+}
+export const preload = (names: string[]) => names.forEach((n) => ctx && void load(`sfx/${n}`));
+
+/** `where` turns a world x into -1..1 across the screen. */
+export function playEvent(e: GameEvent, where: (x: number) => number, gunOf: (who: number) => string, mine: (who: number) => boolean): void {
+  const at = 'x' in e ? where(e.x) : 0;
+  switch (e.e) {
+    case 'swing': return sfx(e.big ? 'swing_heavy' : 'swing_light', 0.6, at);
+    case 'hit': return sfx(e.big ? 'hit_big' : 'hit', e.big ? 0.9 : 0.55, at);
+    case 'ouch': return sfx('hurt', mine(e.who) ? 1 : 0.5, at);
+    case 'shoot':
+      if (!e.who) return sfx(e.kind === 'shell' || e.kind === 'torpedo' ? 'missile' : 'enemy_bolt', 0.35, at, 70);
+      return sfx(e.kind === 'shell' ? 'shell' : e.kind === 'missile' ? 'missile' : `shoot_${gunOf(e.who)}`, 0.5, at);
+    case 'boom': return sfx(e.r > 130 ? 'boom_big' : 'boom_small', 0.85, at, 90);
+    case 'parry': return sfx('parry', 1, at);
+    case 'evade': case 'dodge': return sfx('dodge', 0.5, at);
+    case 'heal': return sfx('heal', 0.8, at);
+    case 'special': return sfx('shoot_lancer', 0.9, at);
+    case 'down': return sfx('down', 1, at);
+    case 'revived': case 'freed': return sfx('revive', 0.8, at);
+    case 'levelup': return sfx('levelup', 0.9, at);
+    case 'held': return sfx('snare', 1, at);
+    case 'snare': return sfx('snare', 0.7, at, 400);
+    case 'charge': return sfx('charge', 1, at);
+    case 'cannon': return sfx('cannon', 1.2, at);
+    case 'jam': return sfx('jam', 0.8, at);
+    case 'poof': return sfx('boom_small', 0.35, at, 80);
+    case 'slam': return sfx('slam', 1, at);
+    case 'bonk': case 'break': return sfx('bonk', 1, at);
+    case 'roar': return sfx('roar', 1, at);
+    case 'pins': return sfx('enemy_bolt', 0.7, at, 80);
+    case 'pickup': return sfx('pickup', 0.8, at);
+    case 'open': return sfx('door', 1, at);
+    case 'chest': return sfx('chest', 1, at);
+    case 'loot': return mine(e.who) ? sfx(e.rarity >= 2 ? 'loot_rare' : 'pickup', 0.8, 0, 150) : undefined;
+    case 'warp': return sfx('warp', 0.3, at, 120);
+    case 'whoosh': return sfx('swing_heavy', 0.9, at);
+    case 'block': return sfx('block', 0.55, at, 60);
+    case 'boss': return sfx('alarm', 0.7);
+    case 'cleared': return sfx('door', 0.7);
+    case 'rest': return sfx('revive', 0.8);
+    default: return;
   }
 }

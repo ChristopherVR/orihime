@@ -1,83 +1,100 @@
 import '@fontsource/oswald/700.css';
-/** Developer contact sheet: /gallery.html?sheet=people. Not part of the build. */
-import type { HeroId } from '../sim/types.ts';
-import { CAST } from '../story/cast.ts';
-import { FOES } from './art/foes.ts';
-import { FRAMES, drawFigure, type Anim, type Figure } from './art/figure.ts';
-import { CHUNK, drawGround } from './art/ground.ts';
-import type { Ctx } from './art/ink.ts';
-import { drawProp, drawShot, drawThing, drawFx, type Thing } from './art/props.ts';
-import { drawCaller } from './art/portrait.ts';
-import { PAINTINGS } from './art/shots.ts';
-import { VESSELS, drawOrihime, drawWing } from './art/ships.ts';
+/** Developer contact sheet: /gallery.html?sheet=orihime. Not part of the build. */
+import * as THREE from 'three';
+import type { EnemyKind } from '../sim/types.ts';
 import { drawSky } from './art/sky.ts';
-import type { Theme } from '../sim/stages.ts';
+import { Lights, Screen } from './three/screen.ts';
+import { enemyBody, type Act } from './three/beasts.ts';
+import { Figure3, person, type Anim } from './three/people.ts';
+import { CAST, type CastId } from '../story/cast.ts';
+import { VESSELS, orihime, rock, wing, wreck, type Craft3 } from './three/ships.ts';
 
-const W = 1600;
-const H = 1000;
-const canvas = document.createElement('canvas');
-canvas.width = W;
-canvas.height = H;
-document.body.append(canvas);
-const c = canvas.getContext('2d')!;
-c.fillStyle = '#56607c';
-c.fillRect(0, 0, W, H);
-const at = (x: number, y: number, s: number, draw: (c: Ctx) => void, label = '') => {
-  c.save();
-  c.translate(x, y);
-  c.scale(s, s);
-  draw(c);
-  c.restore();
-  c.fillStyle = '#fff';
-  c.fillText(label, x - 30, y + 26);
+const screen = new Screen(document.body);
+const scene = new THREE.Scene();
+const lights = new Lights(1100);
+scene.add(lights.root);
+const camera = new THREE.PerspectiveCamera(28, 1, 10, 9000);
+const look = (x: number, y: number, z: number, tx = 0, ty = 0, tz = 0) => {
+  camera.position.set(x, y, z);
+  camera.lookAt(tx, ty, tz);
+};
+const sky = document.createElement('canvas');
+sky.width = 1920;
+sky.height = 1200;
+drawSky(sky.getContext('2d')!, 1920, 1200, 'luna');
+const backdrop = () => {
+  scene.background = new THREE.CanvasTexture(sky);
+  (scene.background as THREE.Texture).colorSpace = THREE.SRGBColorSpace;
+};
+const put = (c: Craft3, x: number, z: number, turn = 0, power = 0, s = 1) => {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  g.rotation.y = turn;
+  g.scale.setScalar(s);
+  g.add(c.root);
+  c.pose(1.3, { thrust: 1, power, aim: 0.4, limp: false });
+  scene.add(g);
 };
 const SHEETS: Record<string, () => void> = {
-  people: () => {
-    const arms = { kaito: 'sabre', mira: 'maul', juno: 'claws', reyes: 'pike' } as const;
-    const anims: [Anim, number, boolean?][] = [['idle', 0], ['run', 1], ['run', 3], ['wind', 0], ['cut', 0], ['finish', 0], ['heavyWind', 0], ['heavy', 0], ['parry', 0], ['aim', 0], ['down', 0], ['idle', 0, true]];
-    (Object.keys(arms) as HeroId[]).forEach((h, row) => {
-      const f: Figure = { look: CAST[h].look, outfit: (['uniform', 'plate', 'void', 'coat'] as const)[row]!, arm: arms[h], glow: row };
-      anims.forEach(([a, i, b], col) => at(75 + col * 130, 190 + row * 195, 1.25, (g) => drawFigure(g, f, a, i % FRAMES[a], !!b), `${a}`));
-    });
-    (['trooper', 'lancer', 'shield', 'wraith'] as const).forEach((k, i) => (['move', 'wind', 'act'] as const).forEach((a, j) => at(80 + (i * 3 + j) * 130, 965, 1.15, (g) => FOES[k]!.draw(g, a, 1, ''), k)));
+  orihime: () => { backdrop(); put(orihime(), 0, 0, 0.5, 0.35); look(60, 190, 480, 0, 12, 0); },
+  play: () => { backdrop(); look(0, 1150, 800, 0, 0, 40); put(orihime(), -200, 60); put(VESSELS.destroyer!(), 260, -120, Math.PI); put(VESSELS.fighter!(), 120, 90, 2.6); put(VESSELS.fighter!(), 200, 160, 2.9); put(wing('#d8475a'), -120, 190, -0.2); scene.add(rock(2, 60).translateX(420).translateZ(140)); },
+  vessels: () => {
+    backdrop();
+    look(0, 900, 1250, 0, 0, 0);
+    const all: [EnemyKind, number, number][] = [['fighter', -470, -330], ['bomber', -340, -330], ['mine', -230, -330], ['platform', -110, -330], ['turret', 30, -330], ['spore', 160, -330], ['destroyer', 330, -330], ['carrier', -400, -120], ['picket', 0, -120], ['lantern', 380, -80], ['carrion', -330, 210], ['noctuary', 130, 210], ['leviathan', 480, 230]];
+    for (const [k, x, z] of all) put(VESSELS[k]!(), x, z, 0.35, 0.3, k === 'carrion' || k === 'noctuary' ? 0.75 : 0.9);
+    scene.add(wreck(1).translateX(-100).translateZ(380));
   },
-  machines: () => {
-    (['drone', 'hound', 'mortar', 'crawler', 'crab'] as const).forEach((k, i) => (['move', 'wind', 'act'] as const).forEach((a, j) => at(70 + (i * 3 + j) * 105, 130, 1.05, (g) => FOES[k]!.draw(g, a, 1, ''), k)));
-    (['walker', 'burrower', 'loader', 'sovereign'] as const).forEach((k, i) => (['move', 'wind'] as const).forEach((a, j) => at(200 + i * 400, 520 + j * 420, 0.98, (g) => FOES[k]!.draw(g, a, 1, 'swing'), k)));
-    (['warden', 'tessaly'] as const).forEach((k, i) => at(1400 + i * 110, 190, 0.9, (g) => FOES[k]!.draw(g, 'wind', 1, 'swing'), k));
+  cast: () => {
+    scene.background = new THREE.Color('#5a6a98');
+    look(0, 150, 640, 0, 75, 0);
+    (Object.keys(CAST) as CastId[]).filter((k) => k !== 'narrator').forEach((id, i) => stand(person(id), (i % 6) * 74 - 185, i < 6 ? -40 : 90, -1.15, 'idle', i < 6 ? 0 : -60));
+    floor();
   },
-  ships: () => {
-    drawSky(c, W, H, 'luna');
-    at(300, 150, 1.7, (g) => drawOrihime(g, 1));
-    at(800, 150, 1.7, (g) => drawOrihime(g, 1, 1));
-    ['#c23b32', '#dd9a2b', '#2c7f8f'].forEach((k, i) => at(1150 + i * 110, 90, 1.5, (g) => drawWing(g, k, i)));
-    (['fighter', 'bomber', 'mine', 'platform', 'turret', 'spore'] as const).forEach((k, i) => at(1090 + i * 95, 215, 1, (g) => VESSELS[k]!.draw(g, 'move', 1, ''), k));
-    (['destroyer', 'carrier', 'picket'] as const).forEach((k, i) => at(180 + i * 400, 380, 1.15, (g) => VESSELS[k]!.draw(g, 'move', 1, ''), k));
-    at(1400, 400, 1, (g) => VESSELS.lantern!.draw(g, 'move', 1, ''));
-    (['carrion', 'noctuary', 'leviathan'] as const).forEach((k, i) => at(330 + i * 530, 740, 0.85, (g) => VESSELS[k]!.draw(g, i ? 'wind' : 'move', 1, ''), k));
+  grunts: () => {
+    scene.background = new THREE.Color('#7a5a78');
+    look(0, 560, 560, 0, 20, 0);
+    (['trooper', 'lancer', 'shield', 'wraith', 'drone', 'hound', 'mortar', 'crawler', 'crab', 'lint'] as EnemyKind[]).forEach((e, i) => (['move', 'wind'] as Act[]).forEach((a, r) => beast(e, a, (i % 5) * 150 - 300, Math.floor(i / 5) * 270 + r * 120 - 190, 1)));
+    floor();
   },
-  faces: () => (Object.keys(CAST) as (keyof typeof CAST)[]).filter((k) => k !== 'narrator').forEach((k, i) => at((i % 4) * 330, Math.floor(i / 4) * 330, 1, (g) => drawCaller(g, 324, k, i % 3 === 0 ? 0.7 : 0, i === 7 ? 1 : 0, 1), k)),
-  shots: () => paintings(0),
-  shots2: () => paintings(16),
-  skies: () => (['luna', 'storm', 'nebula', 'rim', 'comet'] as Theme[]).forEach((t, i) => at((i % 2) * 800, Math.floor(i / 2) * 333, 0.5, (g) => { g.beginPath(); g.rect(0, 0, 1590, 660); g.clip(); drawSky(g, 1600, 900, t); })),
-  grounds: () => (['ice', 'mars', 'forge', 'glass', 'box', 'derelict', 'ship'] as Theme[]).forEach((t, i) => at((i % 4) * 400, Math.floor(i / 4) * 500, 0.39, (g) => {
-    g.beginPath(); g.rect(0, 0, CHUNK, 1260); g.clip();
-    drawGround(g, t, [{ kind: 'circle', x: 520, y: 760, r: 430 }, { kind: 'rect', x0: 420, y0: 100, x1: 620, y1: 500 }], 0, 0);
-  })),
-  props: () => {
-    ['crate', 'container', 'crane', 'dish', 'tank', 'pillar', 'loom', 'reactor', 'crystal', 'bones', 'pipe', 'bed', 'console', 'chairCommand', 'locker', 'engine', 'speaker', 'bar', 'table', 'spool', 'button', 'rock', 'wreck'].forEach((k, i) => at(100 + (i % 9) * 175, 230 + Math.floor(i / 9) * 235, 0.95, (g) => drawProp(g, k, 60, i, 1), k));
-    (['beacon', 'chest', 'chestOpen', 'grave', 'heal', 'exit', 'crackWall', 'bench', 'helm', 'dj', 'signal', 'trials'] as Thing[]).forEach((k, i) => at(70 + i * 130, 890, 0.95, (g) => drawThing(g, k, 2), k));
-    (['slug', 'lance', 'shell', 'bolt', 'shard', 'pin', 'missile', 'torpedo'] as const).forEach((k, i) => at(900 + i * 85, 640, 1, (g) => drawShot(g, k, false, i % 2 === 0, 0), k));
-    (['hit', 'spark', 'star', 'puff', 'boom', 'boom', 'warp'] as const).forEach((k, i) => at(80 + i * 220, 970, 0.7, (g) => drawFx(g, k, i === 5 ? 5 : 2)));
+  bosses: () => {
+    scene.background = new THREE.Color('#7a5a78');
+    look(0, 1250, 1350, 0, 60, 40);
+    (['walker', 'burrower', 'loader', 'sovereign', 'baron', 'warden', 'tessaly'] as EnemyKind[]).forEach((e, i) => (['move', 'wind'] as Act[]).forEach((a, r) => beast(e, a, (i % 4) * 380 - 560 + r * 40, Math.floor(i / 4) * 640 + r * 300 - 420, 1)));
+    floor();
+  },
+  moves: () => {
+    scene.background = new THREE.Color('#5a6a98');
+    look(0, 760, 640, 0, 20, 0);
+    const kits = [['kaito', 'sabre', 'uniform'], ['mira', 'maul', 'plate'], ['juno', 'claws', 'void'], ['reyes', 'pike', 'coat']] as const;
+    const anims: [Anim, number][] = [['idle', 0], ['run', 0], ['wind', 0], ['cut', 0.5], ['finish', 1], ['heavyWind', 1], ['heavy', 1], ['parry', 0.5], ['aim', 0], ['down', 0]];
+    kits.forEach(([id, arm, outfit], r) => anims.forEach(([a, k], c) => stand(new Figure3({ look: CAST[id].look, outfit, arm, gun: 'pistol', glow: r, scarf: ['#ff5a4a', '#ffb02e', '#2ac0d8', '#8a6aff'][r], soft: r === 1 || r === 2 }), c * 100 - 450, r * 165 - 250, r % 2 ? 0 : -0.5, a, 0, k)));
+    floor();
   },
 };
-function paintings(from: number): void {
-  Object.entries(PAINTINGS).slice(from, from + 16).forEach(([id, p], i) => at((i % 4) * 400, Math.floor(i / 4) * 250, 0.247, (g) => {
-    g.beginPath(); g.rect(0, 0, 1600, 900); g.clip();
-    p.back(g, 'ilma');
-    p.live?.(g, { t: 1.7, k: 0.5, on: 'ilma', speaker: 'ilma', mouth: 0.6, blink: 0 });
-  }, id));
+const floor = () => {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2), new THREE.MeshToonMaterial({ color: '#8a9ac0' }));
+  m.receiveShadow = true;
+  scene.add(m);
+};
+function beast(e: EnemyKind, act: Act, x: number, z: number, k: number): void {
+  const b = enemyBody(e);
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  g.rotation.y = -0.55;
+  g.add(b.root);
+  scene.add(g);
+  for (let i = 0; i < 40; i++) b.pose(1.05, 0.05, { act, k, pose: 'swing', speed: act === 'move' ? 90 : 0, aim: 0 });
+}
+function stand(f: Figure3, x: number, z: number, turn: number, a: Anim, y = 0, k = 0): void {
+  f.root.position.set(x, y, z);
+  f.root.rotation.y = turn;
+  for (let i = 0; i < 40; i++) f.play(a, k, 1.05, 0.05, a === 'run' ? 1 : 0);
+  scene.add(f.root);
 }
 await document.fonts.load('700 40px Oswald');
-SHEETS[new URLSearchParams(location.search).get('sheet') ?? 'people']!();
+const sheet = new URLSearchParams(location.search).get('sheet') ?? 'orihime';
+SHEETS[sheet]!();
+screen.render(scene, camera, 1);
+screen.render(scene, camera, 1);
 document.title = 'ready';

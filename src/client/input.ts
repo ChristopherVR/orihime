@@ -4,27 +4,42 @@ export type Device = 'keys' | 'keys2' | `pad${0 | 1 | 2 | 3}`;
 
 type Raw = Omit<PlayerInput, 'seq'>;
 
-/** Keyboard one: WASD + mouse. Keyboard two: arrows + right-hand cluster, for couch play without a pad. */
+/** Keyboard one: WASD + mouse. Keyboard two: arrows + numpad, for couch play without a pad. */
 const KEYS: Record<string, number> = {
-  KeyJ: Btn.Attack, KeyK: Btn.Heavy, Space: Btn.Dodge, KeyQ: Btn.Parry, KeyR: Btn.Heal, KeyE: Btn.Interact,
-  ShiftLeft: Btn.Thread, KeyF: Btn.Special, Digit1: Btn.Vigor, Digit2: Btn.Grit, Digit3: Btn.Edge,
+  Mouse0: Btn.Attack, Mouse2: Btn.Shoot, Mouse1: Btn.Heavy, KeyC: Btn.Heavy, KeyJ: Btn.Attack, KeyK: Btn.Heavy, KeyL: Btn.Shoot,
+  Space: Btn.Dodge, KeyQ: Btn.Parry, KeyR: Btn.Heal, KeyE: Btn.Interact, ShiftLeft: Btn.Thread, KeyF: Btn.Special,
 };
 const KEYS2: Record<string, number> = {
   Numpad1: Btn.Attack, Numpad2: Btn.Heavy, Numpad0: Btn.Dodge, Numpad3: Btn.Parry, Numpad4: Btn.Heal, Numpad5: Btn.Interact,
-  NumpadDecimal: Btn.Thread, Numpad6: Btn.Special, Numpad7: Btn.Vigor, Numpad8: Btn.Grit, Numpad9: Btn.Edge,
+  NumpadDecimal: Btn.Thread, Numpad6: Btn.Special, NumpadAdd: Btn.Shoot,
 };
-/** Standard gamepad mapping: A dodge, B heal, X attack, Y heavy, LB thread, RB parry, RT special, LT interact. */
+/** Standard gamepad mapping. */
 const PAD: Record<number, number> = {
-  0: Btn.Dodge, 1: Btn.Heal, 2: Btn.Attack, 3: Btn.Heavy, 4: Btn.Thread, 5: Btn.Parry, 6: Btn.Interact, 7: Btn.Special,
-  12: Btn.Vigor, 13: Btn.Interact, 14: Btn.Grit, 15: Btn.Edge,
+  0: Btn.Dodge, 1: Btn.Heal, 2: Btn.Attack, 3: Btn.Special, 4: Btn.Thread, 5: Btn.Parry, 6: Btn.Heavy, 7: Btn.Shoot, 12: Btn.Interact, 13: Btn.Interact,
 };
 
-export const PROMPTS: Record<'keys' | 'keys2' | 'pad', Record<'interact' | 'thread' | 'levels', string>> = {
-  keys: { interact: 'E', thread: 'Shift', levels: '1 / 2 / 3' },
-  keys2: { interact: 'Num 5', thread: 'Num .', levels: 'Num 7 / 8 / 9' },
-  pad: { interact: 'LT', thread: 'LB', levels: 'D-pad ↑ / ← / →' },
+type Prompt = 'interact' | 'thread' | 'bag' | 'menu' | 'special' | 'parry';
+export const PROMPTS: Record<'keys' | 'keys2' | 'pad', Record<Prompt, string>> = {
+  keys: { interact: 'E', thread: 'Shift', bag: 'Tab', menu: 'Esc', special: 'F', parry: 'Q' },
+  keys2: { interact: 'Num 5', thread: 'Num .', bag: 'Num /', menu: 'Esc', special: 'Num 6', parry: 'Num 3' },
+  pad: { interact: 'D-pad ↑', thread: 'LB', bag: 'Back', menu: 'Start', special: 'Y', parry: 'RB' },
 };
 export const promptsFor = (d: Device) => PROMPTS[d === 'keys' || d === 'keys2' ? d : 'pad'];
+
+/** Everything a player can do, for the help screen: [what, keyboard, gamepad]. */
+export const CONTROLS: [string, string, string][] = [
+  ['Move', 'W A S D', 'Left stick'], ['Aim', 'Mouse', 'Right stick'], ['Attack / main guns', 'Left click', 'X'], ['Shoot sidearm', 'Right click', 'RT'],
+  ['Heavy attack / missiles', 'C or middle click', 'LT'], ['Roll / burn', 'Space', 'A'], ['Parry magenta / screen', 'Q', 'RB'], ['Special / Dawn Cannon', 'F', 'Y'],
+  ['Repair', 'R', 'B'], ['Use, rest, revive (hold)', 'E', 'D-pad up'], ['Thread, with a friend', 'Shift (hold)', 'LB (hold)'], ['Loadout', 'Tab', 'Back'], ['Menu', 'Esc', 'Start'],
+];
+
+/** While a menu is up, keys belong to it. */
+let uiOpen = false;
+export const setUiOpen = (on: boolean) => {
+  uiOpen = on;
+  down.clear();
+  tapped.clear();
+};
 
 const down = new Set<string>();
 /** Presses since the last read, so a tap shorter than a tick still counts. */
@@ -37,14 +52,17 @@ export function startInput(surface: HTMLElement): void {
     down.add(code);
   };
   addEventListener('keydown', (e) => {
-    if (e.target instanceof HTMLInputElement) return;
+    if (e.target instanceof HTMLInputElement || uiOpen) return;
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
     if (!e.repeat) press(e.code);
   });
   addEventListener('keyup', (e) => down.delete(e.code));
   addEventListener('blur', () => down.clear());
   surface.addEventListener('mousemove', (e) => Object.assign(mouse, { x: e.clientX, y: e.clientY, seen: true }));
-  surface.addEventListener('mousedown', (e) => press(`Mouse${e.button}`));
+  surface.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    press(`Mouse${e.button}`);
+  });
   addEventListener('mouseup', (e) => down.delete(`Mouse${e.button}`));
   surface.addEventListener('contextmenu', (e) => e.preventDefault());
 }
@@ -58,9 +76,7 @@ export const pads = () => [...navigator.getGamepads()].filter((p): p is Gamepad 
 /** Read a device. `origin` is where that player stands on screen, for mouse aim. */
 export function read(device: Device, origin: { x: number; y: number }, squash: number): Raw {
   if (device === 'keys') {
-    let buttons = bits(KEYS);
-    if (held('Mouse0')) buttons |= Btn.Attack;
-    if (held('Mouse2')) buttons |= Btn.Heavy;
+    const buttons = bits(KEYS);
     const dx = mouse.x - origin.x;
     const dy = (mouse.y - origin.y) / squash;
     const l = Math.hypot(dx, dy);
@@ -97,4 +113,22 @@ export function joiners(used: Device[]): Device[] {
     if (!used.includes(d) && (p.buttons[9]?.pressed || p.buttons[0]?.pressed)) out.push(d);
   }
   return out;
+}
+
+/** Pad buttons and stick pushes that went down since last asked: how menus are driven from the couch. */
+const padWas = new Map<string, boolean>();
+export function padEdges(index: number): { up: boolean; down: boolean; left: boolean; right: boolean; ok: boolean; back: boolean; menu: boolean; bag: boolean; next: boolean; prev: boolean; alt: boolean } {
+  const pad = navigator.getGamepads()[index];
+  const edge = (name: string, on: boolean) => {
+    const key = `${index}:${name}`;
+    const was = padWas.get(key) ?? false;
+    padWas.set(key, on);
+    return on && !was;
+  };
+  const b = (i: number) => !!pad?.buttons[i]?.pressed;
+  const [x, y] = [pad?.axes[0] ?? 0, pad?.axes[1] ?? 0];
+  return {
+    up: edge('up', b(12) || y < -0.6), down: edge('down', b(13) || y > 0.6), left: edge('left', b(14) || x < -0.6), right: edge('right', b(15) || x > 0.6),
+    ok: edge('ok', b(0)), back: edge('back', b(1)), menu: edge('menu', b(9)), bag: edge('bag', b(8)), next: edge('next', b(5)), prev: edge('prev', b(4)), alt: edge('alt', b(2)),
+  };
 }
