@@ -31,4 +31,4 @@ pnpm dev:down    # stop it
 
 M mutes. Progress is saved in your browser.
 
-`docs/design.md` has the design, `CLAUDE.md` the code layout, and `tools/audio/CREDITS.md` how the voices, score and club tracks were made. The 1930s cartoon game this began as, *Silk*, has its own repo: https://github.com/ChristopherVR/silk.
+`docs/hosting.md` covers putting it on the internet, `docs/design.md` has the design, `CLAUDE.md` the code layout, and `tools/audio/CREDITS.md` how the voices, score and club tracks were made. The 1930s cartoon game this began as, *Silk*, has its own repo: https://github.com/ChristopherVR/silk.

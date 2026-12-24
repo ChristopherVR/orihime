@@ -9,7 +9,7 @@ Co-op action RPG in the browser. Space-opera anime look in 2.5D (Three.js, cel-s
 - `pnpm shots`: plays the game in headless Chrome (first launch, ship menus, two-browser online), fails on any page error, writes `shots/*.png`. Run it after touching `src/client`, and look at the pictures.
 - `pnpm pads`: the same with pretend gamepads: menus by pad, four players on one screen, frame times.
 - `node scripts/gallery.ts <sheet>`: contact sheets without playing: `cast`, `moves`, `vessels`, `grunts`, `bosses`, `busts`, `film&id=0|1|2`, and any moment of a mission, e.g. `'stage&id=mars&x=0&y=-1750&n=230&done=3'` (`done` = bitmask of cleared rooms, `n` = ticks to run).
-- `pnpm start`: production build and server on one port (8787, or `PORT`).
+- `pnpm start`: production build and server on one port (8787, or `PORT`). To host it: `docs/hosting.md`.
 
 Node runs the TypeScript directly, so imports need `.ts` extensions and syntax must be erasable (no enums, no parameter properties).
 
