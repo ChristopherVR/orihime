@@ -96,7 +96,8 @@ export function music(id: TrackId | null): void {
 
 let speech: AudioBufferSourceNode | null = null;
 export function hush(): void {
-  speech?.stop();
+  // Still loading: it was never started, and stopping it would throw.
+  if (speech?.buffer) speech.stop();
   speech = null;
   if (ctx) duck.gain.setTargetAtTime(1, ctx.currentTime, 0.3);
 }
