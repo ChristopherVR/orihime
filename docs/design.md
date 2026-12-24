@@ -44,4 +44,4 @@ In space one player flies the Orihime and the others launch in fighters. Aboard 
 
 ## Not in the build
 
-Rebinding keys, reconnecting after a dropped connection, saves on the server (they live in the browser and can be edited by their owner), and Act Two.
+Rebinding keys, saves on the server (they live in the browser and can be edited by their owner), and Act Two.
