@@ -36,6 +36,10 @@ In space one player flies the Orihime and the others launch in fighters. Aboard 
 - **Line**: two players hold Thread to pull a line taut. Bosses caught on it lose balance; one that charges into it is floored.
 - Downed players can be revived until they bleed out. If everyone falls, the party returns to the last beacon and leaves its scrap behind.
 
+## Dropped connections
+
+A player who drops keeps their place for two minutes (`HOLD_SECONDS` in `src/net/room.ts`). The game retries by itself, and reloading the page and pressing Join works too. Until they are back they are out of the world: enemies ignore them and no cinematic or exit waits for them. They return with the same gear, health and scrap. If they were flying the ship, whoever took the wheel keeps it. With everybody gone the game stands still, and is deleted once the last place runs out. *Save and leave* gives the place up at once.
+
 ## RPG layer
 
 - Four heroes with their own weapon, passive and special. Four stats, trained with scrap at beacons or aboard.
@@ -44,4 +48,4 @@ In space one player flies the Orihime and the others launch in fighters. Aboard 
 
 ## Not in the build
 
-Rebinding keys, reconnecting after a dropped connection, saves on the server (they live in the browser and can be edited by their owner), public hosting, and Act Two.
+Rebinding keys, saves on the server (they live in the browser and can be edited by their owner), public hosting, and Act Two.

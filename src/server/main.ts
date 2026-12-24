@@ -1,32 +1,24 @@
-import { randomInt } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { PROTOCOL, parseClientMsg, type ServerMsg } from '../net/protocol.ts';
-import { Room } from '../net/room.ts';
-import { MAX_PLAYERS, TICK_RATE, type Campaign } from '../sim/types.ts';
+import type { Connection } from '../net/room.ts';
+import { MAX_PLAYERS, TICK_RATE } from '../sim/types.ts';
+import { Rooms } from './rooms.ts';
 
 const PORT = Number(process.env.PORT ?? 8787);
 const MAX_ROOMS = 200;
+/** A connection silent for this long is dead, even if nobody closed it (wifi lost, laptop shut). */
+const HEARTBEAT_MS = 5000;
 const DIST = join(import.meta.dirname, '../../dist');
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2',
   '.woff': 'font/woff', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.ogg': 'audio/ogg',
 };
 
-const rooms = new Map<string, Room>();
-
-function openRoom(campaign: Campaign): Room {
-  // No vowels: codes stay pronounceable-ish and never spell anything.
-  const letters = 'BCDFGHJKLMNPQRSTVWXZ';
-  let code: string;
-  do code = Array.from({ length: 4 }, () => letters[randomInt(letters.length)]).join('');
-  while (rooms.has(code));
-  const room = new Room(code, randomInt(2 ** 31), campaign);
-  rooms.set(code, room);
-  return room;
-}
+const rooms = new Rooms(MAX_ROOMS);
 
 const http = createServer(async (req, res) => {
   const path = decodeURIComponentSafe(new URL(req.url ?? '/', 'http://x').pathname);
@@ -50,8 +42,18 @@ function decodeURIComponentSafe(s: string): string {
 // Snapshots repeat themselves: compression cuts a full party from about 270 to 50 KB/s each.
 const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: 65_536, perMessageDeflate: { threshold: 1024, zlibDeflateOptions: { level: 3 } } });
 
+const alive = new WeakSet<WebSocket>();
+setInterval(() => {
+  for (const ws of wss.clients) {
+    if (!alive.delete(ws)) ws.terminate();
+    else ws.ping();
+  }
+}, HEARTBEAT_MS);
+
 wss.on('connection', (ws: WebSocket) => {
-  let seat: ReturnType<Room['join']> | null = null;
+  alive.add(ws);
+  ws.on('pong', () => alive.add(ws));
+  let seat: Connection | null = null;
   // Sharing one serialised snapshot between peers matters more than anything else here.
   const send = (m: ServerMsg) => {
     if (ws.readyState !== ws.OPEN) return;
@@ -70,12 +72,14 @@ wss.on('connection', (ws: WebSocket) => {
     if (seat) return seat.receive(m);
     if (m.t !== 'hello') return;
     if (m.v !== PROTOCOL) return refuse('Your game is out of date. Refresh the page.');
-    if (!m.players.length) return refuse('No players.');
-    if (!m.room && rooms.size >= MAX_ROOMS) return refuse('The server is full.');
-    const room = m.room ? rooms.get(m.room) : openRoom(m.campaign);
-    if (!room) return refuse(`No room called ${m.room}.`);
+    seat = rooms.get(m.room)?.resume(send, m.token) ?? null;
+    if (seat) return;
+    // Reconnecting mid-game sends no players: only the ones kept here will do.
+    if (!m.players.length) return refuse(m.token ? 'Your place in that game is gone.' : 'No players.');
+    const room = m.room ? rooms.get(m.room) : rooms.open(m.campaign);
+    if (!room) return refuse(m.room ? `No room called ${m.room}.` : 'The server is full.');
     if (room.playerCount + m.players.length > MAX_PLAYERS) return refuse('That party is full.');
-    seat = room.join(send, m.players);
+    seat = room.join(send, m.players, randomUUID());
   });
   ws.on('close', () => seat?.leave());
   ws.on('error', () => ws.terminate());
@@ -98,10 +102,7 @@ setInterval(() => {
   const now = performance.now();
   if (now - next > 250) next = now;
   while (next <= now) {
-    for (const [code, room] of rooms) {
-      if (room.empty) rooms.delete(code);
-      else room.tick();
-    }
+    rooms.tick();
     next += step;
   }
 }, 4);

@@ -264,6 +264,8 @@ export interface World extends StageState {
   nextId: number;
   campaign: Campaign;
   players: Player[];
+  /** Players whose connection dropped. Out of the world, but their place in the party is kept. */
+  away: Player[];
   enemies: Enemy[];
   shots: Projectile[];
   hazards: Hazard[];

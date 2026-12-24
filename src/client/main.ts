@@ -88,8 +88,7 @@ function persist(): void {
     if (p && bag) saveProfile(seat, p, bag);
   });
   // Whoever opened the room owns its story; a guest only ever gains from it.
-  const host = !session.online || lastView.players[0]?.id === session.locals[0]?.pid;
-  saveCampaign(host ? lastView.campaign : mergeCampaign(loadCampaign(), lastView.campaign));
+  saveCampaign(session.host ? lastView.campaign : mergeCampaign(loadCampaign(), lastView.campaign));
 }
 
 const game = (): PanelHost => ({ session: session!, icons, leave, jukebox: (t) => (disc = t), playing: () => song });
