@@ -1,0 +1,35 @@
+{
+  "name": "silk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "node --experimental-strip-types scripts/dev-up.ts fg",
+    "build": "vite build",
+    "start": "vite build && node --experimental-strip-types src/server/main.ts",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.sim.json",
+    "test": "vitest run",
+    "check": "pnpm typecheck && pnpm test",
+    "shots": "node --experimental-strip-types scripts/shots.ts",
+    "dev:up": "node --experimental-strip-types scripts/dev-up.ts",
+    "dev:down": "node --experimental-strip-types scripts/dev-up.ts down"
+  },
+  "dependencies": {
+    "@fontsource/limelight": "^5.3.1",
+    "@fontsource/ranchers": "^5.3.1",
+    "pixi.js": "^8.24.0",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
+    "concurrently": "^10.1.0",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

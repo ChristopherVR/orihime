@@ -1,0 +1,6 @@
+{
+  // The simulation must run anywhere, so it is also checked with no DOM and no Node types.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "lib": ["ES2024"], "types": [] },
+  "include": ["src/sim"]
+}
