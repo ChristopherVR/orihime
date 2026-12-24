@@ -27,7 +27,8 @@ export interface PlayerInput {
 export type HeroId = 'kaito' | 'mira' | 'juno' | 'reyes';
 export type Stat = 'vigor' | 'grit' | 'edge' | 'aim';
 export type Stats = Record<Stat, number>;
-export type Craft = 'foot' | 'ship' | 'wing';
+/** What a player is in charge of. Ground missions differ: some are fought in a Strider frame, some on a sand skiff. */
+export type Craft = 'foot' | 'ship' | 'wing' | 'strider' | 'skiff';
 
 /** What a player carries between sessions. Sent by the client, so always sanitised. */
 export interface Profile {
@@ -128,7 +129,7 @@ export type EnemyKind =
   | BossKind;
 export type BossKind =
   | 'walker' | 'warden' | 'burrower' | 'loader' | 'tessaly' | 'sovereign' | 'baron'
-  | 'picket' | 'carrion' | 'leviathan' | 'noctuary' | 'lantern';
+  | 'picket' | 'mirage' | 'carrion' | 'leviathan' | 'noctuary' | 'lantern';
 
 export type EnemyState =
   | 'sleep' | 'wake' | 'stalk' | 'windup' | 'active' | 'recover' | 'stagger' | 'roar' | 'plead' | 'dead';
@@ -239,7 +240,7 @@ export type GameEvent =
   | { e: 'parry' | 'evade' | 'dodge' | 'heal' | 'special' | 'down' | 'revived' | 'levelup' | 'held' | 'freed' | 'charge' | 'cannon' | 'jam'; x: number; y: number; who: number }
   | { e: 'shoot'; x: number; y: number; a: number; kind: ShotKind; who: number }
   | { e: 'boom'; x: number; y: number; r: number }
-  | { e: 'poof' | 'slam' | 'bonk' | 'roar' | 'pins' | 'snare' | 'pickup' | 'break' | 'whoosh' | 'open' | 'chest' | 'ping' | 'block' | 'warp'; x: number; y: number }
+  | { e: 'alarm' | 'mount' | 'poof' | 'slam' | 'bonk' | 'roar' | 'pins' | 'snare' | 'pickup' | 'break' | 'whoosh' | 'open' | 'chest' | 'ping' | 'block' | 'warp'; x: number; y: number }
   | { e: 'loot'; x: number; y: number; who: number; name: string; rarity: number }
   | { e: 'radio'; id: RadioId }
   | { e: 'note'; text: string; who: number }
@@ -273,6 +274,8 @@ export interface World extends StageState {
   lamp: number;
   /** Wave within the active encounter. */
   wave: number;
+  /** Somebody has raised the alarm in this encounter (stealth missions). */
+  alarm: boolean;
   /** Player at the wheel in space. */
   helm: number;
   /** Cinematic everyone is watching. The world stands still behind it. */

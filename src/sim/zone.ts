@@ -1,5 +1,5 @@
 import { clamp, dist, segmentDistance } from './math.ts';
-import { ENEMIES, SHIP } from './data.ts';
+import { BODY, ENEMIES, SHIP } from './data.ts';
 import { STAGES, type StageDef } from './stages.ts';
 import type { Enemy, Player, StageState } from './types.ts';
 
@@ -70,5 +70,5 @@ export function bodyDistance(e: Enemy, x: number, y: number): number {
 }
 export function playerDistance(p: Player, x: number, y: number): number {
   if (p.craft === 'ship') return segmentDistance(x, y, p.x - SHIP.half, p.y, p.x + SHIP.half, p.y) - SHIP.radius;
-  return dist(x, y, p.x, p.y) - (p.craft === 'wing' ? 17 : 22);
+  return dist(x, y, p.x, p.y) - BODY[p.craft];
 }

@@ -251,6 +251,13 @@ export function derive(hero: HeroId, stats: Stats, bag: Bag, craft: Craft, c: Ca
       speed: 470 * (1 + sum.speed + c.ship.engine * 0.03), melee: eye, gun: eye * (1 + c.ship.guns * 0.06), poise: 1 + sum.poise,
     };
   }
+  if (craft === 'strider' || craft === 'skiff') {
+    const frame = craft === 'strider' ? { hp: 1.7, speed: 235, armor: 0.12 } : { hp: 1.3, speed: 520, armor: 0 };
+    return {
+      ...common, maxHp: Math.round((h.hp + stats.vigor * 11) * (1 + sum.hp) * frame.hp), maxStamina: Math.round((h.stamina + stats.grit * 6) * (1 + sum.stamina)),
+      speed: frame.speed * (1 + sum.speed), armor: Math.min(0.6, common.armor + frame.armor), melee: might, gun: Math.max(might, eye), poise: 1 + sum.poise,
+    };
+  }
   return {
     ...common, maxHp: Math.round((h.hp + stats.vigor * 11) * (1 + sum.hp)), maxStamina: Math.round((h.stamina + stats.grit * 6) * (1 + sum.stamina)),
     speed: h.speed * (1 + sum.speed), melee: might, gun: eye, poise: 1 + sum.poise,

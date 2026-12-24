@@ -13,7 +13,7 @@ import {
 import type { Action } from '../sim/world.ts';
 
 /** Bump whenever message shapes or sim behaviour change: mismatched clients are turned away. */
-export const PROTOCOL = 2;
+export const PROTOCOL = 3;
 
 export type EnemyView = Omit<Enemy, 'mem'>;
 
@@ -28,6 +28,7 @@ export interface Snapshot extends StageState {
   chests: number;
   lamp: number;
   wave: number;
+  alarm: boolean;
   helm: number;
   scene: World['scene'];
   complete: boolean;

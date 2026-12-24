@@ -183,10 +183,10 @@ function head(k: Kit, l: FigureLook['look'], soft: boolean): void {
   k.ball(2, 3.6, 2.6, l.skin, { at: [-1, -1, 14.4], mirror: true, n: 10 });
   if (l.extra === 'beard') for (const [z, x] of [[0, 14], [5, 12.5], [-5, 12.5], [10, 7], [-10, 7]] as const) hair([[x - 3, -7, z], [x, -14, z * 0.9], [x - 2, -22 + abs(z) * 0.5, z * 0.6]], 5);
   if (l.extra === 'glasses') for (const z of [-6.3, 6.3]) k.torus(4.6, 0.55, '#d8dcec', { at: [15.4, -0.5, z], rot: [0, PI / 2 - z * 0.05, 0], gloss: 1, n: 20 });
-  if (l.style !== 'bald') k.ball(16.6, 17.6, 15.8, l.hair, { at: [-2.6, 2.6, 0], gloss: 0.35, n: 26 });
+  if (l.style !== 'bald') k.ball(16.6, 17.6, 15.8, l.hair, { at: [-2.6, 2.6, 0], n: 26 });
   switch (l.style) {
     case 'swept':
-      for (const [z, bz, len] of [[-11, -14, 3], [-6, -11, 0], [-1, -4.5, -3.5], [4, 3, -1.5], [9, 11.5, 1]] as const) hair([[0, 18, z * 0.6], [13, 16, z], [17.5, 5 + len, bz], [15.5, -2 + len, bz * 1.12]], 5.4, z === -1 ? 0.12 : 0);
+      for (const [z, bz, len] of [[-11, -14, 3], [-6, -11, 0], [-1, -4.5, -3.5], [4, 3, -1.5], [9, 11.5, 1]] as const) hair([[0, 18, z * 0.6], [13, 16, z], [17.5, 5 + len, bz], [15.5, -2 + len, bz * 1.12]], 5.4, z === -1 ? 0.05 : 0);
       for (const [z, y] of [[-10, 12], [0, 20], [10, 13]] as const) hair([[4, y, z * 0.7], [-9, y + 9, z], [-25, y + 6, z * 1.3]], 6.4);
       for (const [z, y] of [[-12, 0], [-5, -4], [5, -4], [12, 0], [0, 6]] as const) hair([[-6, y + 5, z], [-18, y - 1, z * 1.15], [-26, y - 9, z * 1.2]], 6);
       hair([[4, 8, 13], [6, -2, 16], [4, -11, 15]], 3.4); hair([[4, 8, -13], [6, -2, -16], [4, -11, -15]], 3.4);
@@ -214,7 +214,7 @@ function head(k: Kit, l: FigureLook['look'], soft: boolean): void {
         const a = i * 2.39996;
         const [x, z] = [cos(a) * r, sin(a) * r];
         if (x > 0.35 && y < 0.45) continue;
-        k.ball(7, 7, 7, i % 4 ? l.hair : shade(l.hair, 0.13), { at: [x * 17 - 2.5, y * 18 + 3.5, z * 18], n: 10 });
+        k.ball(7, 7, 7, i % 4 ? l.hair : shade(l.hair, 0.04), { at: [x * 17 - 2.5, y * 18 + 3.5, z * 18], n: 10 });
       }
       break;
     }

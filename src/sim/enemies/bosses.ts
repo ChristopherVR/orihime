@@ -36,8 +36,9 @@ export const BOSSES: Record<BossKind, BossDef> = {
     moves: {
       cut: sweep(145, 1.1, 0.9, { windup: 30, recover: 34, weight: 5, chain: 'back', turn: 0.08 }),
       back: sweep(155, 1.3, 1.1, { windup: 42, recover: 46, weight: 0, pink: true, turn: 0.08 }),
-      lunge: thrust(330, 1.2, { dash: 22 }),
-      shots: volley(3, 0.2, 480, { waves: 2, gap: 14, cooldown: 200 }),
+      lunge: thrust(430, 1.2, { dash: 32 }),
+      shots: volley(5, 0.2, 520, { waves: 2, gap: 14, cooldown: 90, weight: 6 }),
+      rockets: barrage(5, 105, 1.1, { gap: 9, cooldown: 240 }),
       vault: leap(120, 1.2, { height: 190, cooldown: 340, rings: 1 }),
     },
   },
@@ -47,8 +48,10 @@ export const BOSSES: Record<BossKind, BossDef> = {
       bite: sweep(170, 0.8, 1.1, { windup: 34, weight: 5 }),
       lash: sweep(210, 2.6, 0.9, { windup: 48, recover: 56, pink: true, cooldown: 200 }),
       dive: burrow(150, 1.5),
-      spit: volley(7, 0.17, 390, { waves: 1, kind: 'shard' }),
-      spray: radial(16, 2, 300, { phase: 2, cooldown: 420 }),
+      spit: volley(7, 0.15, 520, { waves: 2, gap: 18, kind: 'shard', cooldown: 90 }),
+      spray: radial(20, 3, 360, { cooldown: 300 }),
+      surge: charge(760, 1.3, { cooldown: 300, stun: 90 }),
+      quake: barrage(7, 120, 1, { gap: 7, scatter: 330, phase: 2 }),
     },
   },
   loader: {
@@ -117,6 +120,19 @@ export const BOSSES: Record<BossKind, BossDef> = {
       lance: beams(1, 26, 0.0065, 1.5, { len: 2200, life: 100 }),
       ram: charge(520, 2, { phase: 2, windup: 60, stun: 140 }),
       mines: summon('mine', 4, { cooldown: 700 }),
+    },
+  },
+  // Cloaked until the moment it fires.
+  mirage: {
+    phases: [0.6, 0.3], motion: 'range', keep: 560, opener: { 2: 'field', 3: 'wolf' },
+    onPhase: (w, e) => { if (e.phase === 2) radio(w, 'reefWolf'); },
+    moves: {
+      spread: volley(4, 0.34, 270, { kind: 'torpedo', homing: 0.024, k: 1, pink: false, windup: 44, cooldown: 170, weight: 5 }),
+      vanish: blink(470, { min: 0, cooldown: 260, chain: 'ambush' }),
+      ambush: volley(5, 0.13, 520, { waves: 2, gap: 18, gun: BROADSIDE, k: 0.5, windup: 30, cooldown: 90 }),
+      field: summon('mine', 5, { phase: 2, cooldown: 760 }),
+      lance: beams(1, 24, 0.008, 1.4, { len: 2200, life: 90 }),
+      wolf: radial(22, 3, 270, { phase: 3, gap: 28 }),
     },
   },
   carrion: {

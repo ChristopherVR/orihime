@@ -1,4 +1,4 @@
-import { GUNS, PLAYER, SHIP, WING, swingOf, weaponOf } from './data.ts';
+import { BODY, GUNS, PLAYER, SHIP, SKIFF, STRIDER, WING, swingOf, weaponOf } from './data.ts';
 import type { Derived } from './items.ts';
 import { clamp, normalize } from './math.ts';
 import { Btn, DT, type Craft, type Player, type PlayerInput, type PlayerState, type Profile } from './types.ts';
@@ -23,7 +23,7 @@ export function setState(p: Player, state: PlayerState): void {
   p.t = 0;
 }
 
-const rollOf = (p: Player) => (p.craft === 'ship' ? SHIP.burn : p.craft === 'wing' ? WING.roll : PLAYER.dodge);
+const rollOf = (p: Player) => ({ ship: SHIP.burn, wing: WING.roll, strider: STRIDER.leap, skiff: SKIFF.dash, foot: PLAYER.dodge })[p.craft];
 export const parryOf = (p: Player) => (p.craft === 'ship' ? SHIP.screen : PLAYER.parry);
 
 export const isInvulnerable = (p: Player) =>
@@ -61,6 +61,7 @@ function startQueued(p: Player, input: PlayerInput, allowed: number): boolean {
     if (q === Btn.Dodge) {
       if (mx || my) [p.dx, p.dy] = [mx, my];
       spend(p, rollOf(p).stamina * p.d.roll);
+      p.swing++;
       setState(p, 'dodge');
     } else if (q === Btn.Parry) {
       spend(p, parryOf(p).stamina);
@@ -207,10 +208,10 @@ function pull(p: Player, input: PlayerInput): void {
   startQueued(p, input, ALL);
 }
 
-/** Ships and fighters: thrust, drift, and guns that fire while held. */
+/** Ships, fighters, striders and skiffs: thrust, drift, and guns that fire while held. */
 function stepCraft(p: Player, input: PlayerInput, env: Env): void {
   const ship = p.craft === 'ship';
-  const c = ship ? SHIP : WING;
+  const c = ship ? SHIP : p.craft === 'strider' ? STRIDER : p.craft === 'skiff' ? SKIFF : WING;
   const [mx, my] = normalize(input.mx, input.my);
   const throttle = Math.min(1, Math.hypot(input.mx, input.my));
   const [ax, ay] = normalize(input.ax, input.ay);
@@ -261,6 +262,9 @@ function stepCraft(p: Player, input: PlayerInput, env: Env): void {
       thrust = 0.5;
       if (p.t >= PLAYER.hurt.ticks) setState(p, 'free');
       break;
+    case 'down':
+      thrust = 0.1;
+      break;
     case 'held':
       thrust = 0;
       if (p.t >= PLAYER.held.ticks) setState(p, 'free');
@@ -277,10 +281,10 @@ function stepCraft(p: Player, input: PlayerInput, env: Env): void {
   if (guns) {
     if (input.buttons & (Btn.Attack | Btn.Shoot) && p.cool === 0) {
       p.fire = 1;
-      p.cool = ship ? SHIP.battery.cool : WING.guns.cool;
+      p.cool = c === SHIP ? SHIP.battery.cool : (c as typeof WING).guns.cool;
     } else if (input.buttons & Btn.Heavy && p.cool2 === 0) {
       p.fire = 2;
-      p.cool2 = ship ? SHIP.missiles.cool : WING.torpedo.cool;
+      p.cool2 = ship ? SHIP.missiles.cool : p.craft === 'strider' ? STRIDER.rockets.cool : p.craft === 'skiff' ? SKIFF.charge.cool : WING.torpedo.cool;
     }
   }
   if (thrust) {
@@ -299,6 +303,7 @@ function stepCraft(p: Player, input: PlayerInput, env: Env): void {
     }
   }
   p.moving = throttle > 0.1;
-  move(p, env, p.vx, p.vy, ship ? 70 : WING.radius);
+  // Doorways were cut for people: a Strider ducks a little.
+  move(p, env, p.vx, p.vy, p.craft === 'strider' ? 27 : BODY[p.craft]);
   p.heat = clamp(p.heat - 20 * DT, 0, 100);
 }

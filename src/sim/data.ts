@@ -1,5 +1,5 @@
 import type { GunKind, WeaponKind } from './items.ts';
-import type { BossKind, EnemyKind, Player, ShotKind } from './types.ts';
+import type { BossKind, Craft, EnemyKind, Player, ShotKind } from './types.ts';
 
 /** All durations are ticks (60 per second), all distances are world units. */
 export interface Swing {
@@ -94,6 +94,29 @@ export const WING = {
   relaunch: 7 * 60,
 } as const;
 
+/** Powered armor. Slow, heavy, and it lands on things. */
+export const STRIDER = {
+  radius: 34, accel: 3400, drag: 0.82,
+  guns: { cool: 8, damage: 8, speed: 1000, life: 46 },
+  rockets: { cool: 200, count: 5, damage: 24, speed: 480, life: 120 },
+  leap: { ticks: 34, iframes: 24, speed: 560, stamina: 30 },
+  stomp: { radius: 165, damage: 42, poise: 40 },
+} as const;
+/** Sand skiff. Never quite stops; the bow is a weapon. */
+export const SKIFF = {
+  radius: 25, accel: 1500, drag: 0.975,
+  guns: { cool: 9, damage: 7, speed: 1300, life: 44 },
+  charge: { cool: 130, damage: 50, radius: 200 },
+  dash: { ticks: 30, iframes: 16, speed: 900, stamina: 22 },
+  ram: { damage: 40, poise: 26 },
+} as const;
+export const BODY: Record<Craft, number> = { foot: PLAYER.radius, ship: 70, wing: WING.radius, strider: STRIDER.radius, skiff: SKIFF.radius };
+export const onGround = (c: Craft) => c !== 'ship' && c !== 'wing';
+/** Stealth missions: how long being looked at takes to become being seen, and what a knife in the back is worth. */
+export const STEALTH = { notice: 42, cone: 0.6, close: 110, tiptoe: 46, knife: 6, shout: 620 } as const;
+/** Where it is dark, the hollow crew can only be hurt while somebody's lamp is on them. */
+export const LAMP = { reach: 470, half: 0.5, close: 85 } as const;
+
 export const weaponOf = (p: Player) => WEAPONS[p.d.weapon];
 export const swingOf = (p: Player): Swing => {
   const w = weaponOf(p);
@@ -141,13 +164,14 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   turret: foe('Battery', 170, 999, 30, 0, 1700, 15, 20, { heavy: true }),
 
   walker: foe('Bulwark Walker', 1820, 85, 58, 105, 900, 40, 70, { boss: 'mini', heavy: true, title: 'Wearing half a building' }),
-  warden: foe('Relay Warden', 830, 60, 32, 150, 900, 27, 45, { boss: 'mini', title: 'One of two' }),
-  burrower: foe('The Burrower', 2160, 80, 54, 120, 900, 41, 75, { boss: 'mini', heavy: true, title: 'It listens for footsteps' }),
+  warden: foe('Relay Warden', 2050, 90, 32, 225, 900, 46, 45, { boss: 'mini', title: 'One of two' }),
+  burrower: foe('The Burrower', 4900, 115, 54, 260, 900, 74, 75, { boss: 'mini', heavy: true, title: 'It listens for footsteps' }),
   loader: foe('Dock Loader Nine', 1470, 110, 60, 85, 900, 36, 80, { boss: 'mini', heavy: true, title: 'Still on shift' }),
   tessaly: foe('Commander Tessaly Vane', 2660, 90, 28, 170, 1200, 35, 220, { boss: 'boss', title: 'Warden of the Nightforge' }),
   sovereign: foe('The Glass Sovereign', 2180, 110, 76, 90, 1200, 29, 260, { boss: 'boss', heavy: true, title: 'Mother of the pale sands' }),
   baron: foe('Baron Pincushion', 3020, 100, 78, 135, 1200, 31, 300, { boss: 'boss', heavy: true, title: 'Somebody\'s old enemy' }),
   picket: foe('Picket Cruiser Harrow', 5850, 120, 40, 95, 2200, 43, 110, { half: 125, boss: 'mini', heavy: true, title: 'First of the line' }),
+  mirage: foe('Hunter Mirage', 6400, 150, 38, 130, 2600, 52, 170, { half: 120, boss: 'mini', heavy: true, title: 'You have been in its sights for an hour' }),
   carrion: foe('Dreadnought Carrion', 2510, 200, 64, 55, 3000, 24, 320, { half: 210, boss: 'boss', heavy: true, title: 'She broke the fleet at Saturn' }),
   leviathan: foe('The Choir', 6050, 180, 95, 95, 3000, 43, 320, { boss: 'boss', heavy: true, title: 'It thought there might be another' }),
   noctuary: foe('Flagship Noctuary', 5670, 210, 56, 100, 3000, 22, 480, { half: 190, boss: 'boss', heavy: true, title: 'General Corvane, Rim Fleet' }),

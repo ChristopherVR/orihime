@@ -293,6 +293,14 @@ export const VESSELS: Partial<Record<EnemyKind, () => Craft3>> = {
     for (let i = 0; i < 7; i++) { const a = (i / 7) * PI * 2; k.lock([[cos(a) * 9, -2, sin(a) * 9], [cos(a) * 13 - 9, -14, sin(a) * 13], [cos(a) * 9 - 24, -22, sin(a) * 9]], 2.6, '#ff9ae0'); }
   }, (b, t) => { b.position.y = sin(t * 3) * 6; b.scale.set(1 + sin(t * 6) * 0.08, 1 - sin(t * 6) * 0.1, 1 + sin(t * 6) * 0.08); }),
   picket: () => warship('picket', 146, 37, { guns: [[4, 34, 0], [40, 29, 0], [74, 22, 0]], tower: 0.75 }),
+  // A hunter: long, low, no tower, and a grin full of torpedo tubes.
+  mirage: () => warship('mirage', 142, 34, {
+    shell: '#2f6a72', belly: '#143440', brass: '#a8f0d0', eye: '#8affd0', jet: '#6affe0', guns: [], tower: 0.22, fins: 1.7, extra: (k) => {
+      for (let i = 0; i < 4; i++) k.tube(6, 6, 18, '#0a1c24', { at: [104 - i * 9, -8 - i * 2, 14 + i * 4], rot: [0, 0, -PI / 2], mirror: true }).ball(3.4, 3.4, 3.4, '#ff8a5a', { at: [114 - i * 9, -8 - i * 2, 14 + i * 4], glow: 2, mirror: true, n: 8 });
+      k.lock([[-20, 30, 0], [-70, 66, 0], [-150, 78, 0]], 9, '#2f6a72', { flat: 0.3 });
+      k.ball(9, 7, 9, '#8affd0', { at: [70, 22, 0], glow: 2.2, n: 14 });
+    },
+  }),
   carrion: () => warship('carrion', 236, 66, {
     guns: [], tower: 0.7, fins: 0.9, extra: (k) => {
       // A dreadnought that eats: ribs, a row of teeth under the beak, and one great eye

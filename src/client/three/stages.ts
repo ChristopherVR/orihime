@@ -178,13 +178,13 @@ export class FilmSet {
 
 // ---------------------------------------------------------------- shared pieces
 
-const space = (theme: 'luna' | 'storm' | 'nebula' | 'rim' | 'comet' | 'ship' = 'ship') => skyTexture(theme);
+const space = (theme: 'reef' | 'luna' | 'storm' | 'nebula' | 'rim' | 'comet' | 'ship' = 'ship') => skyTexture(theme);
 const starry = (s: FilmSet) => s.light('#fff2dc', 2.1, '#8fa8ff', '#4a3a7a', 1.1, [-0.5, 0.8, 0.7], { rim: '#9fc4ff', shade: '#1a1a6a' });
 const FRONT = -PI / 2;
 
 /** The Orihime's bridge, seen from the forward windows. */
 function bridge(s: FilmSet): void {
-  s.light('#ffe8c8', 1.55, '#7a9aff', '#3a2a6a', 1.05, [-0.5, 0.9, 0.7], { rim: '#8fc8ff', shade: '#1a2a7a' }).floor('#39427a');
+  s.light('#ffe8c8', 1.9, '#9ab0ff', '#5a4a8a', 1.35, [-0.35, 0.55, 1], { rim: '#8fc8ff', shade: '#1a2a7a' }).floor('#39427a');
   s.scene.background = new THREE.Color('#10143a');
   s.make('bridgeback', (k) => {
     k.box(900, 320, 20, '#d8d4c8', { at: [0, 160, -260], r: 0 });
@@ -220,10 +220,10 @@ function closeup(s: FilmSet, on: CastId): void {
   const short = on === 'pip' ? 0.72 : 1;
   s.actor(on, 0, 0, FRONT + 0.36, 'idle');
   if (holo) { s.glow('#6ad0ff', 420, 0.35, 0, 110, -60, 0.06); s.drift(70, [260, 220, 160], 4, '#bff0ff', [0, 14, 0], 110); }
-  s.cam([10, 113 * short, 190], [-4, 115 * short, 158], [3, 112 * short, 0], [2, 113 * short, 0], 27);
+  s.cam([10, 117 * short, 190], [-4, 118 * short, 158], [3, 112 * short, 0], [2, 113 * short, 0], 21);
 }
 
-const iceBlock = (k: Kit) => k.add(new THREE.DodecahedronGeometry(60, 0).scale(1, 0.7, 0.9).toNonIndexed(), '#cfe4f6', { gloss: 0.7 });
+const iceBlock = (k: Kit) => k.add(new THREE.DodecahedronGeometry(60, 0).scale(1, 0.7, 0.9), '#cfe4f6', { gloss: 0.7 });
 
 type Build = (s: FilmSet, on: CastId | undefined) => void;
 export const SETS: Record<ShotArt, Build> = {
@@ -248,7 +248,7 @@ export const SETS: Record<ShotArt, Build> = {
   },
   harbor: (s, on) => SETS.shipIce(s, on),
   council: (s) => {
-    s.light('#8fc8ff', 1.1, '#5a7ac8', '#1a1030', 0.95, [0.2, 1, 0.3], { rim: '#8fe0ff', shade: '#0a1a4a' }).floor('#232a44');
+    s.light('#c8e4ff', 1.6, '#7a9ae8', '#2a2a5a', 1.2, [-0.2, 0.5, 1], { rim: '#8fe0ff', shade: '#0a1a4a' }).floor('#232a44');
     s.scene.background = new THREE.Color('#0c1020');
     s.make('table', (k) => { k.lathe([[120, 0], [40, 14], [40, 52], [190, 60], [196, 70], [0, 72]], '#3a4468', { gloss: 0.5, n: 40 }).torus(186, 3, '#6fd8ff', { at: [0, 72, 0], rot: [PI / 2, 0, 0], glow: 1.7, n: 60 }); });
     const earth = s.make('holo', (k) => { k.ball(44, 44, 44, '#5ab8e8', { glow: 0.75, n: 26 }); for (let i = 0; i < 5; i++) k.torus(48 + i * 3, 0.8, '#ff8a5a', { rot: [i, i * 2, 0], glow: 1.7 }); }, 0, 142, 0);
@@ -262,7 +262,7 @@ export const SETS: Record<ShotArt, Build> = {
     s.cam([-60, 190, 640], [40, 170, 560], [0, 105, -60]);
   },
   capsule: (s) => {
-    s.light('#9fdcff', 1.2, '#6a90e0', '#1a1038', 1, [0, 1, 0.5], { rim: '#a8f0ff', shade: '#0a1a5a' }).floor('#2a3154');
+    s.light('#c8ecff', 1.7, '#7aa0f0', '#2a2a5a', 1.2, [0, 0.5, 1], { rim: '#a8f0ff', shade: '#0a1a5a' }).floor('#2a3154');
     s.scene.background = new THREE.Color('#0c1024');
     s.make('plinth', (k) => k.lathe([[120, 0], [100, 14], [62, 26], [56, 60], [70, 68], [0, 68]], '#4a5684', { gloss: 0.5, n: 8 }));
     const egg = s.make('egg', (k) => { k.ball(36, 58, 36, '#e8dcc4', { gloss: 1, n: 30 }).torus(37, 3, '#ffd98a', { rot: [PI / 2, 0, 0], glow: 1.6 }); for (let i = 0; i < 6; i++) { const a = (i / 6) * PI * 2; k.lock([[cos(a) * 12, 56, sin(a) * 12], [cos(a) * 40, 10, sin(a) * 40], [cos(a) * 16, -52, sin(a) * 16]], 2.6, '#8fe6ff', { glow: 1.7, tip: 1 }); } }, 0, 146, 0);
@@ -295,8 +295,8 @@ export const SETS: Record<ShotArt, Build> = {
       ship.children[0]!.rotation.z = 0.32 + sin(b.t * 30) * 0.004;
       bits.forEach((q) => { q.g.position.set(cos(q.a) * (q.r + q.v * u), max(-50, -60 + q.up * u - 190 * u * u), sin(q.a) * (q.r + q.v * u)); q.g.rotation.set(u * q.v * 0.012, u, 0); });
     });
-    s.puffs(26, (q) => [(q() - 0.5) * 760, -50, (q() - 0.5) * 420 + 40], 320, '#ffffff', 90, 2.4);
-    s.puffs(12, (q) => [(q() - 0.5) * 420, -40, (q() - 0.5) * 220], 240, '#ffcfa0', 150, 1.6);
+    s.puffs(20, (q) => [(q() - 0.5) * 900, -90, (q() - 0.5) * 420 - 120], 230, '#a8bede', 60, 2.4);
+    s.puffs(8, (q) => [(q() - 0.5) * 420 - 160, -80, -150 - q() * 100], 200, '#e8b090', 100, 1.8);
     s.drift(140, [1600, 900, 900], 10, '#f0f8ff', [30, -60, 0], 200);
     s.cam([-560, 10, 900], [-440, 120, 980], [20, 60, 0], [70, 210, 0], 34);
   },
@@ -362,7 +362,7 @@ export const SETS: Record<ShotArt, Build> = {
     s.cam([140, 90, 760], [30, 40, 560], [0, 0, -200], [0, 0, -700], 42);
   },
   throne: (s) => {
-    s.light('#ffb070', 1.35, '#a04a8a', '#2a0a2a', 0.9, [0.3, 0.9, 0.6], { rim: '#ff8a5a', shade: '#4a0a3a', reach: 900 }).floor('#3a1830');
+    s.light('#ffc090', 1.7, '#b05a9a', '#4a1a3a', 1.1, [0.3, 0.5, 1], { rim: '#ff8a5a', shade: '#4a0a3a', reach: 900 }).floor('#3a1830');
     s.scene.background = new THREE.Color('#14060f');
     s.scene.fog = new THREE.Fog('#14060f', 700, 2000);
     s.make('throne', (k) => { for (let i = 0; i < 5; i++) k.box(420 - i * 62, 20, 330 - i * 44, i % 2 ? '#4a1c3a' : '#5a2444', { at: [0, 10 + i * 20, -60], r: 2 }); k.box(90, 34, 70, '#6a1c34', { at: [0, 117, -90], r: 6 }); k.slab([[-54, 0], [-70, 190], [-30, 300], [0, 380], [30, 300], [70, 190], [54, 0]], 18, '#d9b45a', { at: [0, 100, -130], gloss: 0.8, bevel: 4 }); k.slab([[-40, 6], [-52, 180], [0, 330], [52, 180], [40, 6]], 22, '#6a1c34', { at: [0, 106, -128] }); for (const z of [-1, 1]) k.box(16, 40, 66, '#d9b45a', { at: [z * 50, 140, -84], gloss: 0.8 }); });
@@ -505,6 +505,21 @@ export const SETS: Record<ShotArt, Build> = {
     s.drift(160, [2200, 1000, 900], 7, '#dfe8ff', [-90, 0, 40]);
     s.cam([130, 30, 780], [70, 60, 700], [0, 24, 0], [0, 20, 0]);
     s.title = true;
+  },
+  reef: (s) => {
+    s.light('#d8ffe0', 1.6, '#6ac8b8', '#0a3a4a', 1, [0.6, 0.7, 0.2], { rim: '#a8ffd8', shade: '#04304a', reach: 1500 }).backdrop(space('reef'));
+    const dead = ['destroyer', 'carrier', 'picket', 'noctuary'] as const;
+    for (let i = 0; i < 9; i++) {
+      const g = s.craft(VESSELS[dead[i % 4]!]!(), (i - 4) * 210 + (i % 2) * 60, ((i * 71) % 330) - 190, -120 - (i % 4) * 260, i * 1.3, 0.8 + (i % 3) * 0.35, { limp: true, thrust: 0 });
+      g.rotation.x = 0.5 * sin(i * 2.7);
+      g.traverse((o) => { if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshToonMaterial) o.material.color.set('#4a7a80'); });
+      s.tick((b) => void (g.rotation.z = 0.35 * sin(i * 4) + b.t * 0.014));
+    }
+    for (let i = 0; i < 8; i++) { const g = s.add(wreck(i), (i - 4) * 170, ((i * 97) % 300) - 180, 160 - (i % 3) * 90, i, 0.6); s.tick((b) => void (g.rotation.y = i + b.t * 0.07)); }
+    const ship = s.craft(orihime(), 0, 0, 0, 0.3, 0.85, { thrust: 0.4 });
+    s.tick((b) => void ship.position.set(-150 + b.t * 8, -30, 120));
+    s.drift(140, [1700, 900, 900], 7, '#a8ffe0', [-8, 5, 0]);
+    s.cam([-260, 60, 940], [-80, 40, 820], [20, 0, 0]);
   },
   mess: (s) => {
     s.light('#ffd8a0', 1.7, '#8a9af0', '#4a2a5a', 1.1, [-0.2, 1, 0.5], { rim: '#ffe0b0', shade: '#2a1a6a', warm: '#ffd8a0' }).floor('#8a6a5a');

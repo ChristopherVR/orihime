@@ -1,5 +1,5 @@
 import { cleanCampaign, cleanProfile } from '../src/net/protocol.ts';
-import { ENEMIES, isBoss } from '../src/sim/data.ts';
+import { ENEMIES, isBoss, onGround } from '../src/sim/data.ts';
 import { BOSSES } from '../src/sim/enemies/bosses.ts';
 import { angleDiff, dist, normalize, segmentDistance } from '../src/sim/math.ts';
 import { isStanding } from '../src/sim/player.ts';
@@ -167,12 +167,19 @@ export function bot(w: World, skill: number, rand: () => number) {
       const safe = ['recover', 'stagger', 'roar', 'wake', 'sleep'].includes(e.state);
       if (p.hp < p.d.maxHp * 0.42 && p.flasks > 0 && (safe || d > 380)) return { buttons: tap(Btn.Heal) };
       if (!foot) {
-        const keep = p.craft === 'ship' ? 520 : 330;
+        const keep = { ship: 520, wing: 330, strider: 230, skiff: 280, foot: 0 }[p.craft];
+        if (onGround(p.craft) && w.active < 0) {
+          const way = route(w, p.x, p.y, e.x, e.y);
+          if (way && (way[0] !== e.x || way[1] !== e.y)) {
+            const [mx, my] = normalize(way[0] - p.x, way[1] - p.y);
+            return nudge(p, { mx, my, ax, ay, buttons: Btn.Attack });
+          }
+        }
         const m = d > keep + 60 ? { mx: ax, my: ay } : d < keep - 80 ? { mx: -ax, my: -ay } : { mx: 0, my: Math.sin(w.tick / 40 + p.id) };
         // Lead the target a little.
         const lead = d / 980;
         const [bx, by] = normalize(e.x + e.vx * lead - p.x, e.y + e.vy * lead - p.y);
-        const big = isBoss(e.kind) && p.meter >= 100 && e.state !== 'charge' as string && d < 1500;
+        const big = isBoss(e.kind) && p.meter >= (p.craft === 'ship' ? 100 : 50) && e.state !== 'charge' as string && d < 1500;
         return { ...m, ax: bx, ay: by, buttons: big && p.state === 'free' ? tap(Btn.Special) : p.cool2 === 0 ? Btn.Heavy : Btn.Attack };
       }
       if (p.meter >= 50 && isBoss(e.kind) && d < 260) return { ax, ay, buttons: tap(Btn.Special) };

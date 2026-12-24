@@ -18,6 +18,8 @@ export class Studio {
     const scene = new THREE.Scene();
     const lights = new Lights(260);
     lights.set('#fff2dc', 1.9, '#a8b8ff', '#6a4a7a', 1.25, [-0.35, 0.8, 0.9]);
+    // A photographer's flash: hair must not throw bars across the face.
+    lights.sun.castShadow = false;
     scene.add(lights.root, what);
     const cam = new THREE.PerspectiveCamera(fov, w / h, 5, 4000);
     cam.position.set(...eye);

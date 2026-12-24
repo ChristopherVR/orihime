@@ -4,7 +4,7 @@ import type { CastId } from './cast.ts';
 export type ShotArt =
   | 'sunDim' | 'earthIce' | 'harbor' | 'council' | 'capsule' | 'shipIce' | 'launch' | 'bridge' | 'closeup' | 'flyby' | 'cannon'
   | 'fire' | 'stitch' | 'throne' | 'enemyBridge' | 'enemyFleet' | 'forge' | 'forgeFall' | 'sunrise' | 'desert' | 'choir' | 'galaxy'
-  | 'crossing' | 'grave' | 'box' | 'derelict' | 'vault' | 'title' | 'mess';
+  | 'crossing' | 'grave' | 'box' | 'derelict' | 'vault' | 'title' | 'mess' | 'reef';
 
 export interface Line {
   who: CastId;
@@ -128,7 +128,7 @@ export const SCENES = {
   forgeIn: {
     music: 'menace',
     shots: [
-      { art: 'forge', move: IN, lines: [
+      { art: 'forge', move: IN, caption: '383 days left', lines: [
         say('mira', 'There it is. The Nightforge. Every thread of the Pall is spun right there, in Pluto\'s shadow.'),
         say('maro', 'Our guns cannot reach it through that shield. Somebody has to go and knock.'),
         say('kaito', 'I will go.'),
@@ -150,10 +150,32 @@ export const SCENES = {
       { art: 'stitch', hold: 4, move: IN, lines: [say('mira', 'Folding space in three. Two. One. Pull the thread!')] },
     ],
   },
+  reefIn: {
+    music: 'menace',
+    shots: [
+      { art: 'flyby', move: PAN, caption: '371 days left', lines: [
+        say('mira', 'We came out of the fold forty light years short. The drive is sulking, and I do not blame it.'),
+        say('juno', 'Captain, there is something out here. There are a lot of somethings.')] },
+      { art: 'reef', move: IN, lines: [
+        say('kaito', 'Ships. Hundreds of ships, from a dozen worlds. And every one of them was hit from behind.'),
+        say('maro', 'Then something here is very good at waiting. Action stations. And let us all keep our voices down.')] },
+    ],
+  },
+  reefOut: {
+    music: 'lament',
+    shots: [
+      { art: 'reef', move: OUT, lines: [
+        say('juno', 'One crew. It was one crew, alone out here, all this time.'),
+        say('maro', 'Somebody ordered them to wait, and then forgot them. Log the names of the dead. Theirs too.')] },
+      { art: 'bridge', move: IN, lines: [
+        say('mira', 'The drive is awake, but its lens is cracked. We will not make another stitch without new crystal.'),
+        say('reyes', 'There is a desert world close by that glitters from orbit. I would start there.')] },
+    ],
+  },
   glassIn: {
     music: 'wonder',
     shots: [
-      { art: 'desert', move: PAN, lines: [
+      { art: 'desert', move: PAN, caption: '352 days left', lines: [
         say('juno', 'Another sun. We are standing under another sun.'),
         say('reyes', 'The drive needs lens crystal, and that desert is made of it. So is whatever is moving under the sand.')] },
       { art: 'mess', move: IN, lines: [
@@ -176,7 +198,7 @@ export const SCENES = {
   choirIn: {
     music: 'choir',
     shots: [
-      { art: 'choir', move: IN, lines: [
+      { art: 'choir', move: IN, caption: '330 days left', lines: [
         say('pip', 'The nebula is singing. I do not have a setting for that.'),
         say('juno', 'I have lost two buoys in there. They did not break. They just stopped answering.'),
         say('maro', 'It is the only road to the Rim. Quietly, then. Rig for silent running.')] },
@@ -196,7 +218,7 @@ export const SCENES = {
   gateIn: {
     music: 'menace',
     shots: [
-      { art: 'enemyFleet', move: IN, lines: [
+      { art: 'enemyFleet', move: IN, caption: '309 days left', lines: [
         say('corvane', 'Captain of the Orihime. I am Corvane. Behind me is the last star of your galaxy. I am ordered to see you never pass it.'),
         say('maro', 'General. I have a sun to fetch. Will you stand aside?'),
         say('corvane', 'I cannot. I think you knew that.'),

@@ -133,7 +133,7 @@ if (sheet === 'film') {
   const c = page.getContext('2d')!;
   all.forEach(([id, i], n) => {
     cinema.peek(id as never, i, Number(q.get('t') ?? 2.2));
-    c.drawImage(screen.gl.domElement, (n % 3) * 533, Math.floor(n / 3) * 300, 530, 297);
+    c.drawImage(screen.gl.domElement, (n % 3) * 533, Math.floor(n / 3) * 250, 444, 248);
   });
   document.body.replaceChildren(page);
 } else if (sheet === 'busts') {

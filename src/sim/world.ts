@@ -1,5 +1,5 @@
-import { damageEnemy, emit, free, radio, random, resolvePlayer, scale, setEnemy, stepHazard, stepPending, stepShot, isTargetable } from './combat.ts';
-import { ENEMIES, PLAYER, isBoss } from './data.ts';
+import { alarm, damageEnemy, emit, free, radio, random, resolvePlayer, scale, setEnemy, stepHazard, stepPending, stepShot, isTargetable } from './combat.ts';
+import { ENEMIES, PLAYER, STEALTH, isBoss, onGround } from './data.ts';
 import { DIFFICULTIES } from './difficulty.ts';
 import { stepBoss, snareBoss } from './enemies/bosses.ts';
 import { stepGrunt } from './enemies/grunts.ts';
@@ -10,7 +10,7 @@ import {
 } from './items.ts';
 import { dist, segmentDistance } from './math.ts';
 import { createPlayer, isStanding, setState, stepPlayer } from './player.ts';
-import { ACT_END, STAGES, unlocked, type StageId } from './stages.ts';
+import { ACT_END, STAGES, lightAt, unlocked, type StageId } from './stages.ts';
 import type { SceneId } from '../story/scenes.ts';
 import { Btn, MAX_PLAYERS, type BossKind, type Campaign, type Craft, type Enemy, type EnemyKind, type Player, type PlayerInput, type Profile, type ShipPart, type Stat, type World } from './types.ts';
 import { confine, envOf, inside, type Env } from './zone.ts';
@@ -49,7 +49,7 @@ onSpawn((w, k, x, y, room) => {
   emit(w, { e: 'warp', x, y });
 });
 
-function spawnGroup(w: World, list: (typeof STAGES)[StageId]['roam'], room: number): void {
+function spawnGroup(w: World, list: (typeof STAGES)[StageId]['roam'], room: number, quiet = false): void {
   for (const g of list) {
     const boss = isBoss(g.k);
     const n = (g.n ?? 1) + (!boss && random(w) < scale(w).extra ? 1 : 0);
@@ -57,7 +57,8 @@ function spawnGroup(w: World, list: (typeof STAGES)[StageId]['roam'], room: numb
       const a = i * 2.4;
       const gap = ENEMIES[g.k].radius * 1.5 * Math.sqrt(i);
       const e = spawnEnemy(w, g.k, g.x + Math.cos(a) * gap, g.y + Math.sin(a) * gap, room, !!g.elite);
-      if (room < 0) continue;
+      if (STAGES[w.stage].rule === 'stealth') e.pause = 0;
+      if (room < 0 || quiet) continue;
       if (boss) {
         setEnemy(e, 'wake');
         emit(w, { e: 'boss', kind: g.k as BossKind });
@@ -72,7 +73,12 @@ function spawnGroup(w: World, list: (typeof STAGES)[StageId]['roam'], room: numb
   }
 }
 
-const craftFor = (w: World, p: Player): Craft => (STAGES[w.stage].mode !== 'space' ? 'foot' : p.id === w.helm ? 'ship' : 'wing');
+function craftFor(w: World, p: Player): Craft {
+  const st = STAGES[w.stage];
+  if (st.mode === 'space') return p.id === w.helm ? 'ship' : 'wing';
+  // A little slack at the edge, so nobody flickers in and out of the saddle.
+  return st.ride && (!st.ride.where || st.ride.where.some((s) => inside(s, p.x, p.y, p.craft === st.ride!.craft ? -30 : 30))) ? st.ride.craft : 'foot';
+}
 
 /** Recalculate a player's numbers after gear, stats or craft change. */
 export function refit(w: World, p: Player, heal = false): void {
@@ -88,7 +94,8 @@ function place(w: World, p: Player): void {
   const spot = w.lamp >= 0 ? stage.lamps[w.lamp]! : stage.start;
   const space = stage.mode === 'space';
   const k = [0, 1, -1, 2][p.slot % 4]!;
-  const [x, y] = space ? [spot.x + (p.craft === 'ship' ? 0 : 90), spot.y + (p.craft === 'ship' ? 0 : k * 110)] : [spot.x + k * 62, spot.y + 62];
+  const wide = p.craft === 'foot' ? 1 : 1.5;
+  const [x, y] = space ? [spot.x + (p.craft === 'ship' ? 0 : 90), spot.y + (p.craft === 'ship' ? 0 : k * 110)] : [spot.x + k * 62 * wide, spot.y + 62];
   [p.x, p.y] = confine(envOf(w), x, y, 24, null);
   Object.assign(p, { vx: 0, vy: 0, kx: 0, ky: 0, room: -1, heat: 0, jam: false, cool: 0, cool2: 0, revive: 0, pending: null, iframes: 40, dx: space ? 1 : 0, dy: space ? 0 : -1 });
   setState(p, 'free');
@@ -106,15 +113,23 @@ function populate(w: World): void {
   spawnGroup(w, STAGES[w.stage].roam, -1);
 }
 
+/** Put somebody at the start (or last beacon) in whatever they should be driving there. */
+function settle(w: World, p: Player): void {
+  p.craft = 'foot';
+  if (STAGES[w.stage].mode === 'space') p.craft = craftFor(w, p);
+  place(w, p);
+  p.craft = craftFor(w, p);
+  refit(w, p, true);
+  place(w, p);
+}
+
 export function loadStage(w: World, id: StageId): void {
-  Object.assign(w, { stage: id, done: 0, open: 0, active: -1, wave: 0, chests: 0, lamp: -1, complete: false, wipe: 0, said: [], pickups: [] });
+  Object.assign(w, { stage: id, alarm: false, done: 0, open: 0, active: -1, wave: 0, chests: 0, lamp: -1, complete: false, wipe: 0, said: [], pickups: [] });
   takeHelm(w);
   populate(w);
   for (const p of w.players) {
-    p.craft = craftFor(w, p);
-    refit(w, p, true);
+    settle(w, p);
     if (p.craft !== 'ship') p.meter = Math.min(p.meter, 50);
-    place(w, p);
   }
   const hello = STAGES[id].hello;
   if (hello) radio(w, hello);
@@ -141,7 +156,7 @@ function stepScene(w: World): void {
 export function createWorld(seed: number, campaign: Campaign): World {
   const w: World = {
     tick: 0, rng: seed | 0, nextId: 1, campaign: clone(campaign), stage: 'harbor', done: 0, open: 0, active: -1,
-    players: [], enemies: [], shots: [], hazards: [], pickups: [], chests: 0, lamp: -1, wave: 0, helm: 0,
+    players: [], enemies: [], shots: [], hazards: [], pickups: [], chests: 0, lamp: -1, wave: 0, alarm: false, helm: 0,
     scene: null, complete: false, wipe: 0, said: [], bags: new Map(), dirty: new Set(), events: [],
   };
   if (unlocked(w.campaign, 'orihime')) loadStage(w, 'orihime');
@@ -159,9 +174,7 @@ export function addPlayer(w: World, profile: Profile): Player | null {
   const p = createPlayer(id, slot, profile, derive(profile.hero, profile.stats, profile.bag, 'foot', w.campaign), 'foot');
   w.players.push(p);
   takeHelm(w);
-  p.craft = craftFor(w, p);
-  refit(w, p, true);
-  place(w, p);
+  settle(w, p);
   return p;
 }
 
@@ -352,13 +365,14 @@ function stepTouch(w: World, p: Player, before: number, input: PlayerInput): voi
     if (w.open & (1 << i)) return;
     const d = dist(s.x, s.y, p.x, p.y);
     if (d < 420 && s.radio) radio(w, s.radio);
-    if (p.craft === 'foot' ? !(swinging && d < 135) : d > 210) return;
+    const reached = p.craft === 'foot' ? swinging && d < 135 : p.craft === 'strider' ? (p.fire > 0 && d < 300) || (p.state === 'dodge' && d < 150) : d < (p.craft === 'skiff' ? 110 : 210);
+    if (!reached) return;
     w.open |= 1 << i;
     emit(w, { e: 'open', x: s.x, y: s.y });
   });
   if (!isStanding(p)) return;
   stage.chests.forEach((c, i) => {
-    if (w.chests & (1 << i) || dist(c.x, c.y, p.x, p.y) > (p.craft === 'foot' ? 62 : 130)) return;
+    if (w.chests & (1 << i) || dist(c.x, c.y, p.x, p.y) > (onGround(p.craft) ? (p.craft === 'foot' ? 62 : 80) : 130)) return;
     w.chests |= 1 << i;
     emit(w, { e: 'chest', x: c.x, y: c.y });
     lootAll(w, 99, c.tier);
@@ -374,7 +388,7 @@ export function* tautThreads(players: Player[]): Generator<[Player, Player]> {
   for (let i = 0; i < players.length; i++) {
     for (let j = i + 1; j < players.length; j++) {
       const [a, b] = [players[i]!, players[j]!];
-      const reach = PLAYER.thread.range * (a.d.perks.includes('longline') || b.d.perks.includes('longline') ? 1.4 : 1) * (a.craft === 'foot' ? 1 : 1.7);
+      const reach = PLAYER.thread.range * (a.d.perks.includes('longline') || b.d.perks.includes('longline') ? 1.4 : 1) * (onGround(a.craft) ? 1 : 1.7);
       if (a.state === 'thread' && b.state === 'thread' && dist(a.x, a.y, b.x, b.y) <= reach) yield [a, b];
     }
   }
@@ -429,7 +443,28 @@ function raise(w: World, p: Player, k: number): void {
 
 function startWave(w: World): void {
   const room = STAGES[w.stage].rooms[w.active]!;
-  spawnGroup(w, room.waves[w.wave]!, w.active);
+  spawnGroup(w, room.waves[w.wave]!, w.active, w.wave === 0 && !!room.quiet);
+}
+
+/** Searchlights, and climbing in or out of whatever this mission is fought in. */
+function stepRules(w: World): void {
+  const st = STAGES[w.stage];
+  for (const l of st.lights ?? []) {
+    const [x, y] = lightAt(l, w.tick);
+    if (w.players.some((p) => isStanding(p) && p.state !== 'dodge' && dist(p.x, p.y, x, y) < l.r)) alarm(w, x, y, STEALTH.shout);
+  }
+  if (!st.ride?.where) return;
+  for (const p of w.players) {
+    const craft = craftFor(w, p);
+    if (craft === p.craft || (p.state !== 'free' && p.state !== 'hurt')) continue;
+    const k = p.hp / p.d.maxHp;
+    p.craft = craft;
+    refit(w, p);
+    p.hp = Math.max(1, Math.round(p.d.maxHp * k));
+    Object.assign(p, { vx: 0, vy: 0, cool: 0, cool2: 0 });
+    if (craft === 'foot' && st.ride.off) radio(w, st.ride.off);
+    emit(w, { e: 'mount', x: p.x, y: p.y });
+  }
 }
 
 function stepRooms(w: World): void {
@@ -437,7 +472,7 @@ function stepRooms(w: World): void {
   if (w.active < 0) {
     const i = rooms.findIndex((r, k) => !(w.done & (1 << k)) && (r.trigger === 'after' ? k > 0 && w.done & (1 << (k - 1)) : w.players.some((p) => isStanding(p) && p.room === k)));
     if (i < 0) return;
-    [w.active, w.wave] = [i, 0];
+    [w.active, w.wave, w.alarm] = [i, 0, false];
     // Wanderers inside join the fight, so none are left behind to pester a healer afterwards.
     for (const e of w.enemies) if (e.room < 0 && inside(rooms[i]!.area, e.x, e.y, 0)) e.room = i;
     if (rooms[i]!.radio) radio(w, rooms[i]!.radio!);
@@ -448,6 +483,13 @@ function stepRooms(w: World): void {
   }
   if (w.enemies.some((e) => e.room === w.active && e.state !== 'dead')) return;
   const room = rooms[w.active]!;
+  if (room.quiet && !w.alarm && w.wave === 0) {
+    // Nobody ever knew you were there, so nobody called for help.
+    w.wave = room.waves.length;
+    for (const p of w.players) p.scrap += 40 + STAGES[w.stage].level * 16;
+    lootAll(w, 0.75, 1);
+    emit(w, { e: 'note', text: 'Unseen. No reinforcements.', who: 0 });
+  }
   if (++w.wave < room.waves.length) return startWave(w);
   w.done |= 1 << w.active;
   w.active = -1;
@@ -495,7 +537,7 @@ function stepPickups(w: World): void {
   w.pickups = w.pickups.filter((g) => {
     const p = w.players.find((o) => {
       if ((g.player && o.id !== g.player) || !isStanding(o)) return false;
-      const reach = (o.craft === 'foot' ? 46 : 100) * (o.d.perks.includes('magnet') ? 3 : 1);
+      const reach = (onGround(o.craft) ? (o.craft === 'foot' ? 46 : 64) : 100) * (o.d.perks.includes('magnet') ? 3 : 1);
       return dist(o.x, o.y, g.x, g.y) < reach && (g.kind === 'grave' || o.hp < o.d.maxHp);
     });
     if (!p) return true;
@@ -524,7 +566,7 @@ function stepWipe(w: World): void {
   for (const p of w.players) {
     p.scrap = 0;
     restore(w, p);
-    place(w, p);
+    settle(w, p);
   }
   populate(w);
 }
@@ -537,7 +579,7 @@ function stepExits(w: World, env: Env): void {
   if (!up.length) return;
   for (const x of stage.exits) {
     if (x.secret !== undefined ? !(w.open & (1 << x.secret)) : !w.complete) continue;
-    if (!up.every((p) => dist(p.x, p.y, x.x, x.y) < (p.craft === 'foot' ? 120 : 260))) continue;
+    if (!up.every((p) => dist(p.x, p.y, x.x, x.y) < (onGround(p.craft) ? 130 : 260))) continue;
     const c = w.campaign;
     if (x.to) {
       if (!c.found.includes(x.to)) c.found.push(x.to);
@@ -573,6 +615,7 @@ export function stepWorld(w: World, inputs: Map<number, PlayerInput[]>): void {
     }
     stepPending(w, p);
   }
+  stepRules(w);
   stepThreads(w);
   for (const e of [...w.enemies]) if (e.state !== 'dead') (isBoss(e.kind) ? stepBoss : stepGrunt)(w, e, env);
   w.shots = w.shots.filter((b) => stepShot(w, b));

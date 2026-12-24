@@ -105,7 +105,7 @@ const STYLES: Record<Theme, Style> = {
       if (r() < 0.14) for (let i = 0; i < 4; i++) line(c, [[x + 26, y + 26 + i * 12], [x + 102, y + 26 + i * 12]], 4, '#8f90a4');
     },
   },
-  luna: null!, storm: null!, nebula: null!, rim: null!, comet: null!,
+  luna: null!, storm: null!, nebula: null!, rim: null!, comet: null!, reef: null!,
 };
 
 /** Loose gouache underpainting for open ground: soft light and dark, then dry strokes all running one way. */

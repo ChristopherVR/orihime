@@ -33,12 +33,13 @@ const MOODS: Record<Theme, Mood> = {
   forge: { sun: ['#c8a8ff', 1.35], sky: '#7a5ac8', ground: '#6a2438', fill: 1.15, dir: [-0.5, 1, 0.45], fog: ['#2a1048', 1500, 3600], rim: '#ff8a4a', shade: '#3a0a6a', warm: '#ff9a5a', wall: 150, ragged: 0.16, base: { color: '#ff5a1e', glow: 0.85, y: -260 } },
   glass: { sun: ['#fff0c8', 1.95], sky: '#b8a0f0', ground: '#7a4a8a', fill: 1.25, dir: [-0.7, 0.9, 0.5], fog: ['#c890b8', 1900, 4500], rim: '#fff0c0', shade: '#5a2a8a', warm: '#ffe0b0', wall: 90, ragged: 0.9, base: { color: '#d8b0a8', y: -120 } },
   box: { sun: ['#ffe0a0', 1.9], sky: '#c87a8a', ground: '#5a1a3a', fill: 1.05, dir: [-0.5, 1, 0.6], fog: ['#4a1a28', 1600, 3800], rim: '#ffd890', shade: '#5a0a3a', warm: '#ffd890', wall: 190, ragged: 0.04, base: { color: '#5a2432', y: -200 } },
-  derelict: { sun: ['#9fd0ff', 1.1], sky: '#4a7aa8', ground: '#1a2a4a', fill: 0.95, dir: [-0.6, 1, 0.3], fog: ['#0c1626', 1300, 3200], rim: '#6fe8ff', shade: '#0a2a5a', warm: '#8fe0ff', wall: 140, ragged: 0.3 },
+  derelict: { sun: ['#7fb0f0', 0.34], sky: '#4a7aa8', ground: '#1a2a4a', fill: 0.42, dir: [-0.6, 1, 0.3], fog: ['#0c1626', 1300, 3200], rim: '#6fe8ff', shade: '#0a2a5a', warm: '#8fe0ff', wall: 140, ragged: 0.3 },
   ship: { sun: ['#fff2dc', 1.75], sky: '#a8b8f0', ground: '#5a4a7a', fill: 1.2, dir: [-0.45, 1, 0.5], fog: ['#0a0e24', 2600, 5200], rim: '#a8c8ff', shade: '#2a2a7a', warm: '#ffe4b8', wall: 120, ragged: 0 },
   luna: { sun: ['#fff4e0', 2.15], sky: '#8fa8ff', ground: '#4a3a7a', fill: 1.15, dir: [-0.5, 0.9, 0.6], fog: ['#0a0e24', 9000, 9900], rim: '#9fc4ff', shade: '#1a1a6a', warm: '#ffe8c8', wall: 0, ragged: 0 },
   storm: { sun: ['#ffd8a0', 2.1], sky: '#e08a7a', ground: '#5a1a4a', fill: 1.2, dir: [-0.7, 0.8, 0.5], fog: ['#6a2f3c', 9000, 9900], rim: '#ffc08a', shade: '#5a1a4a', warm: '#ffc890', wall: 0, ragged: 0 },
   nebula: { sun: ['#ffd0f8', 1.9], sky: '#a07aff', ground: '#2a1a8a', fill: 1.3, dir: [-0.5, 0.9, 0.6], fog: ['#2a1250', 9000, 9900], rim: '#ff9ae8', shade: '#3a0a8a', warm: '#ffc8f0', wall: 0, ragged: 0 },
   rim: { sun: ['#dce4ff', 2], sky: '#6a7ac8', ground: '#2a1a4a', fill: 1, dir: [-0.6, 0.8, 0.6], fog: ['#02020a', 9000, 9900], rim: '#ffd8a0', shade: '#0a0a4a', warm: '#ffe0b0', wall: 0, ragged: 0 },
+  reef: { sun: ['#d8ffe0', 1.8], sky: '#6ac8b8', ground: '#0a3a4a', fill: 1.1, dir: [0.5, 0.8, 0.4], fog: ['#0a2a34', 9000, 9900], rim: '#a8ffd8', shade: '#04304a', warm: '#e0ffd0', wall: 0, ragged: 0 },
   comet: { sun: ['#fff4d0', 2], sky: '#8fd8ff', ground: '#2a5a9a', fill: 1.3, dir: [-0.4, 0.9, 0.6], fog: ['#1c3a66', 9000, 9900], rim: '#fff0b0', shade: '#0a3a7a', warm: '#fff0c0', wall: 0, ragged: 0 },
 };
 export const moodOf = (t: Theme) => MOODS[t];

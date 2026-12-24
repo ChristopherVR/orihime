@@ -1,8 +1,8 @@
-import { addHazard, between, emit, facing, random, scale, setEnemy, shoot, strikeArc, strikeCircle } from '../combat.ts';
-import { ENEMIES } from '../data.ts';
-import { angleDiff, clamp, dist, normalize } from '../math.ts';
+import { addHazard, alarm, between, emit, facing, isLit, random, scale, setEnemy, shoot, strikeArc, strikeCircle } from '../combat.ts';
+import { ENEMIES, STEALTH } from '../data.ts';
+import { angleDiff, clamp, dist, normalize, segmentDistance } from '../math.ts';
 import { isStanding } from '../player.ts';
-import { DT, type Enemy, type EnemyKind, type Player, type World } from '../types.ts';
+import { Btn, DT, type Enemy, type EnemyKind, type Player, type World } from '../types.ts';
 import { confine, nearestInside, type Env } from '../zone.ts';
 import { spawnHook } from './moves.ts';
 
@@ -167,10 +167,13 @@ const BRAINS: Partial<Record<EnemyKind, (c: Ctx) => void>> = {
   // Blinks closer when you look away from it.
   wraith: (c) => {
     const { e, w, p } = c;
+    // Lamplight pins them: slow, solid, and unable to blink.
+    const lit = isLit(w.players, e);
+    if (lit) c.speed *= 0.45;
     if (e.state === 'stalk') {
       face(c, 0.2);
       go(c);
-      if (p && c.d > 210 && c.d < 460 && cooled(c, 100)) {
+      if (!lit && p && c.d > 210 && c.d < 460 && cooled(c, 100)) {
         emit(w, { e: 'warp', x: e.x, y: e.y });
         e.x = p.x - p.dx * 105;
         e.y = p.y - p.dy * 105;
@@ -306,6 +309,35 @@ function gunnery(c: Ctx, every: number, n: number, spread: number, speed: number
   } else if (e.state === 'recover') done(c, 30);
 }
 
+/** A patrol that has not noticed anybody: strolls, looks about, and gets suspicious before it shouts. */
+function watch(w: World, e: Enemy, env: Env): void {
+  const def = ENEMIES[e.kind];
+  const leg = (w.tick + e.id * 97) % 420;
+  const side = Math.floor((w.tick + e.id * 97) / 420) % 2 ? -1 : 1;
+  const a = e.id * 2.1;
+  const want = leg < 260 ? Math.atan2(Math.sin(a) * side, Math.cos(a) * side) : a + Math.sin((leg - 260) / 25) * 1.3;
+  const now = facing(e);
+  const n = now + clamp(angleDiff(now, want), -0.05, 0.05);
+  [e.dx, e.dy] = [Math.cos(n), Math.sin(n)];
+  if (leg < 260 && def.speed) {
+    [e.x, e.y] = confine(env, e.x + e.dx * 48 * DT, e.y + e.dy * 48 * DT, e.radius, e.room >= 0 ? env.stage.rooms[e.room]!.area : null);
+    if (dist(e.x, e.y, e.homeX, e.homeY) > 230) [e.x, e.y] = [e.x + (e.homeX - e.x) * 0.02, e.y + (e.homeY - e.y) * 0.02];
+  }
+  let seen = 0;
+  for (const p of w.players) {
+    if (!isStanding(p)) continue;
+    const d = dist(p.x, p.y, e.x, e.y);
+    const near = p.state === 'free' && (!p.moving || p.prevButtons & Btn.Interact) ? STEALTH.tiptoe : STEALTH.close;
+    const looking = d < def.sight * 0.72 && Math.abs(angleDiff(n, Math.atan2(p.y - e.y, p.x - e.x))) < STEALTH.cone;
+    if (d > near && !looking) continue;
+    // Pillars and crates hide you.
+    if (env.stage.props.some((o) => o.r && segmentDistance(o.x, o.y, p.x, p.y, e.x, e.y) < o.r * 0.9)) continue;
+    seen = Math.max(seen, d < 200 ? 2.4 : 1);
+  }
+  e.pause = clamp(e.pause + (seen || -0.5), 0, STEALTH.notice);
+  if (e.pause >= STEALTH.notice) alarm(w, e.x, e.y, STEALTH.shout);
+}
+
 export function stepGrunt(w: World, e: Enemy, env: Env): void {
   e.t++;
   if (e.poiseDelay > 0) e.poiseDelay--;
@@ -328,6 +360,7 @@ export function stepGrunt(w: World, e: Enemy, env: Env): void {
       if (mother.state === 'wake' || mother.state === 'roar') return;
     }
   }
+  if (e.state === 'sleep' && env.stage.rule === 'stealth') return watch(w, e, env);
   if (e.state === 'sleep') {
     if (d < def.sight || (e.room >= 0 && w.active === e.room)) setEnemy(e, 'stalk');
     else return;

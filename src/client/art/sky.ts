@@ -153,6 +153,15 @@ export function drawSky(c: Ctx, w: number, h: number, theme: Theme): void {
       galaxy(c, w * 0.2, h * 0.72, w * 0.46, -0.32, ['#ffd9a0', '#7fb0ff']);
       galaxy(c, w * 0.88, h * 0.2, w * 0.05, 0.6, ['#c8d8ff', '#ffb0d0'], 8);
       break;
+    case 'reef':
+      // Green-black water with a drowned sun in it.
+      wash(c, w, h, ['#04141c', '#0c3a42', '#1a5a56', '#08202a']);
+      stars(c, w, h, 160, 31);
+      glow(c, w * 0.68, h * 0.3, h * 0.42, '#b8ffd8', 0.5);
+      glow(c, w * 0.68, h * 0.3, h * 0.1, '#f4ffe0', 0.9);
+      clouds(c, w, h, ['#1a6a6a', '#0a2a3a', '#4aa88a'], 60, 41, 0.24, 0.28);
+      clouds(c, w, h, ['#02121a', '#062028'], 26, 43, 0.4, 0.2, 0.5, 1);
+      break;
     case 'comet':
       wash(c, w, h, ['#0a1434', '#1c3a66', '#2a5a80']);
       clouds(c, w, h, ['#bff0ff', '#5a90d0', '#fff0b0'], 50, 17, 0.2, 0.5);

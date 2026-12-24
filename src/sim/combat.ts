@@ -1,4 +1,4 @@
-import { ENEMIES, GUNS, PLAYER, SHIP, WING, swingOf } from './data.ts';
+import { ENEMIES, GUNS, LAMP, PLAYER, SHIP, SKIFF, STEALTH, STRIDER, WING, onGround, swingOf } from './data.ts';
 import { scaleOf, type Scale } from './difficulty.ts';
 import { angleDiff, clamp, dist, inArc, normalize, segmentDistance } from './math.ts';
 import { isInvulnerable, isParrying, isStanding, setState } from './player.ts';
@@ -37,12 +37,36 @@ function guarded(w: World, e: Enemy, fromX: number, fromY: number): boolean {
   return e.kind === 'carrion' && w.enemies.some((o) => o.parent === e.id && o.state !== 'dead');
 }
 
+/** Is anybody's lamp on it? */
+export const isLit = (players: Player[], e: { x: number; y: number }) => players.some((p) => {
+  if (!isStanding(p)) return false;
+  const d = dist(p.x, p.y, e.x, e.y);
+  return d < LAMP.close || (d < LAMP.reach && Math.abs(angleDiff(Math.atan2(p.dy, p.dx), Math.atan2(e.y - p.y, e.x - p.x))) < LAMP.half);
+});
+
+/** Wake everybody who was not looking. */
+export function alarm(w: World, x: number, y: number, range: number): void {
+  let any = false;
+  for (const e of w.enemies) {
+    if (e.state !== 'sleep' || (dist(e.x, e.y, x, y) > range && !(w.active >= 0 && e.room === w.active))) continue;
+    setEnemy(e, 'stalk');
+    e.pause = 0;
+    any = true;
+  }
+  if (!any) return;
+  if (w.active >= 0) w.alarm = true;
+  if (w.stage === 'nightforge') radio(w, 'forgeAlarm');
+  emit(w, { e: 'alarm', x, y });
+}
+
 export function damageEnemy(w: World, e: Enemy, damage: number, poise: number, by: Player | null, from: { x: number; y: number }): void {
-  if (e.state === 'sleep') setEnemy(e, 'stalk');
-  const block = guarded(w, e, from.x, from.y);
+  const rule = STAGES[w.stage].rule;
+  const knife = rule === 'stealth' && e.state === 'sleep';
+  const block = !knife && (guarded(w, e, from.x, from.y) || (rule === 'dark' && e.kind === 'wraith' && !isLit(w.players, e)));
+  if (e.state === 'sleep' && !knife) setEnemy(e, 'stalk');
   const boss = !!ENEMIES[e.kind].boss;
-  const crit = (e.state === 'stagger' && boss) || (!!by && random(w) < by.d.crit);
-  const dealt = Math.max(1, Math.round(damage * (crit ? 1.5 : 1) * (block ? 0.12 : 1)));
+  const crit = knife || (e.state === 'stagger' && boss) || (!!by && random(w) < by.d.crit);
+  const dealt = Math.max(1, Math.round(damage * (knife ? STEALTH.knife : crit ? 1.5 : 1) * (block ? 0.12 : 1)));
   e.hp = Math.max(0, e.hp - dealt);
   if (by) {
     e.mem.threat[by.id] = (e.mem.threat[by.id] ?? 0) + dealt;
@@ -53,6 +77,7 @@ export function damageEnemy(w: World, e: Enemy, damage: number, poise: number, b
     if (by.d.leech && by.hp > 0) by.hp = Math.min(by.d.maxHp, by.hp + dealt * by.d.leech);
   }
   emit(w, block ? { e: 'block', x: (e.x + from.x) / 2, y: (e.y + from.y) / 2 } : { e: 'hit', x: from.x + (e.x - from.x) * 0.7, y: from.y + (e.y - from.y) * 0.7, n: dealt, big: crit || dealt >= 40, id: e.id });
+  if (knife && e.hp > 0) alarm(w, e.x, e.y, STEALTH.shout);
   if (e.hp > 0) damagePoise(w, e, poise * (by?.d.poise ?? 1) * (block ? 0.5 : 1));
 }
 
@@ -76,6 +101,19 @@ const shot = (w: World, s: Omit<Projectile, 'id' | 'hit' | 'homing' | 'pierce' |
 export function resolvePlayer(w: World, p: Player): void {
   const a = Math.atan2(p.dy, p.dx);
   if (p.fire) fire(w, p, a);
+  if (p.craft === 'skiff' && p.state === 'dodge') {
+    // The bow does the talking.
+    for (const e of w.enemies) {
+      if (!isTargetable(e) || e.mem.swings[p.id] === p.swing || dist(e.x, e.y, p.x, p.y) > e.radius + SKIFF.radius + 14) continue;
+      e.mem.swings[p.id] = p.swing;
+      damageEnemy(w, e, SKIFF.ram.damage * p.d.gun, SKIFF.ram.poise, p, p);
+      if (!ENEMIES[e.kind].heavy) [e.vx, e.vy] = [p.dx * 900, p.dy * 900];
+    }
+  }
+  if (p.craft === 'strider' && p.state === 'dodge' && p.t === STRIDER.leap.ticks - 1) {
+    emit(w, { e: 'slam', x: p.x, y: p.y });
+    for (const e of w.enemies) if (isTargetable(e) && dist(e.x, e.y, p.x, p.y) < STRIDER.stomp.radius + e.radius) damageEnemy(w, e, STRIDER.stomp.damage * p.d.gun, STRIDER.stomp.poise, p, p);
+  }
   if (p.t === 0 && p.state === 'dodge') emit(w, { e: 'dodge', x: p.x, y: p.y, who: p.id });
   if (p.t === 0 && p.state === 'charge') emit(w, { e: 'charge', x: p.x, y: p.y, who: p.id });
   if (p.state === 'heal' && p.t === PLAYER.heal.at) {
@@ -127,7 +165,17 @@ function fire(w: World, p: Player, a: number): void {
       const off = g.count > 1 ? ((i / (g.count - 1)) * 2 - 1) * g.spread : (random(w) - 0.5) * 2 * g.spread;
       send(g.shot, a + off, g.speed, g.life, g.damage * p.d.gun, g.poise, 9, { pierce: !!g.pierce }, p.dx * 30, p.dy * 30);
     }
+    // Gunfire carries.
+    if (STAGES[w.stage].rule === 'stealth') alarm(w, p.x, p.y, STEALTH.shout);
     if (p.jam) emit(w, { e: 'jam', x: p.x, y: p.y, who: p.id });
+  } else if (p.craft === 'strider') {
+    const { guns, rockets } = STRIDER;
+    kind = p.fire === 2 ? 'missile' : 'slug';
+    if (p.fire === 2) for (let i = 0; i < rockets.count; i++) send('missile', a + (i - (rockets.count - 1) / 2) * 0.24, rockets.speed, rockets.life, rockets.damage * p.d.gun, 12, 13, { homing: 0.05 }, p.dx * 20, p.dy * 20);
+    else for (const s of [-26, 26]) send('slug', a + (random(w) - 0.5) * 0.05, guns.speed, guns.life, guns.damage * p.d.gun, 2, 10, {}, -p.dy * s + p.dx * 34, p.dx * s + p.dy * 34);
+  } else if (p.craft === 'skiff') {
+    if (p.fire === 2) return addHazard(w, { kind: 'ring', x: p.x - p.dx * 30, y: p.y - p.dy * 30, r: 20, speed: 560, max: SKIFF.charge.radius, damage: SKIFF.charge.damage * p.d.gun, owner: p.id, delay: 26, life: 600 });
+    for (const s of [-12, 12]) send('slug', a, SKIFF.guns.speed, SKIFF.guns.life, SKIFF.guns.damage * p.d.gun, 1.8, 9, {}, -p.dy * s + p.dx * 34, p.dx * s + p.dy * 34);
   } else if (p.craft === 'wing') {
     kind = p.fire === 2 ? 'missile' : 'slug';
     if (p.fire === 2) send('missile', a, WING.torpedo.speed, WING.torpedo.life, WING.torpedo.damage * p.d.gun, 26, 14, { homing: 0.055 });
@@ -198,16 +246,16 @@ function land(w: World, p: Player, hit: Hit): void {
     return;
   }
   const [nx, ny] = normalize(p.x - hit.x, p.y - hit.y);
-  if (p.craft !== 'ship') [p.kx, p.ky] = [nx * hit.knock, ny * hit.knock];
+  if (p.craft !== 'ship' && p.craft !== 'strider') [p.kx, p.ky] = [nx * hit.knock, ny * hit.knock];
   if (p.hp > 0) {
     // Big ships shrug; people and fighters get knocked about.
     if (p.craft === 'foot') setState(p, 'hurt');
-    p.iframes = p.craft === 'foot' ? PLAYER.hurt.iframes : p.craft === 'wing' ? 26 : 9;
+    p.iframes = { foot: PLAYER.hurt.iframes, wing: 26, skiff: 30, strider: 20, ship: 9 }[p.craft];
     if (p.craft === 'ship' && p.hp < p.d.maxHp * 0.3) radio(w, 'shipHurt');
     return;
   }
   // With nobody left standing there is no one to patch you up, so skip the crawl.
-  const crawl = p.craft === 'foot' && w.players.some((o) => o !== p && isStanding(o));
+  const crawl = onGround(p.craft) && w.players.some((o) => o !== p && isStanding(o));
   setState(p, crawl ? 'down' : 'dead');
   p.bleed = p.craft === 'wing' ? WING.relaunch : PLAYER.bleed;
   p.revive = 0;
