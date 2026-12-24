@@ -1,6 +1,6 @@
 # Orihime
 
-Co-op action RPG in the browser. Space-opera anime look in 2.5D (Three.js, cel-shaded), soulslike bosses, 1-4 players online and/or on one screen. Design and mission list: `docs/design.md`. The cartoon game *Silk* is a separate game on the `cartoon` branch (own worktree and ports); do not mix the two.
+Co-op action RPG in the browser. Space-opera anime look in 2.5D (Three.js, cel-shaded), soulslike bosses, 1-4 players online and/or on one screen. Design and mission list: `docs/design.md`. The cartoon game *Silk* started from the same code but is a separate game in its own repo (`ChristopherVR/silk`); do not mix the two.
 
 ## Commands
 
