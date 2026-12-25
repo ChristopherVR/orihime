@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import type { CastId } from '../../story/cast.ts';
 import type { ShotArt } from '../../story/scenes.ts';
-import { clouds, drawSky, galaxy, planet, stars, wash } from '../art/sky.ts';
+import { paintSky } from '../art/paint.ts';
+import { clouds, planet, stars, wash } from '../art/sky.ts';
 import { enemyBody, type Body3 } from './beasts.ts';
 import { Figure3, person, type Anim, type FigureLook } from './people.ts';
+import { fireball } from './ground.ts';
 import { Earth, Sun } from './heavens.ts';
 import { fitSky, skyTexture } from './place.ts';
 import { prop } from './props.ts';
@@ -139,19 +141,26 @@ export class FilmSet {
   puffs(n: number, where: (d: () => number) => V3, size: number, color: string, rise: number, life = 2.2): this {
     const d = dice(n * 7 + size);
     const smoke = color !== '#fire';
+    const card = new THREE.PlaneGeometry(1, 1);
     const all = Array.from({ length: n }, () => {
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('smoke'), transparent: true, depthWrite: false, color: smoke ? color : '#ffb45a' }));
-      s.material.rotation = d() * 6;
+      const m = fireball();
+      m.uniforms.uSeed!.value = d() * 50;
+      m.uniforms.uThick!.value = 1;
+      if (smoke) {
+        m.uniforms.uHeat!.value = 0;
+        (m.uniforms.uSmoke!.value as THREE.Color).set(color).multiplyScalar(0.9);
+      }
+      const s = new THREE.Mesh(card, m);
+      s.frustumCulled = false;
       this.scene.add(s);
-      return { s, off: d() * life, at: where(d), k: 0.6 + d() * 0.8 };
+      return { s, m, off: d() * life, at: where(d), k: 0.6 + d() * 0.8 };
     });
     return this.tick((b) => all.forEach((q) => {
       const u = ((b.t + q.off) % life) / life;
       if (u < 0.06) q.at = where(d);
       q.s.position.set(q.at[0], q.at[1] + u * rise, q.at[2]);
-      q.s.scale.setScalar(size * q.k * (0.35 + (1 - (1 - u) ** 3)));
-      q.s.material.opacity = min(1, (1 - u) * 1.6) * min(1, u * 9);
-      if (!smoke) q.s.material.color.set(u < 0.12 ? '#fff6d8' : u < 0.35 ? '#ffb45a' : u < 0.6 ? '#c8543a' : '#4a3658').multiplyScalar(u < 0.35 ? 1.6 : 1);
+      q.s.scale.setScalar(size * q.k * 1.9);
+      q.m.uniforms.uK!.value = u;
     }));
   }
 
@@ -191,17 +200,27 @@ const deepSpace: Draw = (c, w, h) => {
 
 /** The Orihime's bridge, seen from the forward windows. */
 function bridge(s: FilmSet): void {
-  s.light('#ffe8c8', 1.9, '#9ab0ff', '#5a4a8a', 1.35, [-0.35, 0.55, 1], { rim: '#8fc8ff', shade: '#1a2a7a' }).floor('#39427a');
-  s.scene.background = new THREE.Color('#10143a');
-  s.make('bridgeback', (k) => {
-    k.box(900, 320, 20, '#d8d4c8', { at: [0, 160, -260], r: 0 });
-    for (const x of [-330, -110, 110, 330]) k.box(26, 330, 34, '#f0e9dc', { at: [x, 165, -250], r: 6 });
-    k.box(900, 26, 30, '#e8b04a', { at: [0, 232, -248], r: 4, gloss: 0.6 });
-    for (const x of [-220, 220]) { k.box(150, 100, 8, '#16305a', { at: [x, 150, -246] }); for (let i = 0; i < 6; i++) k.box(120 - (i * 37) % 70, 4, 3, i % 2 ? '#6fe8ff' : '#ffc86a', { at: [x - 8, 184 - i * 13, -240], glow: 1.2, r: 0 }); }
-    k.box(120, 200, 10, '#4a5890', { at: [0, 100, -246], r: 8 });
-    k.torus(34, 5, '#ffd98a', { at: [0, 262, -238], glow: 1.5 });
+  s.light('#ffdcb0', 1.95, '#7a90f0', '#3a2a6a', 1.05, [-0.45, 0.5, 1], { rim: '#8fc8ff', shade: '#141a66' }).floor('#232c5e');
+  s.scene.background = new THREE.Color('#0a0d28');
+  s.make('bridgeback2', (k) => {
+    k.box(1000, 380, 20, '#27316c', { at: [0, 190, -270], r: 0 });
+    // Ribs, rails and lamps of a ship somebody loved building.
+    for (const x of [-420, -250, -92, 92, 250, 420]) k.lock([[x, 0, -258], [x * 1.02, 170, -252], [x * 0.86, 330, -170]], 15, '#d8cdb8', { tip: 0.8 });
+    k.box(1000, 14, 26, '#e0a040', { at: [0, 78, -254], r: 3, gloss: 0.7 }).box(1000, 4, 6, '#ffb860', { at: [0, 226, -252], glow: 1.1, r: 0 });
+    k.box(118, 200, 12, '#3a468a', { at: [0, 100, -256], r: 10 }).box(3, 190, 4, '#8fdcff', { at: [0, 100, -249], glow: 0.9, r: 0 });
+    k.torus(38, 5, '#e8b04a', { at: [0, 262, -246], gloss: 0.8 }).torus(28, 1.6, '#ffd98a', { at: [0, 262, -243], glow: 1.3 });
+    for (const x of [-171, 171]) {
+      k.box(116, 104, 8, '#0c1440', { at: [x, 152, -256], r: 6 }).torus(34, 1.2, '#6fd8ff', { at: [x, 154, -250], glow: 0.9 }).torus(20, 1, '#6fd8ff', { at: [x, 154, -250], glow: 0.7, arc: 4 });
+      for (let i = 0; i < 5; i++) k.box(12 + (i * 17) % 22, 2.4, 2, i % 2 ? '#ffb860' : '#6fd8ff', { at: [x + 40, 190 - i * 8, -250], glow: 0.9, r: 0 });
+    }
   });
-  for (const [x, z] of [[-150, 20], [150, 20], [-250, -80], [250, -80]] as const) s.add(prop('console', 46, 1).root, x, 0, z, PI / 2);
+  // Seen from the window, a console is its back: casing, a lit edge, and the glow on whoever is at it.
+  for (const [x, z, y] of [[-150, 22, 0.12], [150, 22, -0.12], [-262, -84, 0.3], [250, -84, -0.3]] as const) s.make('desk', (k) => {
+    k.slab([[-58, 0], [-50, 50], [-42, 58], [42, 58], [50, 50], [58, 0]], 34, '#333f80', { bevel: 3, gloss: 0.4 });
+    k.box(88, 3, 3, '#ffb860', { at: [0, 47, 18], glow: 1.1, r: 0 }).box(70, 20, 3, '#27306a', { at: [0, 26, 18] });
+    for (let i = 0; i < 6; i++) k.box(6, 3, 3, i % 3 ? '#6fd8ff' : '#ff6a4a', { at: [i * 11 - 27, 26, 20], glow: 1, r: 0 });
+    k.limb([-34, 58, 0], [-38, 70, -4], 1.6, 1.6, '#e0a040').box(46, 3, 5, '#e0a040', { at: [-34, 71, -4], gloss: 0.8 });
+  }, x, 0, z, y);
   s.make('dais', (k) => k.lathe([[105, 0], [100, 16], [0, 18]], '#4a5890', { gloss: 0.4 }).torus(98, 3, '#8fdcff', { at: [0, 17, 0], rot: [PI / 2, 0, 0], glow: 1.4 }), 0, 0, -110);
   s.add(prop('chairCommand', 34, 0).root, 0, 18, -150, FRONT);
   s.actor('maro', 0, -95, FRONT, 'command', {}, 18);
@@ -218,8 +237,7 @@ function closeup(s: FilmSet, on: CastId): void {
   const cols = holo ? ['#0a1c44', '#1c5a90', '#0a1a3a'] : enemy ? ['#1c0a24', '#7a2434', '#2a0f2a'] : on === 'adeyemi' ? ['#141a2c', '#3a4a5a', '#1a2030'] : ['#0f1840', '#34549a', '#141c44'];
   s.light(enemy ? '#ffb88a' : '#ffeacc', 1.8, holo ? '#8fe0ff' : enemy ? '#c86a9a' : '#8fb0ff', '#3a2050', 1.15, [-0.6, 0.6, 0.9], { rim: enemy ? '#ff7a5a' : '#9fd8ff', shade: enemy ? '#4a0a3a' : '#1a2a7a', reach: 160 });
   s.backdrop((c, w, h) => {
-    wash(c, w, h, cols);
-    clouds(c, w, h, [cols[1]!, enemy ? '#ff8a5a' : '#8fd0ff'], 22, 5, 0.2, 0.6);
+    paintSky(c, w, h, 'deep', [cols[0]!, shade(cols[1]!, -0.45), shade(cols[1]!, -0.2), cols[1]!, shade(cols[1]!, 0.2)], [0, 0, 1], on.length + 2);
     // Out-of-focus lights behind the face
     const d = dice(on.length * 7);
     for (let i = 0; i < 26; i++) { c.fillStyle = `rgba(${enemy ? '255,140,90' : i % 3 ? '150,215,255' : '255,215,140'},${0.05 + d() * 0.14})`; c.beginPath(); c.arc(d() * w, d() * h, 18 + d() * 62, 0, PI * 2); c.fill(); }
@@ -339,8 +357,12 @@ export const SETS: Record<ShotArt, Build> = {
     s.cam([-430, 6, 640], [-330, 210, 760], [0, 40, 0], [20, 46, 0], 32);
   },
   launch: (s) => {
-    s.light('#ffcf90', 2, '#7aa0f0', '#3a3a7a', 1.15, [-0.7, 0.6, 0.6], { rim: '#ffd8a0', shade: '#1a2a7a', reach: 1000 }).floor('#b8d0e8', -60);
-    s.backdrop((c, w, h) => { wash(c, w, h, ['#1a2450', '#5a5a9a', '#e8a07a', '#a8b8d8']); clouds(c, w, h, ['#ffd0a0', '#5a5a90', '#c87a7a'], 46, 6, 0.24, 0.2, 0.1, 0.8); });
+    s.light('#ffcf90', 2, '#7aa0f0', '#3a3a7a', 1.15, [-0.7, 0.6, 0.6], { rim: '#ffd8a0', shade: '#1a2a7a', reach: 1000 }).floor('#8a9cd0', -60, 9000);
+    s.scene.fog = new THREE.Fog('#d88a88', 1300, 4200);
+    const sun = new Sun(260, { pole: [-0.5, 0.7, 0.5], needles: 8, reach: 2.6 });
+    s.add(sun.root, 1500, 560, -3600);
+    s.tick((b) => sun.set(b.t, 1.6, 0.95));
+    s.backdrop((c, w, h) => paintSky(c, w, h, 'dusk', ['#141b48', '#4a3f86', '#b8607e', '#ff9f6a', '#ffe0a8'], [0.85, -0.05, -0.42], 3));
     const ship = s.craft(orihime(), 0, 0, 0, 0.42, 1.9, { thrust: 1.3 });
     const d = dice(8);
     const bits = Array.from({ length: 34 }, () => { const g = s.make('ice', iceBlock, 0, 0, 0, d() * 6, 0.25 + d() * 0.8); return { g, a: d() * PI * 2, v: 90 + d() * 330, up: 160 + d() * 420, r: 90 + d() * 160 }; });
@@ -350,15 +372,21 @@ export const SETS: Record<ShotArt, Build> = {
       ship.children[0]!.rotation.z = 0.32 + sin(b.t * 30) * 0.004;
       bits.forEach((q) => { q.g.position.set(cos(q.a) * (q.r + q.v * u), max(-50, -60 + q.up * u - 190 * u * u), sin(q.a) * (q.r + q.v * u)); q.g.rotation.set(u * q.v * 0.012, u, 0); });
     });
-    s.puffs(20, (q) => [(q() - 0.5) * 900, -90, (q() - 0.5) * 420 - 120], 230, '#a8bede', 60, 2.4);
-    s.puffs(8, (q) => [(q() - 0.5) * 420 - 160, -80, -150 - q() * 100], 200, '#e8b090', 100, 1.8);
+    s.puffs(34, (q) => [(q() - 0.5) * 1150, -75, (q() - 0.5) * 420 - 90], 125, '#c4ccf0', 45, 2.6);
+    s.puffs(12, (q) => [(q() - 0.5) * 460 - 200, -60, -170 - q() * 100], 130, '#ffb48a', 90, 2);
     s.drift(140, [1600, 900, 900], 10, '#f0f8ff', [30, -60, 0], 200);
     s.cam([-560, 10, 900], [-440, 120, 980], [20, 60, 0], [70, 210, 0], 34);
   },
   bridge,
   closeup: (s, on) => closeup(s, on ?? 'maro'),
   flyby: (s) => {
-    starry(s).backdrop((c, w, h) => { wash(c, w, h, ['#050615', '#101a44']); stars(c, w, h, 460, 7); planet(c, w * 0.22, h * 0.72, h * 0.42, '#a8c4dc', { ice: true, halo: '#6fa8ff', light: -0.7, seed: 4 }); });
+    starry(s).backdrop(deepSpace);
+    const earth = new Earth(330, [0.7, 0.45, 0.4]);
+    s.add(earth.root, -330, -190, -560).rotation.z = 0.3;
+    s.tick((b) => { earth.root.rotation.y = 1.4 + b.t * 0.01; earth.set(b.t, 0.6, 0.35); });
+    const sun = new Sun(60, { pole: [-0.7, 0.55, 0.45], reach: 4 });
+    s.add(sun.root, 640, 300, -1500);
+    s.tick((b) => sun.set(b.t, 1.5, 0.95));
     const ship = s.craft(orihime(), 0, 0, 0, 0.32, 1.5, { thrust: 1.1 });
     [1, 2].forEach((i) => { const w = s.craft(wing(i > 1 ? '#ffb02e' : '#ff5a4a'), 0, 0, 0, 0.32, 1.2); s.tick((b) => { w.position.set(-560 + b.t * 118 - i * 120, 90 - i * 70 + sin(b.t * 2 + i) * 6, 190 + i * 40); w.rotation.x = sin(b.t + i) * 0.2; }); });
     s.tick((b) => { ship.position.set(-380 + b.t * 88, sin(b.t) * 5, 0); });
@@ -369,13 +397,16 @@ export const SETS: Record<ShotArt, Build> = {
     starry(s).backdrop(space('luna'));
     s.craft(orihime(), -120, 0, 0, -0.62, 2.1, { power: 1, thrust: 0.4 });
     const [x, y, z] = [70, 8, 136];
-    const core = s.glow('#ffd070', 100, 2.2, x, y, z);
-    const halo = s.glow('#ff9a3a', 100, 0.9, x, y, z - 4);
+    // A small sun, lit in the bow.
+    const core = new Sun(1, { reach: 3.4 });
+    s.add(core.root, x, y, z);
+    const halo = s.glow('#ff9a3a', 100, 0.3, x, y, z - 4);
     const d = dice(4);
     const rays = Array.from({ length: 36 }, () => { const g = s.make('ray', (k) => k.limb([0, 0, 0], [46, 0, 0], 0.4, 1.8, '#ffe0a0', { glow: 2 })); return { g, a: d() * PI * 2, e: (d() - 0.5) * 2, off: d() }; });
     s.tick((b) => {
-      core.scale.setScalar(60 + b.k * 420 + sin(b.t * 60) * 22);
-      halo.scale.setScalar(260 + b.k * 1100);
+      core.root.scale.setScalar(9 + b.k * 58 + sin(b.t * 60) * 1.6);
+      core.set(b.t * 5, 0, 1.05);
+      halo.scale.setScalar(200 + b.k * 700);
       rays.forEach((r) => { const u = (b.t * 1.5 + r.off) % 1; const q = (1 - u) * 380; const v = new THREE.Vector3(cos(r.a), sin(r.a), r.e).normalize(); r.g.position.set(x + v.x * q, y + v.y * q, z + v.z * q); r.g.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), v.negate()); r.g.visible = u > 0.05 && r.off < 0.3 + b.k; });
     });
     s.cam([330, 30, 640], [250, 40, 520], [0, 30, 40], [30, 20, 80]);
@@ -386,18 +417,22 @@ export const SETS: Record<ShotArt, Build> = {
     const big = s.add(rock(6, 230), 760, 40, -180);
     const foe = s.craft(VESSELS.picket!(), 560, 40, -80, PI, 1.8);
     const beam = new THREE.Group();
-    for (const [a, w, col] of [[0, 210, '#ffa83a'], [PI / 2, 210, '#ffa83a'], [0, 84, '#ffffff'], [PI / 2, 84, '#ffffff']] as const) {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(0.5, 0, 0), new THREE.MeshBasicMaterial({ map: glowTexture('beam'), color: new THREE.Color(col).multiplyScalar(2), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    for (const [a, w, col] of [[0, 170, '#ff7a22'], [PI / 2, 170, '#ff7a22'], [0, 62, '#ffe0a0'], [PI / 2, 62, '#ffe0a0']] as const) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(0.5, 0, 0), new THREE.MeshBasicMaterial({ map: glowTexture('beam'), color: new THREE.Color(col).multiplyScalar(0.85), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
       m.rotation.x = a;
       m.scale.set(1, w, 1);
       beam.add(m);
     }
     s.add(beam, -470, 6, 0);
-    const flash = s.glow('#ffe8b8', 10, 3, 620, 40, -60);
+    const flash = s.glow('#ffc070', 10, 0.9, 620, 40, -60);
+    // The mountain goes up in one great ball, and then in many.
+    const card = new THREE.PlaneGeometry(1, 1);
+    const blasts = Array.from({ length: 13 }, (_, i) => { const q = dice(i + 40); const m = fireball(); m.uniforms.uSeed!.value = i * 3.7; m.uniforms.uThick!.value = 1; const g = new THREE.Mesh(card, m); s.add(g, 660 + (i ? (q() - 0.5) * 760 : 0), 40 + (i ? (q() - 0.5) * 460 : 0), -60 + i * 4, 0, i ? 260 + q() * 340 : 1150); return { g, m, at: i ? 1.5 + q() * 1.3 : 1.25, len: i ? 1.5 : 3.2 }; });
+    s.tick((b) => blasts.forEach((q) => { const u = (b.t - q.at) / q.len; q.g.visible = u > 0 && u < 1; q.m.uniforms.uK!.value = u; }));
     s.tick((b) => {
       const go = max(0, b.t - 0.5);
       beam.scale.set(min(2600, go * 5200) + 0.01, b.t > 3.1 ? max(0.01, 1 - (b.t - 3.1) * 2.4) : 1 + sin(b.t * 70) * 0.09, 1);
-      flash.scale.setScalar(go > 0.2 ? min(3400, 400 + (go - 0.2) * 1500) * max(0.05, 1 - max(0, go - 2) * 0.5) : 0.1);
+      flash.scale.setScalar(go > 0.2 ? min(1900, 300 + (go - 0.2) * 1100) * max(0.05, 1 - max(0, go - 2) * 0.5) : 0.1);
       const gone = go > 1.5;
       big.visible = foe.visible = !gone;
       big.position.x = 760 + (go > 0.2 ? sin(b.t * 80) * 6 : 0);
@@ -408,10 +443,10 @@ export const SETS: Record<ShotArt, Build> = {
     s.cam([-820, 200, 1050], [-560, 240, 1250], [0, 10, 0], [140, 10, 0], 38);
   },
   stitch: (s) => {
-    starry(s).backdrop((c, w, h) => { wash(c, w, h, ['#05041a', '#1c1050', '#05041a']); stars(c, w, h, 300, 12); clouds(c, w, h, ['#5a3aff', '#3ac8ff'], 20, 4, 0.16); });
+    starry(s).backdrop((c, w, h) => paintSky(c, w, h, 'nebula', ['#050620', '#121c5c', '#2a4aa8', '#5ab0e8', '#c8f4ff'], [0, 0, 1], 6));
     const ship = s.craft(orihime(), 0, 0, 0, PI / 2 + 0.12, 1.1, { thrust: 1.3 });
-    const rings = Array.from({ length: 11 }, (_, i) => s.make(`ring${i % 2}`, (k) => { k.torus(210, 4, i % 2 ? '#8fe6ff' : '#ffd070', { glow: 1.9, n: 70 }); for (let q = 0; q < 14; q++) { const a = (q / 14) * PI * 2; k.limb([cos(a) * 196, sin(a) * 196, 0], [cos(a + 0.24) * 224, sin(a + 0.24) * 224, 0], 1.6, 1.6, '#ffffff', { glow: 1.7 }); } }, 0, 0, -i * 260));
-    const flash = s.glow('#c8f0ff', 200, 1.6, 0, 0, -2700);
+    const rings = Array.from({ length: 11 }, (_, i) => s.make(`ring${i % 2}`, (k) => { k.torus(210, 4, i % 2 ? '#5ac0ff' : '#ffb040', { glow: 1, n: 70 }); for (let q = 0; q < 14; q++) { const a = (q / 14) * PI * 2; k.limb([cos(a) * 196, sin(a) * 196, 0], [cos(a + 0.24) * 224, sin(a + 0.24) * 224, 0], 1.6, 1.6, '#e8f8ff', { glow: 1.1 }); } }, 0, 0, -i * 260));
+    const flash = s.glow('#a8e4ff', 200, 0.8, 0, 0, -2700);
     s.tick((b) => { const go = b.t ** 1.8 * 90; ship.position.z = 160 - go * 1.5; rings.forEach((g, i) => { g.rotation.z = b.t * (i % 2 ? 0.8 : -0.8); g.position.z = -((i * 260 - go * 0.6) % 2860 + 2860) % 2860; }); flash.scale.setScalar(300 + b.k ** 3 * 5200); });
     s.drift(240, [1500, 1000, 3000], 9, '#c8e8ff', [0, 0, 620]);
     s.cam([140, 90, 760], [30, 40, 560], [0, 0, -200], [0, 0, -700], 42);
@@ -424,20 +459,24 @@ export const SETS: Record<ShotArt, Build> = {
     for (let i = 0; i < 8; i++) s.make('column', (k) => k.lathe([[40, 0], [40, 20], [28, 34], [26, 520], [44, 540]], '#4a2040', { n: 10 }).torus(30, 5, '#ff7a3a', { at: [0, 110, 0], rot: [PI / 2, 0, 0], glow: 1.5 }), i % 2 ? 330 : -330, 0, 260 - Math.floor(i / 2) * 230);
     s.actor('vael', 0, -78, FRONT, 'sit', {}, 100);
     s.actor('corvane', -170, 150, PI / 2 + 0.35, 'idle', {}, 0);
-    s.glow('#ff6a3a', 900, 0.5, 0, 330, -240);
+    // One of the stolen suns, kept where the Regent can admire it.
+    const sun = new Sun(210, { pole: [0.2, 0.9, 0.4], needles: 12, reach: 2.4, look: { deep: '#7a1010', mid: '#d8341a', hot: '#ff7a34', core: '#ffc890', cloth: '#1c0a1c', sheen: '#c83a6a' } });
+    s.add(sun.root, 0, 372, -720);
+    s.tick((b) => { sun.root.rotation.y = b.t * 0.03; sun.set(b.t, 1.75, 0.9); });
+    s.make('oculus', (k) => { k.torus(262, 16, '#c8963a', { at: [0, 372, -500], n: 70, gloss: 0.7 }).torus(240, 4, '#7a1c34', { at: [0, 372, -500], n: 70 }); for (let i = 0; i < 12; i++) { const a = (i / 12) * PI * 2; k.limb([cos(a) * 262, 372 + sin(a) * 262, -500], [cos(a) * 330, 372 + sin(a) * 330, -500], 9, 4, '#c8963a', { gloss: 0.7 }); } });
     s.drift(60, [900, 500, 700], 6, '#ffa86a', [0, 16, 0], 220);
     s.cam([190, 120, 660], [110, 190, 520], [-20, 170, -60], [-10, 200, -70]);
   },
   enemyBridge: (s) => {
     s.light('#ffc08a', 1.4, '#7a5ab8', '#2a1040', 0.95, [0.5, 0.8, 0.6], { rim: '#ff9a7a', shade: '#2a0a4a' }).floor('#33264a').backdrop(space('rim'));
-    s.make('ribs', (k) => { for (let i = -3; i <= 3; i++) k.lock([[i * 170, 0, -200], [i * 178, 210, -190], [i * 120, 430, -120]], 17, '#4a5a4a', { tip: 0.7, gloss: 0.4 }); k.box(1200, 40, 40, '#3a2f52', { at: [0, 20, -200], r: 6 }); k.box(1200, 6, 10, '#ffb43a', { at: [0, 42, -178], glow: 1.4, r: 0 }); });
+    s.make('ribs', (k) => { for (let i = -3; i <= 3; i++) k.lock([[i * 170, 0, -200], [i * 178, 210, -190], [i * 120, 430, -120]], 17, '#4c3468', { tip: 0.7, gloss: 0.4 }); k.box(1200, 40, 40, '#3a2f52', { at: [0, 20, -200], r: 6 }); k.box(1200, 3, 6, '#ff7a3a', { at: [0, 42, -178], glow: 0.9, r: 0 }); });
     s.actor('corvane', 0, 0, FRONT + 0.42, 'command');
     for (const [x, t] of [[-250, 0.7], [250, -0.7]] as const) { const b = enemyBody('trooper'); s.beast(b, x, -80, FRONT + t); }
     s.cam([-150, 120, 460], [-60, 125, 370], [0, 95, 0], [0, 105, 0]);
   },
   enemyFleet: (s) => {
     s.light('#ffb08a', 1.9, '#8a5ac8', '#3a0a3a', 1.05, [0.6, 0.7, 0.6], { rim: '#ff8a6a', shade: '#4a0a4a', reach: 1500 });
-    s.backdrop((c, w, h) => { wash(c, w, h, ['#0c0414', '#3a1030', '#1a0820']); stars(c, w, h, 260, 4); clouds(c, w, h, ['#c83a4a', '#7a2a8a', '#ff8a5a'], 40, 9, 0.22, 0.35); });
+    s.backdrop((c, w, h) => paintSky(c, w, h, 'nebula', ['#10040e', '#3a0c24', '#7a1c34', '#cc4a3a', '#ffb070'], [-0.5, 0.1, 1], 4));
     const lead = s.craft(VESSELS.carrion!(), 0, 0, 0, PI + 0.55, 1.6, { power: 0.5 });
     s.tick((b) => void lead.position.set(60 - b.t * 13, sin(b.t * 0.6) * 5, b.t * 8));
     for (let i = 0; i < 10; i++) { const side = i % 2 ? 1 : -1; const r = Math.floor(i / 2) + 1; const g = s.craft((i % 3 ? VESSELS.destroyer : VESSELS.carrier)!(), 0, 0, 0, PI + 0.55, 0.85); s.tick((b) => void g.position.set(260 + r * 150 - b.t * 13, side * 46 + 40 * (i % 3) - 30, -r * 210 * (side > 0 ? 1 : 0.35) - 120 + b.t * 8)); }
@@ -446,9 +485,13 @@ export const SETS: Record<ShotArt, Build> = {
   },
   forge: (s) => {
     s.light('#c8a0ff', 1.5, '#7a4ad8', '#4a1020', 1, [-0.4, 0.9, 0.5], { rim: '#ff8a4a', shade: '#2a0a6a', reach: 1200 });
-    s.backdrop((c, w, h) => { wash(c, w, h, ['#05030f', '#1a0c34', '#0a0618']); stars(c, w, h, 380, 6); planet(c, w * 0.5, h * 1.42, h * 0.95, '#5a4a7a', { craters: 50, light: -1.4 }); });
-    const wheel = s.make('forgewheel', (k) => { k.torus(260, 26, '#3a2c5c', { n: 60 }).torus(260, 9, '#ff7a2e', { at: [0, 0, 24], glow: 1.7, n: 60 }); for (let i = 0; i < 12; i++) { const a = (i / 12) * PI * 2; k.box(60, 40, 70, '#5a4a84', { at: [cos(a) * 280, sin(a) * 280, 0], rot: [0, 0, a] }); k.limb([0, 0, 0], [cos(a) * 250, sin(a) * 250, 0], 5, 3, '#c87aff', { glow: 1.4 }); } k.ball(70, 70, 70, '#ffb04a', { glow: 1.6 }); }, 120, 90, -260);
-    s.glow('#ff6a2a', 1300, 0.6, 120, 90, -250, 0.05);
+    s.backdrop((c, w, h) => { paintSky(c, w, h, 'moon', ['#07040f', '#150a2c', '#2a1450', '#4a2272', '#6a3a90'], [0.1, -2.05, 1.9], 3); c.globalCompositeOperation = 'multiply'; c.fillStyle = '#b89ad8'; c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'source-over'; });
+    const wheel = s.make('forgewheel', (k) => { k.torus(260, 26, '#3a2c5c', { n: 60 }).torus(260, 9, '#ff7a2e', { at: [0, 0, 24], glow: 1.7, n: 60 }); for (let i = 0; i < 12; i++) { const a = (i / 12) * PI * 2; k.box(60, 40, 70, '#5a4a84', { at: [cos(a) * 280, sin(a) * 280, 0], rot: [0, 0, a] }); k.limb([0, 0, 0], [cos(a) * 250, sin(a) * 250, 0], 5, 3, '#c87aff', { glow: 1.4 }); } }, 120, 90, -260);
+    // Every thread of the Pall is spun off this.
+    const heart = new Sun(84, { pole: [0.1, 0.2, 1], needles: 14, reach: 2.6 });
+    s.add(heart.root, 120, 90, -250);
+    s.tick((b) => { heart.root.rotation.z = b.t * -0.2; heart.set(b.t, 0.75, 1); });
+    s.glow('#ff6a2a', 1100, 0.22, 120, 90, -280, 0.05);
     for (let i = 0; i < 9; i++) s.make('forgetower', (k) => k.box(70, 400, 70, '#2c2148', { r: 6 }).box(74, 8, 74, '#ff7a3a', { at: [0, 90, 0], glow: 1.4 }).box(74, 8, 74, '#ff7a3a', { at: [0, 20, 0], glow: 1.4 }), (i - 4) * 170 + 60, -330 + (i % 3) * 60, -120 - (i % 2) * 160);
     s.tick((b) => void (wheel.rotation.z = b.t * 0.12));
     const ship = s.craft(orihime(), -420, -30, 220, 0.3, 0.8);
@@ -458,13 +501,14 @@ export const SETS: Record<ShotArt, Build> = {
   },
   forgeFall: (s, on) => {
     SETS.forge(s, on);
-    s.puffs(30, (q) => [(q() - 0.5) * 900 + 80, (q() - 0.4) * 520, -80 + q() * 180], 260, '#fire', 60, 1.1);
-    const flash = s.glow('#ffe0b0', 100, 2, 120, 90, -100);
+    s.puffs(16, (q) => [(q() - 0.5) * 820 + 100, 60 + (q() - 0.5) * 400, -140 + q() * 180], 120, '#fire', 50, 1.3);
+    const flash = s.glow('#ffd0a0', 100, 0.8, 120, 90, -100);
     s.tick((b) => { flash.scale.setScalar(200 + b.k ** 2 * 3000); s.camera.position.x += sin(b.t * 60) * 6; });
   },
   sunrise: (s) => {
-    s.light('#ffd890', 2.2, '#8fb0ff', '#6a5a9a', 1.15, [0.5, 0.45, -0.75], { rim: '#ffd89a', shade: '#2a3a8a', warm: '#ffe0a0' }).floor('#c4d8ee');
-    s.backdrop((c, w, h) => { wash(c, w, h, ['#22306a', '#8a7ab0', '#ffc88a', '#fff0c8']); clouds(c, w, h, ['#fff0c0', '#ffb08a', '#4a4a80'], 40, 3, 0.26, 0.18, 0.05, 0.6); });
+    s.light('#ffd890', 2.2, '#8fb0ff', '#6a5a9a', 1.15, [0.5, 0.45, -0.75], { rim: '#ffd89a', shade: '#2a3a8a', warm: '#ffe0a0' }).floor('#b4c4ea', 0, 9000);
+    s.scene.fog = new THREE.Fog('#ffcf9a', 900, 3600);
+    s.backdrop((c, w, h) => paintSky(c, w, h, 'dusk', ['#2a3a80', '#8a6ab0', '#f09a8a', '#ffcf8a', '#fff4d0'], [0.3, 0.1, -0.3], 5));
     const sun = new Sun(96, { needles: 0, pole: [0.8, -0.3, 0.4], look: { deep: '#ff9a3a', mid: '#ffb84a', hot: '#ffd878', core: '#fff4cc', cloth: '#6a3a5a' } });
     s.add(sun.root, 240, 250, -1500);
     // The cloth is coming away.
@@ -478,7 +522,7 @@ export const SETS: Record<ShotArt, Build> = {
   },
   desert: (s) => {
     s.light('#fff0c0', 2, '#c0a8f8', '#8a5a9a', 1.25, [-0.7, 0.8, 0.5], { rim: '#fff0c8', shade: '#5a2a8a', reach: 900 }).floor('#ecd8bc');
-    s.backdrop((c, w, h) => { wash(c, w, h, ['#5a6ac8', '#b8a0e0', '#ffd0c0', '#fff0d0']); planet(c, w * 0.74, h * 0.3, h * 0.15, '#ffe0a0', { halo: '#fff0c0', light: -2 }); planet(c, w * 0.6, h * 0.2, h * 0.05, '#ff9a8a', { halo: '#ffb0a0' }); clouds(c, w, h, ['#ffffff', '#ffc0d0'], 30, 5, 0.2, 0.16, 0.2, 0.7); });
+    s.backdrop((c, w, h) => { paintSky(c, w, h, 'dusk', ['#3a48b0', '#8a70cc', '#e49ac0', '#ffd0b0', '#fff2dc'], [0.8, 0.3, -0.25], 9); planet(c, w * 0.74, h * 0.3, h * 0.15, '#ffe0a0', { halo: '#fff0c0', light: -2 }); planet(c, w * 0.6, h * 0.2, h * 0.05, '#ff9a8a', { halo: '#ffb0a0' }); });
     for (let i = 0; i < 12; i++) s.add(prop('crystal', 60, i).root, (i - 6) * 130 + (i % 3) * 40, -6, -240 - (i % 4) * 130, i, 0.9 + (i % 3) * 0.5);
     for (let i = 0; i < 6; i++) s.make('dune', (k) => k.ball(300, 60, 160, '#f4e4c8'), (i - 3) * 330, -14, -420 - (i % 2) * 200);
     s.actor('juno', -110, 20, FRONT + 0.5, 'idle', { outfit: 'void', scarf: '#2ac0d8' });
@@ -496,14 +540,14 @@ export const SETS: Record<ShotArt, Build> = {
     s.cam([-160, -30, 980], [-60, 10, 900], [60, 30, -100]);
   },
   galaxy: (s) => {
-    starry(s).backdrop((c, w, h) => { wash(c, w, h, ['#02020a', '#070a24', '#02020a']); stars(c, w, h, 300, 21); galaxy(c, w * 0.56, h * 0.48, w * 0.36, -0.35, ['#ffd9b0', '#8fb8ff'], 11); });
+    starry(s).backdrop((c, w, h) => paintSky(c, w, h, 'galaxy', ['#02020a', '#0a0c2c', '#6a94ff', '#ffb877', '#fff0d0'], [0.2, 0.04, 1.35, 0.35], 2));
     const ship = s.craft(orihime(), 0, 0, 0, 0.35, 0.55);
     s.tick((b) => void ship.position.set(-330 + b.t * 8, -110 + b.t * 2.5, 100));
     s.drift(80, [1800, 900, 700], 6, '#ffffff', [-12, 0, 0]);
     s.cam([0, 0, 900], [40, 10, 820], [0, 0, 0]);
   },
   crossing: (s) => {
-    starry(s).backdrop((c, w, h) => { wash(c, w, h, ['#010108', '#04051a', '#010108']); galaxy(c, w * 0.1, h * 0.66, w * 0.44, -0.4, ['#ffd9b0', '#8fb8ff'], 11); stars(c, w * 0.5, h, 80, 2); });
+    starry(s).backdrop((c, w, h) => paintSky(c, w, h, 'galaxy', ['#010108', '#06071e', '#6a94ff', '#ffb877', '#fff0d0'], [-1.5, -0.35, 1.7, 0.4], 1));
     const ship = s.craft(orihime(), 0, 0, 0, 0.15, 0.8);
     s.tick((b) => void ship.position.set(30 + b.t * 12, sin(b.t * 0.6) * 3, 0));
     s.glow('#ffd890', 240, 0.5, 70, 20, 6, 0.1);
@@ -513,8 +557,8 @@ export const SETS: Record<ShotArt, Build> = {
     s.light('#ffb880', 1.9, '#c86a7a', '#4a1040', 1.1, [-0.6, 0.7, 0.6], { rim: '#ffb88a', shade: '#5a0a4a', reach: 1300 }).backdrop(space('storm'));
     const hulk = s.craft(VESSELS.carrion!(), 0, 0, 0, PI + 0.4, 2, { limp: true, thrust: 0 });
     s.tick((b) => { hulk.position.set(60, 60 - b.t * 9, -120); hulk.rotation.z = 0.24 + b.t * 0.012; });
-    s.puffs(22, (q) => [(q() - 0.5) * 760 + 60, (q() - 0.3) * 160, -60 + q() * 140], 170, '#fire', 130, 2);
-    s.puffs(16, (q) => [(q() - 0.5) * 1000, -170 + q() * 60, q() * 200], 520, '#d88a6a', 30, 5);
+    s.puffs(13, (q) => [(q() - 0.5) * 700 + 60, 60 + (q() - 0.3) * 150, 20 + q() * 110], 120, '#fire', 130, 2);
+    s.puffs(12, (q) => [(q() - 0.5) * 1500, -300 + q() * 50, q() * 160], 190, '#a8505a', 24, 6);
     for (let i = 0; i < 9; i++) { const g = s.add(wreck(i + 3), 0, 0, 0, i, 0.5); s.tick((b) => { g.position.set((i - 4) * 150, 190 - ((b.t * (14 + i * 3) + i * 60) % 420), 60 + (i % 3) * 70); g.rotation.x = b.t * 0.4 + i; }); }
     s.cam([-220, 80, 940], [-120, 160, 1120], [40, 10, 0], [40, 0, 0]);
   },
@@ -533,10 +577,10 @@ export const SETS: Record<ShotArt, Build> = {
     s.actor('kaito', 0, 285, PI / 2, 'idle', {}).root.scale.setScalar(0.62);
     s.actor('pip', 84, 262, PI / 2 - 0.3, 'idle', {}).root.scale.setScalar(0.46);
     s.drift(50, [800, 500, 600], 6, '#ffe8b0', [0, 10, 0], 220);
-    s.cam([-90, 200, 820], [20, 170, 660], [0, 140, 0]);
+    s.cam([-120, 170, 860], [20, 150, 700], [0, 128, 0], [0, 122, 0]);
   },
   derelict: (s) => {
-    s.light('#8fc0f0', 1, '#3a6a98', '#0a1428', 0.8, [-0.6, 0.8, 0.4], { rim: '#6fe8ff', shade: '#0a1a4a', reach: 1200 }).backdrop((c, w, h) => { wash(c, w, h, ['#140a1c', '#5a2a34', '#2a1428']); clouds(c, w, h, ['#c86a4a', '#3a1a30', '#ffa070'], 60, 12, 0.2, 0.2); });
+    s.light('#8fc0f0', 1, '#3a6a98', '#0a1428', 0.8, [-0.6, 0.8, 0.4], { rim: '#6fe8ff', shade: '#0a1a4a', reach: 1200 }).backdrop((c, w, h) => paintSky(c, w, h, 'storm', ['#0c0a18', '#241426', '#48222c', '#7a3c34', '#b06a4a'], [1.3, 0.5, 0.4], 5));
     const hulk = s.craft(orihime(), 0, 0, 0, 0.4, 2, { limp: true, thrust: 0 });
     hulk.traverse((o) => { if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshToonMaterial) o.material.color.set('#4a5a78'); });
     s.tick((b) => { hulk.rotation.z = 0.2 + sin(b.t * 0.3) * 0.02; hulk.position.x = b.t * 3; });
@@ -548,19 +592,19 @@ export const SETS: Record<ShotArt, Build> = {
     s.cam([-420, 20, 860], [-240, 60, 800], [-40, 10, 0], [20, 10, 0]);
   },
   vault: (s) => {
-    s.light('#fff0c0', 1.7, '#8fd8ff', '#2a5a9a', 1.25, [-0.3, 0.9, 0.6], { rim: '#fff0b0', shade: '#0a3a8a', reach: 1200 }).backdrop(space('comet'));
+    s.light('#ffe0a8', 1.25, '#6ab0f0', '#1a3a8a', 0.95, [-0.3, 0.9, 0.6], { rim: '#fff0b0', shade: '#0a3a8a', reach: 1200 }).backdrop(space('comet'));
     for (let i = 0; i < 30; i++) { const a = (i / 30) * PI * 2; const g = s.add(prop('crystal', 60, i).root, cos(a) * 640, sin(a) * 380, -300 - (i % 5) * 90, 0, 1.4 + (i % 3) * 0.5); g.rotation.z = a + PI / 2; }
-    for (let i = 0; i < 26; i++) { const [x, y, z] = [((i * 211) % 1000) - 500, ((i * 97) % 520) - 260, -((i * 61) % 420)]; const l = s.make('lantern', (k) => k.lathe([[7, 0], [12, 10], [12, 24], [6, 34], [0, 36]], '#ffe0a0', { glow: 1.5 }), x, y, z); s.glow('#ffd080', 130, 0.6, x, y + 18, z, 0.1); s.tick((b) => void (l.position.y = y + sin(b.t + i) * 5)); }
+    for (let i = 0; i < 26; i++) { const [x, y, z] = [((i * 211) % 1000) - 500, ((i * 97) % 520) - 260, -((i * 61) % 420)]; const l = s.make('lantern', (k) => k.lathe([[7, 0], [12, 10], [12, 24], [6, 34], [0, 36]], '#ffe0a0', { glow: 1.5 }), x, y, z); s.glow('#ffb850', 110, 0.32, x, y + 18, z, 0.1); s.tick((b) => void (l.position.y = y + sin(b.t + i) * 5)); }
     const ship = s.craft(orihime(), -100, -40, 80, 0.4, 0.8);
     s.tick((b) => void (ship.position.x = -140 + b.t * 8));
     s.cam([-140, 0, 900], [-40, 30, 780], [0, 0, -80]);
   },
   title: (s) => {
-    starry(s).backdrop((c, w, h) => { drawSky(c, w, h, 'rim'); });
+    starry(s).backdrop((c, w, h) => { paintSky(c, w, h, 'galaxy', ['#02020a', '#0a0c2c', '#6a94ff', '#ffb877', '#fff0d0'], [0.75, 0.32, 1.1, 0.35], 2); });
     const ship = s.craft(orihime(), 0, -40, 0, 0.5, 1.5, { thrust: 1 });
     s.tick((b) => { ship.position.y = -46 + sin(b.t * 0.7) * 5; ship.children[0]!.rotation.x = sin(b.t * 0.5) * 0.02; });
     s.drift(160, [2200, 1000, 900], 7, '#dfe8ff', [-90, 0, 40]);
-    s.cam([130, 30, 780], [70, 60, 700], [0, 24, 0], [0, 20, 0]);
+    s.cam([20, 30, 800], [-50, 60, 730], [-100, 24, 0], [-112, 20, 0]);
     s.title = true;
   },
   reef: (s) => {

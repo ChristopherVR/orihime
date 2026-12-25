@@ -4,6 +4,8 @@ import type { StageState } from '../../sim/types.ts';
 import { envOf, inside, type Shape } from '../../sim/zone.ts';
 import { floorTexture, styleOf } from '../art/floors.ts';
 import { drawSky } from '../art/sky.ts';
+import { floorMaterial, groundTime, sea, skirting, type Sea } from './ground.ts';
+import { Earth, Sun } from './heavens.ts';
 import { prop, type Piece } from './props.ts';
 import type { Lights } from './screen.ts';
 import { Kit, Skin, dice, glowSprite, glowTexture, part, rimLight, shade } from './toon.ts';
@@ -25,14 +27,14 @@ interface Mood {
   wall: number;
   ragged: number;
   /** What lies below the edge. */
-  base?: { color: string; glow?: number; y: number };
+  base?: { kind: Sea; colors: [string, string, string, string]; mist: string; y: number };
 }
 const MOODS: Record<Theme, Mood> = {
-  ice: { sun: ['#ffe6d0', 1.75], sky: '#8fb4ff', ground: '#3a4a8a', fill: 1.25, dir: [-0.8, 0.95, 0.35], fog: ['#6f8fc4', 1900, 4300], rim: '#bfe0ff', shade: '#1a3a8a', warm: '#ffd8b8', wall: 96, ragged: 0.7, base: { color: '#5f86b8', y: -130 } },
-  mars: { sun: ['#ffd0a0', 2], sky: '#d08aa8', ground: '#5a2450', fill: 1.1, dir: [-0.9, 0.8, 0.3], fog: ['#b85a4a', 1900, 4300], rim: '#ffb88a', shade: '#5a1a5a', warm: '#ffc890', wall: 110, ragged: 0.8, base: { color: '#8a3a38', y: -150 } },
-  forge: { sun: ['#c8a8ff', 1.35], sky: '#7a5ac8', ground: '#6a2438', fill: 1.15, dir: [-0.5, 1, 0.45], fog: ['#2a1048', 1500, 3600], rim: '#ff8a4a', shade: '#3a0a6a', warm: '#ff9a5a', wall: 150, ragged: 0.16, base: { color: '#ff5a1e', glow: 0.85, y: -260 } },
-  glass: { sun: ['#fff0c8', 1.95], sky: '#b8a0f0', ground: '#7a4a8a', fill: 1.25, dir: [-0.7, 0.9, 0.5], fog: ['#c890b8', 1900, 4500], rim: '#fff0c0', shade: '#5a2a8a', warm: '#ffe0b0', wall: 90, ragged: 0.9, base: { color: '#d8b0a8', y: -120 } },
-  box: { sun: ['#ffe0a0', 1.9], sky: '#c87a8a', ground: '#5a1a3a', fill: 1.05, dir: [-0.5, 1, 0.6], fog: ['#4a1a28', 1600, 3800], rim: '#ffd890', shade: '#5a0a3a', warm: '#ffd890', wall: 190, ragged: 0.04, base: { color: '#5a2432', y: -200 } },
+  ice: { sun: ['#ffdcb0', 2.05], sky: '#7ea4ff', ground: '#28367e', fill: 1.0, dir: [-0.8, 0.8, 0.35], fog: ['#3a5c9c', 1900, 4300], rim: '#bfe0ff', shade: '#1a3a8a', warm: '#ffd8b8', wall: 96, ragged: 0.7, base: { kind: 'floe', colors: ['#0c2450', '#143a70', '#4a86c0', '#a4cbea'], mist: '#9cc4f0', y: -170 } },
+  mars: { sun: ['#ffd0a0', 2], sky: '#d08aa8', ground: '#5a2450', fill: 1.1, dir: [-0.9, 0.8, 0.3], fog: ['#8a3c50', 1900, 4300], rim: '#ffb88a', shade: '#5a1a5a', warm: '#ffc890', wall: 110, ragged: 0.8, base: { kind: 'dunes', colors: ['#4a1838', '#7c2c3c', '#a84a3c', '#d87a48'], mist: '#e8906a', y: -210 } },
+  forge: { sun: ['#c8a8ff', 1.35], sky: '#7a5ac8', ground: '#6a2438', fill: 1.15, dir: [-0.5, 1, 0.45], fog: ['#2a1048', 1500, 3600], rim: '#ff8a4a', shade: '#3a0a6a', warm: '#ff9a5a', wall: 150, ragged: 0.16, base: { kind: 'lava', colors: ['#1c0a2a', '#7a1420', '#f04a12', '#ffb040'], mist: '#5a2060', y: -300 } },
+  glass: { sun: ['#fff0c8', 1.95], sky: '#b8a0f0', ground: '#7a4a8a', fill: 1.25, dir: [-0.7, 0.9, 0.5], fog: ['#c890b8', 1900, 4500], rim: '#fff0c0', shade: '#5a2a8a', warm: '#ffe0b0', wall: 90, ragged: 0.9, base: { kind: 'dunes', colors: ['#8a5aa0', '#c088b4', '#e8b8b4', '#ffe4c4'], mist: '#ffd8e8', y: -170 } },
+  box: { sun: ['#ffe0a0', 1.9], sky: '#c87a8a', ground: '#5a1a3a', fill: 1.05, dir: [-0.5, 1, 0.6], fog: ['#4a1a28', 1600, 3800], rim: '#ffd890', shade: '#5a0a3a', warm: '#ffd890', wall: 190, ragged: 0.04, base: { kind: 'weave', colors: ['#240a1e', '#4a1430', '#6e2440', '#9a3c4c'], mist: '#c86a6a', y: -260 } },
   derelict: { sun: ['#7fb0f0', 0.34], sky: '#4a7aa8', ground: '#1a2a4a', fill: 0.42, dir: [-0.6, 1, 0.3], fog: ['#0c1626', 1300, 3200], rim: '#6fe8ff', shade: '#0a2a5a', warm: '#8fe0ff', wall: 140, ragged: 0.3 },
   ship: { sun: ['#fff2dc', 1.75], sky: '#a8b8f0', ground: '#5a4a7a', fill: 1.2, dir: [-0.45, 1, 0.5], fog: ['#0a0e24', 2600, 5200], rim: '#a8c8ff', shade: '#2a2a7a', warm: '#ffe4b8', wall: 120, ragged: 0 },
   luna: { sun: ['#fff4e0', 2.15], sky: '#8fa8ff', ground: '#4a3a7a', fill: 1.15, dir: [-0.5, 0.9, 0.6], fog: ['#0a0e24', 9000, 9900], rim: '#9fc4ff', shade: '#1a1a6a', warm: '#ffe8c8', wall: 0, ragged: 0 },
@@ -93,6 +95,8 @@ export class Place {
   private readonly stars: THREE.Points[] = [];
   private readonly motes: THREE.Points;
   private sky: THREE.CanvasTexture | null = null;
+  /** Suns and worlds that hang in the sky: [across, up, away] as the camera sees them. */
+  private bodies: { root: THREE.Object3D; at: [number, number, number]; tick: (t: number) => void }[] = [];
 
   constructor() {
     this.root.add(this.fixed);
@@ -119,6 +123,13 @@ export class Place {
       this.build({ ...s, active: -1 }, scene, lights, fresh);
     }
     for (const p of this.pieces) p.tick?.(t);
+    groundTime.value = t;
+    for (const b of this.bodies) {
+      // The camera looks down at a slant, so "up" on screen is mostly away over the map.
+      const [x, y, z] = b.at;
+      b.root.position.set(cx * 0.96 + x * Math.min(1, aspect / 1.6), y * 0.557 - z * 0.83, cz * 0.96 - y * 0.83 - z * 0.557);
+      b.tick(Math.floor(t * 12) / 12);
+    }
     if (this.sky) fitSky(this.sky, aspect, cx * 0.000012, -cz * 0.00002);
     // Star fields travel with the camera and wrap, each layer at its own pace.
     this.stars.forEach((q, i) => q.position.set(cx - ((cx * (i ? 0.55 : 0.2)) % 3000), 0, cz - ((cz * (i ? 0.55 : 0.2)) % 3000)));
@@ -145,6 +156,7 @@ export class Place {
       scene.background = this.sky ?? new THREE.Color(m.fog[0]);
       this.stars.forEach((q) => (q.visible = !!this.sky && stage.theme !== 'storm'));
       this.motes.visible = !space;
+      this.hang(stage.theme);
       (this.motes.material as THREE.PointsMaterial).color.set(stage.theme === 'forge' ? '#ff8a3a' : stage.theme === 'ice' ? '#ffffff' : m.warm);
     }
     const env = envOf(s);
@@ -163,6 +175,22 @@ export class Place {
     if (stage.mode === 'hub') this.dressShip();
   }
 
+  /** What the story put in this sky. */
+  private hang(theme: Theme): void {
+    for (const b of this.bodies) {
+      b.root.removeFromParent();
+      b.root.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } });
+    }
+    this.bodies = [];
+    if (theme !== 'luna') return;
+    // Home, freezing, and the sun half sewn up.
+    const sun = new Sun(330, { pole: [0.3, 0.9, 0.55], needles: 9, reach: 2.6 });
+    const earth = new Earth(210, [-0.75, 0.55, 0.35]);
+    earth.root.rotation.set(0.9, 0.4, 0.35);
+    this.bodies.push({ root: sun.root, at: [-1450, 760, 1700], tick: (t) => sun.set(t, 1.35, 0.95) }, { root: earth.root, at: [1330, 680, 1500], tick: (t) => earth.set(t, 0.62, 0.35) });
+    for (const b of this.bodies) this.root.add(b.root);
+  }
+
   /** In space the edge of the map is a line of marker lights. */
   private buoys(shapes: Shape[]): void {
     const edge = boundary(shapes, 110);
@@ -173,7 +201,7 @@ export class Place {
   }
 
   private floor(theme: Theme, shapes: Shape[]): void {
-    const mat = new THREE.MeshToonMaterial({ map: floorTexture(theme) });
+    const mat = floorMaterial(theme, floorTexture(theme), shapes);
     for (const s of shapes) {
       const g = s.kind === 'rect' ? new THREE.PlaneGeometry(s.x1 - s.x0, s.y1 - s.y0) : new THREE.CircleGeometry(s.r, 72);
       g.rotateX(-PI / 2);
@@ -204,6 +232,9 @@ export class Place {
     const rough = m.ragged > 0.5;
     const d = dice(3);
     const lamps: THREE.Matrix4[] = [];
+    const dark = skirting(edge, step, 74, m.shade, theme === 'ship' ? 0.35 : 0.62);
+    dark.userData.own = true;
+    this.fixed.add(dark);
     edge.forEach((e, i) => {
       const back = e.ny < -0.45;
       const front = e.ny > 0.3;
@@ -269,20 +300,7 @@ export class Place {
       const [x0, y0, x1, y1] = s.kind === 'rect' ? [s.x0, s.y0, s.x1, s.y1] : [s.x - s.r, s.y - s.r, s.x + s.r, s.y + s.r];
       Object.assign(box, { x0: Math.min(box.x0, x0), y0: Math.min(box.y0, y0), x1: Math.max(box.x1, x1), y1: Math.max(box.y1, y1) });
     }
-    if (m.base) {
-      const g = new THREE.PlaneGeometry(box.x1 - box.x0 + 7000, box.y1 - box.y0 + 7000, 60, 60).rotateX(-PI / 2);
-      const p = g.getAttribute('position');
-      const d = dice(6);
-      if (!m.base.glow) for (let i = 0; i < p.count; i++) p.setY(i, d() * 70);
-      g.computeVertexNormals();
-      g.translate((box.x0 + box.x1) / 2, m.base.y, (box.y0 + box.y1) / 2);
-      const col = new THREE.Color(m.base.color);
-      const mat = m.base.glow ? new THREE.MeshBasicMaterial({ color: col.multiplyScalar(m.base.glow) }) : new THREE.MeshToonMaterial({ color: col });
-      const q = new THREE.Mesh(g, mat);
-      q.receiveShadow = true;
-      q.userData.own = true;
-      this.fixed.add(q);
-    }
+    if (m.base) this.fixed.add(sea(m.base.kind, m.base.colors, m.base.mist, box, m.base.y));
     if (theme === 'ship') return;
     const d = dice(21);
     const skin = new Skin();

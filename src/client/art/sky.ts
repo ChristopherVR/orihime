@@ -1,6 +1,7 @@
 import { TAU, lerp } from '../../sim/math.ts';
 import type { Theme } from '../../sim/stages.ts';
 import { alpha, glow, pen, type Ctx } from './ink.ts';
+import { paintSky } from './paint.ts';
 
 /** Airbrush: big soft clouds laid over each other, the way the old backgrounds were painted. */
 export function clouds(c: Ctx, w: number, h: number, colors: string[], n: number, seed: number, a = 0.22, flat = 0.55, y0 = 0, y1 = 1): void {
@@ -119,57 +120,12 @@ export function galaxy(c: Ctx, x: number, y: number, r: number, tilt: number, co
 /** Backdrop behind the space missions. */
 export function drawSky(c: Ctx, w: number, h: number, theme: Theme): void {
   switch (theme) {
-    case 'luna':
-      wash(c, w, h, ['#060716', '#0d1030', '#1a1740']);
-      stars(c, w, h, 520, 4);
-      planet(c, w * 0.8, h * 0.26, h * 0.13, '#a9bfd4', { ice: true, halo: '#7fb0ff' });
-      planet(c, w * 0.3, h * 1.5, h * 0.92, '#b9b2b8', { craters: 60, light: -1.2 });
-      break;
-    case 'storm':
-      wash(c, w, h, ['#1a0f2c', '#6a2f3c', '#c8763e', '#7a3440']);
-      clouds(c, w, h, ['#ffcf8a', '#e08a4e', '#8a3a4a', '#ffe8c0'], 80, 8, 0.3, 0.16);
-      clouds(c, w, h, ['#3a1a3a', '#5a2438'], 30, 12, 0.4, 0.14);
-      c.save();
-      c.translate(w * 0.72, h * 0.6);
-      c.scale(1, 0.42);
-      for (let i = 9; i > 0; i--) {
-        c.beginPath();
-        c.arc(0, 0, i * w * 0.022, i, i + 5.2);
-        c.lineWidth = w * 0.013;
-        c.strokeStyle = alpha(i % 2 ? '#d8543a' : '#ffc08a', 0.5);
-        c.stroke();
-      }
-      c.restore();
-      break;
-    case 'nebula':
-      wash(c, w, h, ['#0c0828', '#2a1250', '#160a38']);
-      stars(c, w, h, 380, 9);
-      clouds(c, w, h, ['#ff6ac0', '#7a4aff', '#3a6aff', '#c04aff'], 60, 21, 0.24, 0.6);
-      clouds(c, w, h, ['#5affe0', '#ffb0e8'], 16, 33, 0.16, 0.5);
-      break;
-    case 'rim':
-      wash(c, w, h, ['#02020a', '#05061a', '#0a0a26']);
-      stars(c, w, h, 90, 14);
-      galaxy(c, w * 0.2, h * 0.72, w * 0.46, -0.32, ['#ffd9a0', '#7fb0ff']);
-      galaxy(c, w * 0.88, h * 0.2, w * 0.05, 0.6, ['#c8d8ff', '#ffb0d0'], 8);
-      break;
-    case 'reef':
-      // Green-black water with a drowned sun in it.
-      wash(c, w, h, ['#04141c', '#0c3a42', '#1a5a56', '#08202a']);
-      stars(c, w, h, 160, 31);
-      glow(c, w * 0.68, h * 0.3, h * 0.42, '#b8ffd8', 0.5);
-      glow(c, w * 0.68, h * 0.3, h * 0.1, '#f4ffe0', 0.9);
-      clouds(c, w, h, ['#1a6a6a', '#0a2a3a', '#4aa88a'], 60, 41, 0.24, 0.28);
-      clouds(c, w, h, ['#02121a', '#062028'], 26, 43, 0.4, 0.2, 0.5, 1);
-      break;
-    case 'comet':
-      wash(c, w, h, ['#0a1434', '#1c3a66', '#2a5a80']);
-      clouds(c, w, h, ['#bff0ff', '#5a90d0', '#fff0b0'], 50, 17, 0.2, 0.5);
-      stars(c, w, h, 200, 3);
-      break;
-    default:
-      wash(c, w, h, ['#05060f', '#10122a']);
-      stars(c, w, h, 420, 6);
-      clouds(c, w, h, ['#2a4a8a', '#5a2a6a'], 18, 5, 0.16);
+    case 'luna': return paintSky(c, w, h, 'moon', ['#05060f', '#0b0e2a', '#171a4a', '#2c2a6e', '#4a4096'], [-0.35, -2.3, 1.95]);
+    case 'storm': return paintSky(c, w, h, 'storm', ['#180a26', '#3c1636', '#702a3c', '#a84c3a', '#dc8c54'], [0.75, -0.25, 0.34]);
+    case 'nebula': return paintSky(c, w, h, 'nebula', ['#0a0626', '#26105c', '#5a1f96', '#b83aa6', '#ff9ad0'], [0.55, 0.25, 1]);
+    case 'rim': return paintSky(c, w, h, 'galaxy', ['#02020a', '#0a0c2c', '#6a94ff', '#ffb877', '#fff0d0'], [-1.05, -0.45, 1.75, 0.36]);
+    case 'reef': return paintSky(c, w, h, 'reef', ['#03121a', '#08303a', '#12565a', '#3aa08c', '#d0ffdc'], [0.62, 0.42, 1]);
+    case 'comet': return paintSky(c, w, h, 'crystal', ['#050d28', '#102c5e', '#2c64a8', '#6fb4e0', '#e4f8ff']);
+    default: return paintSky(c, w, h, 'deep', ['#05050f', '#0c0f2c', '#1a1c4e', '#33296e', '#4d3a86']);
   }
 }

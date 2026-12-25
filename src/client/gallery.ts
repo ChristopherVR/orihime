@@ -110,12 +110,18 @@ async function stageSheet(q: URLSearchParams): Promise<void> {
   const r = new Renderer(screen);
   const n = Number(q.get('n') ?? 60);
   const keys = (q.get('keys') ?? '').split(',').map(Number);
+  // Only the last pictures are looked at, so only they are drawn.
+  const paint = screen.render.bind(screen);
+  screen.render = () => {};
   for (let i = 0; i < n; i++) {
+    if (i === n - 2) screen.render = paint;
     w.scene = null;
     stepWorld(w, new Map(w.players.map((p, k) => [p.id, [{ seq: i + 1, mx: Number(q.get('mx') ?? 0), my: Number(q.get('my') ?? 0), ax: 0.7, ay: k ? 0.7 : -0.7, buttons: i % 16 < 8 ? keys[k] ?? 0 : 0 }]])));
     for (const p of w.players) p.hp = Math.max(p.hp, 50);
     const view = { ...w, events: w.events.splice(0) } as unknown as View;
     for (const e of view.events) r.react(e, view);
+    // &boom=8: explosions of several ages, seen this many ticks after the last.
+    if (q.get('boom') && (n - i) % 9 === Number(q.get('boom')) && n - i < 50) for (const p of w.players) r.fx.boom(p.x + 260 - (n - i) * 13, 34, p.y - 150, 60 + ((n - i) % 4) * 20);
     r.draw(view, w.players.map((p) => p.id), 1 / 60);
   }
 }

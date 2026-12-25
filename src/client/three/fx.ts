@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fireball } from './ground.ts';
 import { glowTexture } from './toon.ts';
 
 const KIND = { fan: 0, ring: 1, pool: 2, lane: 3, marker: 4, slash: 5, dial: 6 } as const;
@@ -100,6 +101,7 @@ class Pool<T extends THREE.Object3D> {
 }
 
 const flatPlane = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+const card = new THREE.PlaneGeometry(1, 1);
 const upright = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true).translate(0, 0.5, 0).rotateZ(-Math.PI / 2);
 
 interface Spark {
@@ -156,6 +158,8 @@ export class Effects {
     return s;
   });
   private readonly texts = new Map<string, THREE.CanvasTexture>();
+  private readonly fires = new Pool<THREE.Mesh>(() => new THREE.Mesh(card, fireball()));
+  private readonly blasts: { x: number; y: number; z: number; r: number; t: number; life: number; seed: number; color: string }[] = [];
   private readonly sparks: Spark[] = [];
   private readonly idle = new Map<string, THREE.Sprite[]>();
   private readonly numbers: { text: string; color: string; x: number; y: number; z: number; t: number; size: number; vx: number }[] = [];
@@ -165,12 +169,12 @@ export class Effects {
   private time = 0;
 
   constructor() {
-    this.root.add(this.decals.root, this.rods.root, this.beams.root, this.bars.root, this.labels.root, this.flash);
+    this.root.add(this.decals.root, this.rods.root, this.beams.root, this.bars.root, this.labels.root, this.fires.root, this.flash);
   }
 
   begin(t: number): void {
     this.time = t;
-    for (const p of [this.decals, this.rods, this.beams, this.bars, this.labels]) p.begin();
+    for (const p of [this.decals, this.rods, this.beams, this.bars, this.labels, this.fires]) p.begin();
   }
 
   decal(kind: DecalKind, o: DecalOpts): THREE.Mesh {
@@ -314,14 +318,16 @@ export class Effects {
     }
   }
 
-  /** The classic: white flash, ring, rolling cloud, flying embers. */
+  /** The classic: white flash, ring, a cel fireball that cools to smoke, flying embers. */
   boom(x: number, y: number, z: number, r: number, color = '#ff9a3a'): void {
     this.spark('dot', x, y, z, { size: r * 3.6, to: 0.5, life: 0.2, color: '#fff2d0', glow: 2.4 });
     this.spark('star', x, y, z, { size: r * 2.6, to: 0.8, life: 0.12, glow: 2 });
     this.shock(x, Math.max(2, y - 20), z, r * 1.25, color, 0.34);
     const n = Math.min(12, 5 + Math.round(r / 24));
-    this.spark('smoke', x, y, z, { n, size: r * 0.72, to: 1.5, life: 0.5, speed: r * 2.6, color: '#ffc46a', drag: 5, up: 30, jitter: r * 0.4 });
-    this.spark('smoke', x, y, z, { n: Math.ceil(n * 0.7), size: r * 0.6, to: 1.9, life: 0.85, speed: r * 1.7, color: '#6a5078', drag: 4, up: 60, jitter: r * 0.6, delay: 0.1 });
+    if (this.blasts.length > 24) this.blasts.shift();
+    this.blasts.push({ x, y, z, r, t: 0, life: 0.5 + Math.min(0.55, r / 260), seed: Math.random() * 50, color });
+    // Big ones throw off smaller ones.
+    if (r > 70) for (let i = 0; i < 3; i++) this.blasts.push({ x: x + (Math.random() - 0.5) * r * 1.5, y: y + Math.random() * r * 0.5, z: z + (Math.random() - 0.5) * r * 1.2, r: r * (0.35 + Math.random() * 0.25), t: -0.05 - Math.random() * 0.16, life: 0.55 + Math.random() * 0.25, seed: Math.random() * 50, color });
     this.spark('streak', x, y, z, { n: n + 3, size: r * 0.8, to: 0.4, life: 0.3, speed: r * 9, color, glow: 2, drag: 4 });
     this.spark('dot', x, y, z, { n: n + 4, size: 15, life: 0.75, speed: r * 5, color, glow: 2.4, pull: 420, drag: 1.6 });
     this.light(x, y, z, color, Math.min(3, r / 60));
@@ -370,6 +376,21 @@ export class Effects {
       if (k > 1) this.shocks.splice(i, 1);
       else this.decal('ring', { x: s.x, y: s.y, z: s.z, r: s.r * (1 - (1 - k) ** 3), color: s.color, glow: 1.8, alpha: 1 - k });
     }
+    for (let i = this.blasts.length - 1; i >= 0; i--) {
+      const s = this.blasts[i]!;
+      s.t += dt;
+      if (s.t < 0) continue;
+      // Drawn on twos, like everything else that moves.
+      const k = Math.floor(s.t * 24) / 24 / s.life;
+      if (k >= 1) { this.blasts.splice(i, 1); continue; }
+      const m = this.fires.next();
+      m.position.set(s.x, s.y + k * s.r * 0.35, s.z);
+      m.scale.setScalar(s.r * 3.1);
+      const u = (m.material as THREE.ShaderMaterial).uniforms;
+      u.uK!.value = k;
+      u.uSeed!.value = s.seed;
+      (u.uHot!.value as THREE.Color).set(s.color);
+    }
     for (let i = this.numbers.length - 1; i >= 0; i--) {
       const n = this.numbers[i]!;
       n.t += dt;
@@ -382,10 +403,10 @@ export class Effects {
     }
     this.flash.intensity *= Math.exp(-dt * 13);
     if (this.flash.intensity < 1) this.flash.intensity = 0;
-    for (const p of [this.decals, this.rods, this.beams, this.bars, this.labels]) p.end();
+    for (const p of [this.decals, this.rods, this.beams, this.bars, this.labels, this.fires]) p.end();
   }
   clear(): void {
-    this.numbers.length = this.slashes.length = this.shocks.length = 0;
+    this.numbers.length = this.slashes.length = this.shocks.length = this.blasts.length = 0;
     for (const s of this.sparks) s.life = 0;
   }
 }

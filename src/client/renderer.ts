@@ -92,7 +92,7 @@ export class Renderer {
   readonly camera = new THREE.PerspectiveCamera(FOV, 1, 20, 12000);
   private readonly lights = new Lights(900);
   private readonly place = new Place();
-  private readonly fx = new Effects();
+  readonly fx = new Effects();
   private readonly actors = new Map<string, Actor>();
   private readonly cam = { x: 0, z: 0, h: 800, pitch: 0.88, ready: false };
   private fence: { key: string; mesh: THREE.Mesh } | null = null;

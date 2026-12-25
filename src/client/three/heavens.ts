@@ -3,7 +3,7 @@ import { dice, glowSprite } from './toon.ts';
 
 /** Suns and worlds for the film sets: painted by shaders in flat anime tones, but alive. */
 
-const NOISE = /* glsl */ `
+export const NOISE = /* glsl */ `
   float hash1(float p) { p = fract(p * 0.1031); p *= p + 33.33; return fract(p * (p + p)); }
   float hash3(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
   float noise(vec3 p) {
