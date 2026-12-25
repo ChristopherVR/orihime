@@ -70,7 +70,7 @@ export interface StageDef {
   /** Hidden things. On foot you strike the spot; in space you fly to it. */
   secrets: { x: number; y: number; radio?: RadioId }[];
   exits: { x: number; y: number; to?: StageId; secret?: number }[];
-  spots?: { x: number; y: number; kind: 'helm' | 'bench' | 'crew' | 'dj' | 'trials'; who?: CastId; radio?: RadioId }[];
+  spots?: { x: number; y: number; kind: 'helm' | 'bench' | 'crew' | 'dj' | 'trials' | 'look'; who?: CastId; radio?: RadioId; look?: 'wall' | 'window' | 'wings' | 'board' }[];
   areas?: { shape: Shape; name: string; music?: TrackId }[];
   /** What this mission is fought in, if not on your own two feet. `where`: only there. */
   ride?: { craft: Craft; where?: Shape[]; off?: RadioId };
@@ -107,30 +107,57 @@ const R = (x0: number, y0: number, x1: number, y1: number): Shape => ({ kind: 'r
 const C = (x: number, y: number, r: number): Shape => ({ kind: 'circle', x, y, r });
 const s = (k: EnemyKind, x: number, y: number, n = 1, elite = false): Spawn => ({ k, x, y, n, elite });
 const p = (kind: string, x: number, y: number, r: number) => ({ kind, x, y, r });
+/** Something long, as a line of circles: the first carries the picture. */
+const row = (kind: string, x: number, y: number, n: number, dx: number, dy: number, r: number) => Array.from({ length: n }, (_, i) => p(i ? 'solid' : kind, x + dx * i, y + dy * i, r));
+/** A parked fighter, nose to the west. */
+const craft = (kind: string, x: number, y: number) => [p(kind, x, y, 46), p('solid', x - 72, y, 30), p('solid', x + 48, y, 52), p('solid', x + 50, y - 74, 32), p('solid', x + 50, y + 74, 32), p('solid', x - 14, y - 34, 32), p('solid', x - 14, y + 34, 32), p('solid', x + 114, y + 26, 22)];
 
 export const STAGES: Record<StageId, StageDef> = {
   // ------------------------------------------------------------------ the ship
   orihime: {
     mode: 'hub', title: 'ISV Orihime', place: 'Between stars', style: 'Home', days: 412, theme: 'ship', level: 1, music: 'hub', fight: 'hub', needs: [], chart: [0, 0],
+    // Bow to the north. One passage runs the length of her, bridge to loom, and every room opens off it or off the gallery.
     floor: [
-      { shape: R(-420, -900, 420, -380) }, { shape: R(-95, -420, 95, 60) }, { shape: R(-900, 0, 900, 420) },
-      { shape: R(-900, 400, -500, 900) }, { shape: R(500, 400, 900, 900) }, { shape: R(-330, 520, 330, 1160) }, { shape: R(-80, 380, 80, 560) },
+      { shape: R(-440, -1250, 440, -540) }, { shape: R(-100, -610, 100, 70) }, { shape: R(-950, 0, 950, 420) },
+      { shape: R(-1730, -50, -1080, 480) }, { shape: R(-1150, 120, -880, 310) }, { shape: R(1080, -60, 1780, 490) }, { shape: R(880, 120, 1150, 310) },
+      { shape: R(-100, 350, 100, 1560) }, { shape: R(-1240, 640, -260, 1260) }, { shape: R(-330, 860, -30, 1060) }, { shape: R(260, 640, 920, 1250) }, { shape: R(30, 860, 330, 1060) },
+      { shape: C(0, 1860, 380) }, { shape: R(-1160, 1500, -500, 2130) }, { shape: R(-570, 1765, -300, 1955) }, { shape: R(500, 1560, 1040, 2080) }, { shape: R(300, 1765, 570, 1955) },
     ],
+    // Drawn by three/quarters.ts. 'solid' is the rest of something long, or of something a spot stands at.
     props: [
-      p('console', -270, -760, 46), p('console', 270, -760, 46), p('chairCommand', 0, -520, 34), p('locker', -780, 60, 30), p('locker', 780, 60, 30),
-      p('bed', -790, 760, 44), p('bed', -610, 760, 44), p('crate', 800, 800, 40), p('engine', 700, 560, 62),
-      p('speaker', -270, 580, 34), p('speaker', 270, 580, 34), p('bar', -230, 1050, 52), p('stool', -130, 980, 0), p('table', 210, 960, 40),
+      // The bridge
+      p('solid', 0, -1090, 46), p('captain', 0, -800, 40), p('holotable', -262, -770, 76), p('duty', -385, -1130, 44), p('duty', -385, -960, 44), p('duty', 385, -1130, 44), p('duty', 385, -960, 44), p('duty', 385, -790, 44), p('plotter', 270, -640, 40),
+      // The long gallery
+      p('tree', -900, 58, 34), p('tree', -330, 58, 34), p('tree', 175, 58, 34), p('tree', 905, 58, 34),
+      ...row('settle', -770, 105, 3, 38, 0, 26), ...row('settle', -470, 330, 3, 38, 0, 26), ...row('settle', 540, 330, 3, 38, 0, 26), ...[-690, 330, 790].flatMap((x) => [p('planter', x, 388, 26), p('solid', x - 28, 388, 20), p('solid', x + 28, 388, 20)]),
+      // Sick bay
+      ...row('cot', -1630, 10, 2, 0, 90, 46), ...row('cot', -1460, 10, 2, 0, 90, 46), ...row('cot', -1290, 10, 2, 0, 90, 46), p('solid', -1705, 10, 30), p('solid', -1545, 10, 44), p('solid', -1375, 10, 44), p('solid', -1208, 10, 44), p('tank', -1132, 12, 40), ...row('doctor', -1640, 290, 2, 0, 74, 40), p('solid', -1698, 345, 28), p('trolley', -1330, 390, 26),
+      // The mess
+      ...row('table8', 1390, 190, 5, 62, 0, 46), ...row('table8', 1390, 380, 5, 62, 0, 46), ...row('galley', 1490, -40, 4, 56, 0, 32), p('oranges', 1735, 60, 32), p('solid', 1742, -28, 36), p('urn', 1125, 445, 28),
+      // The flight deck
+      ...craft('wingA', -780, 800), ...craft('wingB', -780, 1100), ...craft('wingC', -470, 755), p('ammo', -330, 1200, 34), p('ammo', -560, 1215, 30), p('drum', -300, 686, 30), p('drum', -356, 672, 30), p('toolcart', -664, 690, 24), p('solid', -552, 798, 20),
+      // The Airlock Club
+      p('solid', 590, 745, 40), p('solid', 530, 745, 34), p('solid', 650, 745, 34), p('stack', 420, 700, 36), p('stack', 760, 700, 36), p('jukebox', 312, 700, 34), ...row('counter', 806, 820, 6, 0, 50, 30),
+      ...row('solid', 912, 820, 6, 0, 50, 30), ...row('solid', 500, 676, 4, 60, 0, 32), p('solid', 268, 846, 14), p('solid', 268, 1074, 14), p('stool', 748, 850, 14), p('stool', 748, 930, 14), p('stool', 748, 1010, 14), p('cafe', 340, 1165, 32), p('cafe', 500, 1190, 32),
+      // The workshop
+      p('reactor', -1056, 1604, 96), p('solid', -700, 1590, 34), p('solid', -752, 1590, 32), p('solid', -648, 1590, 32), p('motor', -890, 1880, 42), p('sheeted', -1030, 2030, 66), p('drum', -545, 1560, 28), p('ammo', -560, 2070, 34), p('hoist', -860, 1548, 26), p('solid', -803, 1534, 30),
+      // The loom room
+      p('loomring', 0, 1860, 164), p('duty2', -222, 1652, 34), p('duty2', 222, 1652, 34),
+      // The training deck
+      p('solid', 770, 1650, 38), p('dummy', 975, 1700, 24), p('dummy', 985, 1840, 24), p('arms', 580, 1590, 30), p('arms', 632, 1590, 30), p('mats', 555, 2040, 34), p('solid', 527, 2052, 22), ...row('solid', 1028, 1950, 3, 0, 38, 20),
     ],
-    start: { x: 0, y: 200 }, lamps: [{ x: -330, y: 200 }], rooms: [], roam: [], chests: [], secrets: [], exits: [],
+    start: { x: 0, y: 230 }, lamps: [{ x: -210, y: 230 }], rooms: [], roam: [], chests: [], secrets: [], exits: [],
     spots: [
-      { x: 0, y: -800, kind: 'helm' }, { x: 640, y: 720, kind: 'bench' }, { x: 0, y: 1080, kind: 'dj' }, { x: 420, y: 200, kind: 'trials' },
-      { x: 90, y: -560, kind: 'crew', who: 'maro', radio: 'hubMaro' }, { x: 770, y: 660, kind: 'crew', who: 'mira', radio: 'hubMira' },
-      { x: -700, y: 640, kind: 'crew', who: 'reyes', radio: 'hubReyes' }, { x: 170, y: 760, kind: 'crew', who: 'juno', radio: 'hubJuno' },
-      { x: -560, y: 180, kind: 'crew', who: 'pip', radio: 'hubPip' },
+      { x: 0, y: -1090, kind: 'helm' }, { x: 135, y: -800, kind: 'crew', who: 'maro' }, { x: -262, y: -874, kind: 'crew', who: 'kaito' },
+      { x: -610, y: 90, kind: 'look', look: 'window' }, { x: 300, y: 322, kind: 'crew', who: 'pip' }, { x: 640, y: 90, kind: 'look', look: 'wall' },
+      { x: -1530, y: 325, kind: 'crew', who: 'reyes' }, { x: 1240, y: 60, kind: 'look', look: 'board' },
+      { x: -590, y: 970, kind: 'look', look: 'wings' }, { x: -400, y: 1130, kind: 'crew', who: 'juno' }, { x: 590, y: 745, kind: 'dj' },
+      { x: -700, y: 1590, kind: 'bench' }, { x: -810, y: 1880, kind: 'crew', who: 'mira' }, { x: 205, y: 2015, kind: 'crew', who: 'ilma' }, { x: 770, y: 1650, kind: 'trials' },
     ],
     areas: [
-      { shape: R(-420, -900, 420, -380), name: 'The Bridge' }, { shape: R(-900, 400, -500, 900), name: 'Sick Bay' },
-      { shape: R(500, 400, 900, 900), name: 'Engine Workshop' }, { shape: R(-330, 520, 330, 1160), name: 'The Airlock Club', music: 'club1' },
+      { shape: R(-440, -1250, 440, -540), name: 'The Bridge' }, { shape: R(-950, 0, 950, 420), name: 'The Long Gallery' }, { shape: R(-1730, -50, -1080, 480), name: 'Sick Bay' }, { shape: R(1080, -60, 1780, 490), name: 'The Mess' },
+      { shape: R(-1240, 640, -260, 1260), name: 'The Flight Deck' }, { shape: R(260, 640, 920, 1250), name: 'The Airlock Club', music: 'club1' },
+      { shape: R(-1160, 1500, -500, 2130), name: 'Engine Workshop' }, { shape: C(0, 1860, 380), name: 'The Loom Room' }, { shape: R(500, 1560, 1040, 2080), name: 'Training Deck' },
     ],
     hello: 'hubFirst',
   },

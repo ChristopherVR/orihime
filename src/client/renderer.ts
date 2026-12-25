@@ -18,6 +18,7 @@ import { Effects, curtain } from './three/fx.ts';
 import { BLADES, Figure3, isSoft, person, type Anim } from './three/people.ts';
 import { hasLand } from './three/land.ts';
 import { Place, moodOf } from './three/place.ts';
+import { POSTS, dressCrew } from './three/quarters.ts';
 import { shipShot, shotModel, thing, type Thing } from './three/props.ts';
 import { skiff, strider, type Ride3 } from './three/rides.ts';
 import { OUTFIT } from './icons.ts';
@@ -650,17 +651,20 @@ export class Renderer {
       if (s.kind !== 'crew') return put(`spot${i}`, s.kind, s.x, s.y);
       if (!s.who || view.players.some((p) => p.hero === s.who)) return;
       const who = s.who;
+      const post = POSTS[who] ?? { anim: 'idle' as const, yaw: PI / 2 };
       const a = this.actor(`spot${i}`, `crew:${who}`, s.x, s.y, (o) => {
         const f = person(who);
         o.root.add(f.root);
-        [o.fig, o.yaw] = [f, PI / 2];
+        [o.fig, o.yaw, o.update, o.drop] = [f, post.yaw, dressCrew(who, f), () => f.dispose()];
       });
       a.root.position.set(s.x, 0, s.y);
       const near = view.players.reduce((b, p) => (hypot(p.x - s.x, p.y - s.y) < hypot(b.x - s.x, b.y - s.y) ? p : b), view.players[0]!);
       const close = near && hypot(near.x - s.x, near.y - s.y) < 230;
-      Renderer.turn(a, close ? Math.atan2(near.y - s.y, near.x - s.x) : PI / 2, 1 / 60, 7);
+      Renderer.turn(a, close ? Math.atan2(near.y - s.y, near.x - s.x) : post.yaw, 1 / 60, 7);
       const talks = this.talking === who;
-      a.fig!.play(talks ? 'talk' : who === 'juno' ? 'cheer' : who === 'maro' ? 'command' : 'idle', 0, t + i * 3, 1 / 60, 0);
+      // Work stops when somebody comes up; whoever is sitting down stays there
+      a.update(t);
+      a.fig!.play(post.anim === 'sit' ? 'sit' : talks ? 'talk' : close && post.anim !== 'ease' ? 'idle' : post.anim, 0, t + i * 3, 1 / 60, 0);
       a.fig!.setMood(talks && sin(t * 22) > 0 ? 'talk' : (t + i) % 3.7 < 0.13 ? 'shut' : 'open');
       if (close) this.fx.label(CAST[who].name, s.x, 172, s.y, 23, '#ffe2a8');
     });

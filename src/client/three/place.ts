@@ -7,6 +7,7 @@ import { envOf, inside, type Shape } from '../../sim/zone.ts';
 import { floorTexture, styleOf } from '../art/floors.ts';
 import { drawSky } from '../art/sky.ts';
 import { prop, type Piece } from './props.ts';
+import { quarters } from './quarters.ts';
 import type { Lights } from './screen.ts';
 import { Kit, Skin, dice, glowSprite, glowTexture, part, rimLight, shade } from './toon.ts';
 
@@ -152,6 +153,12 @@ export class Place {
       this.motes.visible = !space;
       (this.motes.material as THREE.PointsMaterial).color.set(stage.theme === 'forge' ? '#ff8a3a' : stage.theme === 'ice' ? '#ffffff' : m.warm);
     }
+    if (stage.mode === 'hub') {
+      const q = quarters(stage);
+      this.fixed.add(q.root);
+      this.pieces.push(q);
+      return;
+    }
     const env = envOf(s);
     stage.props.forEach((p, i) => {
       // Furniture waits for its floor.
@@ -166,7 +173,6 @@ export class Place {
     this.floor(stage.theme, env.floor);
     this.walls(stage.theme, env.floor, m);
     this.outskirts(stage.theme, stage.floor.map((f) => f.shape), m, s.stage);
-    if (stage.mode === 'hub') this.dressShip();
   }
 
   /** The ring itself: a drift of ice under the whole mission, crowding in past the marker lights. */
@@ -344,15 +350,6 @@ export class Place {
       this.fixed.add(g);
       made++;
     }
-  }
-
-  private dressShip(): void {
-    // Club lights sweep over the dance floor.
-    ['#ff5ad8', '#5ab8ff', '#ffc84a', '#8aff9a'].forEach((c, i) => {
-      const g = new THREE.Mesh(new THREE.CircleGeometry(120, 32).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: glowTexture('dot'), color: new THREE.Color(c).multiplyScalar(1.2), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-      this.fixed.add(g);
-      this.pieces.push({ root: g, tick: (t) => { g.position.set(sin(t * (0.9 + i * 0.2) + i * 2) * 220, 1.5, 830 + cos(t * (1.1 + i * 0.13) + i) * 210); g.scale.setScalar(0.9 + abs(sin(t * 6.7)) * 0.4); } });
-    });
   }
 }
 

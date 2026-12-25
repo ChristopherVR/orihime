@@ -5,7 +5,7 @@ import { tracer } from './blasts.ts';
 import { rock, wreck } from './ships.ts';
 import { Plume, Skin, dice, glowSprite, glowTexture, part, shade, type Kit } from './toon.ts';
 
-const { PI, sin, cos, abs, max } = Math;
+const { PI, sin, cos, abs, max, min } = Math;
 const shared = new Skin();
 const still = (key: string, build: (k: Kit) => void) => part(shared, key, build);
 
@@ -112,7 +112,7 @@ export function prop(kind: string, r: number, seed: number, stone: Stone = STONE
   return { root };
 }
 
-export type Thing = 'beacon' | 'chest' | 'chestOpen' | 'grave' | 'heal' | 'exit' | 'secretExit' | 'crackWall' | 'bench' | 'helm' | 'dj' | 'signal' | 'trials' | 'buoy';
+export type Thing = 'beacon' | 'chest' | 'chestOpen' | 'grave' | 'heal' | 'exit' | 'secretExit' | 'crackWall' | 'bench' | 'helm' | 'dj' | 'signal' | 'trials' | 'look' | 'buoy';
 /** Things you use. All of them move or glow, so they read as useful from across the room. */
 export function thing(kind: Thing, tier = 0): Piece {
   const root = new THREE.Group();
@@ -213,6 +213,15 @@ export function thing(kind: Thing, tier = 0): Piece {
       const halo = glowSprite('#c05aff', 420, 0.6).translateY(90);
       root.add(halo);
       return { root, tick: (t) => { bars.forEach((b, i) => (b.scale.y = 0.2 + abs(sin(t * (5 + (i % 4)) + i * 1.7)))); (halo.material as THREE.SpriteMaterial).color.setHSL((t * 0.09) % 1, 0.9, 0.55); } };
+    }
+    case 'look': {
+      // Set into the deck: an eye, stitched in brass, that opens and shuts. Flat, because you stand on it
+      add('look', (k) => { k.lathe([[25, 0], [24, 1.2], [0, 1.2]], '#1d2548', { n: 32 }).torus(24, 1.3, '#e8b84a', { at: [0, 1.2, 0], rot: [PI / 2, 0, 0], n: 36, gloss: 0.9 }); });
+      const eye = add('lookeye', (k) => { for (const s of [-1, 1]) for (let i = 0; i < 7; i++) { const [u, v] = [(i - 3) * 5.2, (i - 2.4) * 5.2]; const at = (q: number) => s * 9 * (1 - (q / 19) ** 2); if (i < 6) k.limb([u, 1.8, at(u)], [v, 1.8, at(v)], 0.9, 0.9, '#ffd98a', { glow: 1.5, n: 5 }); } k.tube(4, 4, 0.8, '#ffd98a', { at: [0, 1.8, 0], n: 16, glow: 1.7 }); });
+      const halo = new THREE.Mesh(new THREE.PlaneGeometry(130, 130).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: glowTexture('dot'), color: '#ffb84a', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+      halo.position.y = 2.4;
+      root.add(halo);
+      return { root, tick: (t) => { eye.scale.z = max(0.12, min(1, 1.5 + sin(t * 0.9) * 3)); halo.scale.setScalar(0.85 + sin(t * 2.2) * 0.18); } };
     }
     case 'trials':
       add('trials', (k) => { k.slab([[-30, 0], [-26, 74], [14, 84], [30, 60], [30, 0]], 66, '#4a5890', { bevel: 4, gloss: 0.4 }); k.box(3, 44, 50, '#1a3a5a', { at: [21, 70, 0], rot: [0, 0, 0.7], glow: 0.8, r: 0 }); k.slab([[-14, -10], [0, 14], [14, -10], [0, -3]], 3, '#ff9a5a', { at: [25, 73, 0], rot: [0, PI / 2, 0.7], glow: 2, bevel: 0 }); });

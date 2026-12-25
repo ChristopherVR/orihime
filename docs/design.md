@@ -34,7 +34,7 @@ The look mixes the things the brief asked for: a 2.5D tilted camera and quick, r
 
 Three secret levels are entered from inside other missions: **The Sewing Box** (Mars), **The Penelope** (Jupiter, fought in the dark by lamplight) and **The Lit Comet** (The Choir).
 
-In space one player flies the Orihime and the others launch in fighters. Aboard ship there is the bridge and star chart, sick bay, Mira's workshop, and the Airlock Club with PIP-9 on the decks.
+In space one player flies the Orihime and the others launch in fighters. Aboard ship you can walk through nine rooms along one spine: the bridge and star chart forward, the Long Gallery with the wall for the lost fleet, sick bay and the mess either side of it, the flight deck and the Airlock Club amidships, and the loom room aft between Mira's workshop and the training deck. `src/client/three/quarters.ts` draws them.
 
 ## Jumps
 
