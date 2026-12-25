@@ -5,7 +5,7 @@ import pkg from './package.json' with { type: 'json' };
 const webPort = Number(process.env.SILK_WEB_PORT ?? pkg.config.webPort);
 const gamePort = Number(process.env.PORT ?? pkg.config.gamePort);
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   server: {
     port: webPort,
     // Fail instead of drifting to another port: the review URL must stay put.
@@ -14,6 +14,8 @@ export default defineConfig({
     watch: { ignored: [`${import.meta.dirname.replaceAll('\\', '/')}/.worktrees/**`, '**/tools/.cache/**', '**/public/audio/**'] },
     proxy: { '/ws': { target: `ws://localhost:${gamePort}`, ws: true } },
   },
-  build: { target: 'es2023', chunkSizeWarningLimit: 1200 },
+  // A lone page may not be allowed to load fonts from files, so that build carries them inside its stylesheet.
+  // Its file names stay the same, so publishing again replaces the old ones.
+  build: { target: 'es2023', chunkSizeWarningLimit: 1200, ...(mode === 'artifact' ? { assetsInlineLimit: 40_000, rolldownOptions: { output: { entryFileNames: 'assets/game.js', assetFileNames: 'assets/game[extname]' } } } : {}) },
   test: { include: ['test/**/*.test.ts'] },
-});
+}));

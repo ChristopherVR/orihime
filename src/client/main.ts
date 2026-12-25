@@ -10,12 +10,12 @@ import { Btn, DT } from '../sim/types.ts';
 import { newCampaign } from '../sim/world.ts';
 import { inside } from '../sim/zone.ts';
 import { sceneOf, type SceneId } from '../story/scenes.ts';
-import { bed, music, playEvent, preload, startAudio, toggleMute } from './audio.ts';
+import { bed, music, playEvent, hushWhileAway, preload, startAudio, toggleMute } from './audio.ts';
 import { Cinema } from './cinema.ts';
 import { Cutins } from './cutin.ts';
 import { Hud } from './hud.ts';
 import { Icons } from './icons.ts';
-import { endInputTick, joiners, padEdges, pads, read, startInput, type Device } from './input.ts';
+import { endInputTick, joiners, listenToPads, padEdges, pads, read, startInput, wantsBag, type Device } from './input.ts';
 import { Jump } from './jump.ts';
 import { Menu, type Mode } from './menu.ts';
 import { Panels, TRACKS, type PanelHost, type Tab } from './panels.ts';
@@ -29,11 +29,13 @@ import { Chart } from './three/chart.ts';
 import { Screen } from './three/screen.ts';
 import { buildSet, type FilmSet } from './three/stages.ts';
 import { Studio } from './three/studio.ts';
-import { Touch, touchy } from './touch.ts';
+import { fingersFirst, Touch, touchy } from './touch.ts';
 
 const $ = (q: string) => document.querySelector<HTMLElement>(q)!;
 const [stage, film] = [$('#stage'), $('#film')];
 const screen = new Screen(stage);
+// First, so that choosing a new key is heard before any menu acts on it.
+startInput(stage);
 const studio = new Studio(screen.gl);
 const icons = new Icons(studio);
 const renderer = new Renderer(screen);
@@ -43,10 +45,16 @@ const filming = () => !!cinema.playing || jump.playing;
 const hud = new Hud($('#hud'), icons);
 const radio = new Radio($('#hud'), studio);
 const cutins = new Cutins($('#hud'), studio);
-const thumbs = touchy ? new Touch(document.body) : null;
 document.body.classList.toggle('thumbs', touchy);
 const panels = new Panels($('#panels'), new StarChart(new Chart(screen)));
 const menu = new Menu($('#menu'), icons, start);
+const thumbs = new Touch(document.body, (tab) => {
+  const l = session?.locals.find((o) => o.device === 'touch');
+  if (l) open(l.pid, tab);
+});
+/** Whether the last press was a finger, which decides how whoever pressed Play will play. */
+let finger = fingersFirst();
+addEventListener('pointerdown', (e) => (finger = e.pointerType === 'touch'), true);
 let session: Session | null = null;
 let lastView: View | null = null;
 /** What the Airlock Club is playing. */
@@ -59,9 +67,10 @@ function start(mode: Mode): void {
   if (session) return;
   startAudio();
   preload(['hit', 'hit_big', 'swing_light', 'swing_heavy', 'dodge', 'parry', 'hurt', 'boom_small', 'boom_big', 'enemy_bolt', 'shell', 'radio_open', 'pickup']);
-  // Whoever pressed Play with a pad plays with the pad.
+  // Whoever pressed Play with a pad plays with the pad, and whoever tapped it with their thumbs.
   const pad = pads().find((p) => p.buttons.some((b) => b.pressed));
-  const device: Device = pad ? (`pad${pad.index}` as Device) : thumbs ? 'touch' : 'keys';
+  const device: Device = pad ? (`pad${pad.index}` as Device) : finger ? 'touch' : 'keys';
+  document.body.classList.toggle('thumbs', touchy || device === 'touch');
   const me: Session = (session = new Session(mode, [{ profile: loadProfile(0, menu.hero, menu.playerName), device }], loadCampaign() ?? newCampaign(), {
     onReady: (room) => {
       menu.show(false);
@@ -83,16 +92,17 @@ function leave(why = ''): void {
   session = null;
   lastView = null;
   panels.close();
+  thumbs.show(false);
+  document.body.classList.toggle('thumbs', touchy);
   cinema.stop();
   jump.stop();
   radio.clear();
   renderer.reset();
-  thumbs?.show(false);
   hud.clear();
   hud.show(false);
   menu.show(true, why);
-  // The phone build has no room in its address, and its frame may refuse the call
-  if (import.meta.env.MODE !== 'phone') history.replaceState(null, '', location.pathname);
+  // A lone page has no room in its address, and its frame may refuse the call
+  if (location.search) history.replaceState(null, '', location.pathname);
 }
 
 function persist(): void {
@@ -103,8 +113,7 @@ function persist(): void {
     if (p && bag) saveProfile(seat, p, bag);
   });
   // Whoever opened the room owns its story; a guest only ever gains from it.
-  const host = !session.online || lastView.players[0]?.id === session.locals[0]?.pid;
-  saveCampaign(host ? lastView.campaign : mergeCampaign(loadCampaign(), lastView.campaign));
+  saveCampaign(session.host ? lastView.campaign : mergeCampaign(loadCampaign(), lastView.campaign));
 }
 
 const game = (): PanelHost => ({ session: session!, icons, leave, jukebox: (t) => (disc = t), playing: () => song });
@@ -125,10 +134,12 @@ function touch(pid: number, buttons: number): void {
   if (spot) open(pid, ({ helm: 'chart', bench: 'workshop', dj: 'jukebox', trials: 'trials', crew: 'gear' } as const)[spot.kind]);
 }
 
-function padMenus(s: Session): void {
+function padMenus(s: Session, taken: boolean): void {
   for (const l of s.locals) {
     if (!l.device.startsWith('pad')) continue;
     const e = padEdges(Number(l.device.slice(3)));
+    // Read even when the press was meant for the controls page, so it does not count again next frame.
+    if (taken) continue;
     if (jump.playing) {
       if (e.ok) jump.pull(l.device);
       if (e.back || e.menu) jump.skip();
@@ -138,6 +149,13 @@ function padMenus(s: Session): void {
     else if (e.bag) open(l.pid, 'gear');
     else if (e.menu) open(l.pid, 'settings');
   }
+}
+const playerOn = (s: Session, d: Device) => s.locals.find((l) => l.device === d)?.pid;
+/** Whoever the main keyboard speaks for: its own player, or the first one here if everyone holds a pad. */
+const keyboardPlayer = (s: Session) => playerOn(s, 'keys') ?? s.locals[0]?.pid;
+function keyboardBags(s: Session): void {
+  const pid = wantsBag('keys') ? keyboardPlayer(s) : wantsBag('keys2') ? playerOn(s, 'keys2') : undefined;
+  if (pid !== undefined) open(pid, 'gear');
 }
 addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement || !session || e.repeat) return;
@@ -154,17 +172,9 @@ addEventListener('keydown', (e) => {
   }
   if (e.code === 'KeyM') hud.say(toggleMute() ? 'Sound off' : 'Sound on');
   if (panels.isOpen) return;
-  const by = (d: Device) => session!.locals.find((l) => l.device === d)?.pid;
-  const me = by('keys') ?? session.locals[0]?.pid;
-  if (me === undefined) return;
-  if (e.code === 'Tab') (e.preventDefault(), open(me, 'gear'));
-  if (e.code === 'Escape') open(me, 'settings');
-  if (e.code === 'NumpadDivide' && by('keys2') !== undefined) open(by('keys2')!, 'gear');
+  const me = keyboardPlayer(session);
+  if (me !== undefined && e.code === 'Escape') open(me, 'settings');
 });
-if (thumbs) {
-  const mine = (tab: Tab) => () => session?.locals[0] && open(session.locals[0].pid, tab);
-  [thumbs.onMenu, thumbs.onBag] = [mine('settings'), mine('gear')];
-}
 const ready = (scene: SceneId) => session?.locals.forEach((l) => session!.act(l.pid, { a: 'ready', scene }));
 cinema.onDone = ready;
 jump.onSkip = () => ready('jump');
@@ -216,21 +226,23 @@ function frame(now: number): void {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   screen.watch(dt);
+  const taken = listenToPads();
   if (!session) {
     music((song = 'theme'));
     bed('engine_loop', 0);
     bed('wind_loop', 0);
-    if (menu.shown) menu.pads();
+    if (menu.shown) menu.pads(taken);
     return drawTitle(dt);
   }
   const s = session;
-  padMenus(s);
+  padMenus(s, taken);
   // Alone on one screen, opening a menu stops the clock.
   s.frozen = !s.online && panels.isOpen;
 
   debt += dt;
   while (debt >= DT) {
     debt -= DT;
+    if (!filming()) keyboardBags(s);
     if (!panels.isOpen && !filming() && s.locals.length && s.locals.length === s.usedDevices.length && s.locals.length < 4) {
       const d = joiners(s.usedDevices)[0];
       if (d) {
@@ -239,7 +251,7 @@ function frame(now: number): void {
       }
     }
     s.step((l) => {
-      const i = l.device === 'touch' ? thumbs!.read(lastView, l.now ?? { x: 0, y: 0 }) : read(l.device, l.now ?? { x: 0, y: 0 }, (x, y) => renderer.groundAt(x, y));
+      const i = l.device === 'touch' ? thumbs.read(l.now, lastView) : read(l.device, l.now ?? { x: 0, y: 0 }, (x, y) => renderer.groundAt(x, y));
       // While somebody has a menu up, their hands are off the controls.
       const idle = panels.isOpen && (panels.owner === l.pid || l.device === 'keys' || l.device === 'touch');
       const out = idle ? { mx: 0, my: 0, ax: 0, ay: 0, buttons: 0 } : i;
@@ -280,8 +292,8 @@ function frame(now: number): void {
     playEvent(e, (x) => renderer.pan(x), (id) => view.players.find((p) => p.id === id)?.d.gunKind ?? 'pistol', (id) => pids.includes(id));
   }
   panels.update(view);
-  thumbs?.show(!scene && !panels.isOpen);
-  if (thumbs && !scene) thumbs.update(view, pids[0]!);
+  const thumb = s.locals.find((l) => l.device === 'touch');
+  thumbs.show(!!thumb && !scene && !panels.isOpen);
   if (jump.playing) {
     jump.update(dt, view.scene!, view.players.length);
   } else if (scene) {
@@ -294,6 +306,7 @@ function frame(now: number): void {
     else renderer.draw(view, pids, s.frozen ? 0 : dt);
     cutins.update(view);
     hud.update(view, s, (x, y, h) => renderer.toScreen(x, y, h));
+    if (thumb) thumbs.update(view, thumb.pid);
   }
   if ((sinceSave += dt) > 5) {
     sinceSave = 0;
@@ -302,8 +315,14 @@ function frame(now: number): void {
 }
 
 addEventListener('pagehide', persist);
-document.addEventListener('visibilitychange', () => document.hidden && persist());
-startInput(stage);
+document.addEventListener('visibilitychange', () => {
+  hushWhileAway(document.hidden);
+  if (!document.hidden) return;
+  persist();
+  // A phone that was put away mid-fight comes back to a paused game, not a lost one.
+  const l = session?.locals.find((o) => o.device === 'touch');
+  if (l && !session!.online && !filming()) open(l.pid, 'settings');
+});
 warmStone((all) => screen.ready(all));
 requestAnimationFrame(frame);
 

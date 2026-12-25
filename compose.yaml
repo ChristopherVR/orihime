@@ -1,0 +1,25 @@
+# The game behind Caddy, which gets and renews the HTTPS certificate by itself.
+#   DOMAIN=play.example.com docker compose up -d --build
+# Without DOMAIN it serves https://localhost with a certificate browsers warn about.
+services:
+  game:
+    build: .
+    restart: unless-stopped
+    environment:
+      MAX_ROOMS: ${MAX_ROOMS:-20}
+
+  web:
+    image: caddy:2
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${DOMAIN:-localhost} --to game:8787
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy:/data
+    depends_on:
+      game:
+        condition: service_healthy
+
+volumes:
+  caddy:

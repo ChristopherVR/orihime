@@ -1,6 +1,6 @@
-import { isBoss } from '../sim/data.ts';
 import { STAGES } from '../sim/stages.ts';
-import { Btn, type Craft, type PlayerInput } from '../sim/types.ts';
+import { Btn, type Craft, type Player, type PlayerInput } from '../sim/types.ts';
+import { autoAim } from './aim.ts';
 import { startAudio } from './audio.ts';
 import { el } from './dom.ts';
 import type { View } from './session.ts';
@@ -8,6 +8,18 @@ import { specialOf } from './special.ts';
 
 /** A phone or tablet: no keys, no mouse, thumbs over the lower corners. */
 export const touchy = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
+/** True where fingers are the main way in, before anyone has touched anything. */
+export const fingersFirst = () => matchMedia('(pointer: coarse)').matches;
+
+export const canFullscreen = () => fingersFirst() && document.fullscreenEnabled;
+/** Sideways shows the most, so ask for that too where the browser allows it. */
+export async function toggleFullscreen(): Promise<void> {
+  try {
+    if (document.fullscreenElement) return await document.exitFullscreen();
+    await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    await (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.('landscape');
+  } catch { /* Refused: the game plays just as well without. */ }
+}
 
 type Raw = Omit<PlayerInput, 'seq'>;
 type Name = 'attack' | 'shoot' | 'heavy' | 'dodge' | 'parry' | 'special' | 'heal' | 'use';
@@ -22,6 +34,8 @@ const LABELS: Partial<Record<Craft, Partial<Record<Name, string>>>> = {
   skiff: { ...FLY, heavy: 'Charge', dodge: 'Boost', special: undefined },
 };
 const REACH = 52;
+/** On foot every swing is its own press, so holding the button presses it again this often, in ticks. */
+const REPEAT = 10;
 
 /** Left thumb: a stick that starts wherever it lands. Right thumb: buttons, and dragging off Attack aims by hand. */
 export class Touch {
@@ -29,14 +43,14 @@ export class Touch {
   private readonly base = el('i', 'stick');
   private readonly knob = el('i');
   private readonly buttons = new Map<Name, HTMLButtonElement>();
-  private readonly down = new Set<Name>();
+  /** What is held, and for how many ticks. */
+  private readonly down = new Map<Name, number>();
+  private target = 0;
   private readonly tapped = new Set<Name>();
   private move = { id: -1, x: 0, y: 0, mx: 0, my: 0 };
   private aim = { id: -1, x: 0, y: 0, ax: 0, ay: 0 };
-  onMenu: () => void = () => {};
-  onBag: () => void = () => {};
 
-  constructor(host: HTMLElement) {
+  constructor(host: HTMLElement, open: (tab: 'gear' | 'settings') => void) {
     this.base.append(this.knob);
     const pad = el('div', 'pad');
     this.root.append(pad, this.base);
@@ -46,10 +60,10 @@ export class Touch {
       b.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         b.setPointerCapture(e.pointerId);
-        this.down.add(name);
+        this.down.set(name, 0);
         this.tapped.add(name);
         b.classList.add('on');
-        if (name === 'attack' || name === 'shoot') this.aim = { id: e.pointerId, x: e.clientX, y: e.clientY, ax: 0, ay: 0 };
+        if (name === 'attack' || name === 'shoot' || name === 'heavy') this.aim = { id: e.pointerId, x: e.clientX, y: e.clientY, ax: 0, ay: 0 };
       });
       b.addEventListener('pointermove', (e) => {
         if (e.pointerId !== this.aim.id) return;
@@ -69,8 +83,8 @@ export class Touch {
     }
     const [menu, bag] = [el('button', 'menukey', 'Menu'), el('button', 'bagkey', 'Gear')];
     menu.type = bag.type = 'button';
-    menu.onclick = () => this.onMenu();
-    bag.onclick = () => this.onBag();
+    menu.onclick = () => open('settings');
+    bag.onclick = () => open('gear');
     this.root.append(bag, menu);
 
     pad.addEventListener('pointerdown', (e) => {
@@ -100,7 +114,8 @@ export class Touch {
     pad.addEventListener('pointercancel', lift);
     // Phones only count a finished tap as permission to play sound, and suspend it when you look away.
     addEventListener('pointerup', () => startAudio());
-    addEventListener('contextmenu', (e) => e.preventDefault());
+    this.root.addEventListener('contextmenu', (e) => e.preventDefault());
+    addEventListener('blur', () => this.release());
     this.root.hidden = true;
     host.append(this.root);
   }
@@ -109,6 +124,9 @@ export class Touch {
   show(on: boolean): void {
     if (this.root.hidden === !on) return;
     this.root.hidden = !on;
+    this.release();
+  }
+  private release(): void {
     this.down.clear();
     this.tapped.clear();
     this.move = { id: -1, x: 0, y: 0, mx: 0, my: 0 };
@@ -133,23 +151,22 @@ export class Touch {
     }
   }
 
-  /** One tick of input. Without a drag to aim, attacks turn to the nearest enemy. */
-  read(view: View | null, from: { x: number; y: number }): Raw {
+  /** One tick of input. Without a drag to aim, thumbs face the nearest enemy. */
+  read(me: Player | null, view: View | null): Raw {
     let buttons = 0;
-    for (const n of [...this.down, ...this.tapped]) buttons |= BIT[n];
-    this.tapped.clear();
-    let { ax, ay } = this.aim;
-    if (!ax && !ay && view && buttons & (Btn.Attack | Btn.Shoot | Btn.Heavy | Btn.Special)) {
-      const far = STAGES[view.stage].mode === 'space' ? 1300 : buttons & Btn.Shoot ? 760 : 340;
-      let best = far;
-      for (const e of view.enemies) {
-        if (e.state === 'dead' || e.state === 'sleep' || e.hp <= 0) continue;
-        const [x, y] = [e.x - from.x, e.y - from.y];
-        const l = Math.hypot(x, y) || 1;
-        // A boss is a bigger target, so it wins a near tie
-        if (l * (isBoss(e.kind) ? 0.8 : 1) < best) [best, ax, ay] = [l * (isBoss(e.kind) ? 0.8 : 1), x / l, y / l];
-      }
+    for (const [n, t] of this.down) {
+      if (n !== 'attack' || me?.craft !== 'foot' || t % REPEAT < REPEAT / 2) buttons |= BIT[n];
+      this.down.set(n, t + 1);
     }
-    return { mx: this.move.mx, my: this.move.my, ax, ay, buttons };
+    for (const n of this.tapped) buttons |= BIT[n];
+    this.tapped.clear();
+    const out = { mx: this.move.mx, my: this.move.my, ax: this.aim.ax, ay: this.aim.ay, buttons };
+    if (out.ax || out.ay || !me || !view) return out;
+    const on = (n: Name) => this.down.has(n) || !!(buttons & BIT[n]);
+    const foe = autoAim(me, view.enemies, on('shoot') || on('special') ? 'gun' : on('attack') || on('heavy') ? 'swing' : 'idle', this.target);
+    this.target = foe?.id ?? 0;
+    if (!foe) return out;
+    const l = Math.hypot(foe.x - me.x, foe.y - me.y) || 1;
+    return { ...out, ax: (foe.x - me.x) / l, ay: (foe.y - me.y) / l };
   }
 }

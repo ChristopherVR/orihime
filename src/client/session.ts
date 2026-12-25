@@ -1,4 +1,4 @@
-import { INTERP_TICKS, Room } from '../net/room.ts';
+import { HOLD_SECONDS, INTERP_TICKS, Room } from '../net/room.ts';
 import { PROTOCOL, type ClientMsg, type ServerMsg, type Snapshot } from '../net/protocol.ts';
 import { angleDiff, clamp, lerp } from '../sim/math.ts';
 import { stepPlayer } from '../sim/player.ts';
@@ -7,6 +7,10 @@ import type { Campaign, GameEvent, Player, PlayerInput, Profile, World } from '.
 import type { Action } from '../sim/world.ts';
 import { envOf } from '../sim/zone.ts';
 import type { Device } from './input.ts';
+import { forgetPlace, keepPlace, loadPlace } from './save.ts';
+
+/** Snapshots come twenty times a second, so this long without a word means the connection is dead. */
+const SILENCE_MS = 8000;
 
 /** One player sitting at this machine. Runs ahead of the server; corrected by snapshots. */
 export interface Local {
@@ -44,6 +48,10 @@ export class Session {
   readonly online: boolean;
   room = '';
   rtt = 0;
+  /** The connection dropped and we are trying to get back in. */
+  lost = false;
+  /** This player opened the game, so its story is theirs. */
+  readonly host: boolean;
   readonly locals: Local[] = [];
   /** What each player at this machine carries. */
   readonly bags = new Map<number, Bag>();
@@ -56,8 +64,13 @@ export class Session {
   private playTick = 0;
   private readonly delay: number;
   private readonly devices: Device[];
+  /** Who was playing on what before the page was reloaded. */
+  private readonly kept: Device[];
   private readonly on: SessionEvents;
-  private pinger = 0;
+  /** Claims our players back after a drop. */
+  private token = '';
+  /** Our vote to end the current cinematic, in case it is lost with the connection. */
+  private ready: Action | null = null;
 
   constructor(mode: { online: false } | { online: true; code: string }, players: { profile: Profile; device: Device }[], campaign: Campaign, on: SessionEvents) {
     this.online = mode.online;
@@ -65,6 +78,11 @@ export class Session {
     this.on = on;
     this.devices = players.map((p) => p.device);
     const profiles = players.map((p) => p.profile);
+    // Reloading the page counts as a drop too: pick up the place this tab had.
+    const place = mode.online && mode.code ? loadPlace(mode.code) : null;
+    this.token = place?.token ?? '';
+    this.host = !mode.online || !mode.code || !!place?.host;
+    this.kept = place?.devices ?? [];
     this.link = mode.online ? this.dial(mode.code, profiles, campaign) : this.loopback(profiles, campaign);
   }
 
@@ -81,30 +99,71 @@ export class Session {
   }
 
   private dial(code: string, players: Profile[], campaign: Campaign): Link {
-    const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-    let why = 'Could not reach the server.';
-    ws.onopen = () => {
-      why = 'The connection was lost.';
-      ws.send(JSON.stringify({ t: 'hello', v: PROTOCOL, room: code, players, campaign } satisfies ClientMsg));
-      const ping = () => this.send({ t: 'ping', c: Math.round(performance.now()), rtt: this.rtt });
-      ping();
-      this.pinger = window.setInterval(ping, 1000);
+    const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
+    let ws: WebSocket;
+    let heard = 0;
+    let lostAt = 0;
+    let tries = 0;
+    let retry = 0;
+
+    const abandon = () => {
+      ws.onopen = ws.onmessage = ws.onclose = null;
+      ws.close();
     };
-    ws.onmessage = (e) => {
-      const m = JSON.parse(String(e.data)) as ServerMsg;
-      if (m.t === 'error' && !this.room) why = m.msg;
-      this.receive(m);
-    };
-    ws.onclose = () => {
-      clearInterval(this.pinger);
+    const finish = (why: string) => {
+      clearInterval(pinger);
       this.on.onClosed(why);
     };
+    const dropped = () => {
+      if (!this.lost) [this.lost, lostAt, tries] = [true, performance.now(), 0];
+      if (performance.now() - lostAt > HOLD_SECONDS * 1000) return finish('The connection was lost.');
+      retry = window.setTimeout(connect, Math.min(3000, 500 * 2 ** tries++));
+    };
+    const connect = () => {
+      retry = 0;
+      heard = performance.now();
+      let why = this.room ? '' : 'Could not reach the server.';
+      ws = new WebSocket(url);
+      ws.onopen = () => {
+        if (!this.room) why = 'The connection was lost.';
+        // Mid-game, only the players kept for us will do: the profiles we started with are out of date.
+        ws.send(JSON.stringify({ t: 'hello', v: PROTOCOL, room: this.room || code, token: this.token, players: this.room ? [] : players, campaign } satisfies ClientMsg));
+        ping();
+      };
+      ws.onmessage = (e) => {
+        heard = performance.now();
+        const m = JSON.parse(String(e.data)) as ServerMsg;
+        if (m.t === 'replaced') {
+          abandon();
+          return finish('This game is open in another window.');
+        }
+        // Turned away: the server closes the connection next.
+        if (m.t === 'error' && (!this.room || this.lost)) why = m.msg;
+        else this.receive(m);
+        if (m.t === 'welcome') why = '';
+      };
+      // Without a reason to stop, it was an accident: try to get back in.
+      ws.onclose = () => (why ? finish(why) : dropped());
+    };
+    const ping = () => this.send({ t: 'ping', c: Math.round(performance.now()), rtt: this.rtt });
+    const pinger = window.setInterval(() => {
+      if (retry || !this.room) return;
+      if (performance.now() - heard < SILENCE_MS) return ping();
+      // A dead network can take minutes to close a socket by itself.
+      abandon();
+      dropped();
+    }, 1000);
+    connect();
     return {
       send: (m) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(m)),
       close: () => {
-        ws.onclose = null;
-        clearInterval(this.pinger);
-        ws.close();
+        clearInterval(pinger);
+        clearTimeout(retry);
+        if (ws.readyState === ws.OPEN) {
+          this.send({ t: 'bye' });
+          forgetPlace();
+        }
+        abandon();
       },
     };
   }
@@ -114,6 +173,7 @@ export class Session {
   }
 
   act(pid: number, act: Action): void {
+    if (act.a === 'ready') this.ready = act;
     this.send({ t: 'act', pid, act });
   }
 
@@ -135,15 +195,34 @@ export class Session {
     this.locals.push({ pid, device, seq: 0, unacked: [], now: null, px: 0, py: 0, ex: 0, ey: 0 });
   }
 
+  private welcome(m: Extract<ServerMsg, { t: 'welcome' }>): void {
+    const first = !this.lost;
+    if (first && m.token && m.token === this.token) this.devices.splice(0, Infinity, ...this.kept);
+    [this.room, this.token, this.lost] = [m.room, m.token, false];
+    for (const pid of m.pids) if (!this.locals.some((l) => l.pid === pid)) this.seat(pid);
+    // Somebody may have been joining on this screen just as the connection went.
+    this.devices.splice(0, Infinity, ...this.locals.map((l) => l.device));
+    this.keep();
+    if (first) return this.on.onReady(m.room);
+    // Whatever we predicted since the drop never happened.
+    for (const l of this.locals) {
+      Object.assign(l, { unacked: [], now: null, ex: 0, ey: 0 });
+      if (this.ready) this.act(l.pid, this.ready);
+    }
+  }
+
+  private keep(): void {
+    if (this.token) keepPlace({ room: this.room, token: this.token, host: this.host, devices: this.devices });
+  }
+
   private receive(m: ServerMsg): void {
     switch (m.t) {
       case 'welcome':
-        this.room = m.room;
-        m.pids.forEach((pid) => this.seat(pid));
-        this.on.onReady(m.room);
+        this.welcome(m);
         break;
       case 'added':
         this.seat(m.pid);
+        this.keep();
         break;
       case 'pong': {
         const sample = performance.now() - m.c;
@@ -162,6 +241,7 @@ export class Session {
         this.on.onNotice(m.msg);
         break;
       case 'snap':
+        if (!m.s.scene) this.ready = null;
         this.snaps.push(m.s);
         if (this.snaps.length > 40) this.snaps.shift();
         this.reconcile(m.s);
@@ -204,7 +284,7 @@ export class Session {
   step(sample: (l: Local) => Omit<PlayerInput, 'seq'>): void {
     const latest = this.snaps.at(-1);
     // The world holds its breath during a cinematic, so there is nothing to predict.
-    if (latest && !latest.scene && !this.frozen) {
+    if (latest && !latest.scene && !this.frozen && !this.lost) {
       const env = envOf(latest);
       for (const l of this.locals) {
         if (!l.now) continue;

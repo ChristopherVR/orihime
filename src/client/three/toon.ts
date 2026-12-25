@@ -22,6 +22,10 @@ export interface Put {
   mirror?: boolean;
   /** Leave this piece out of the ink outline. */
   bare?: boolean;
+  /** Change the colour from point to point. */
+  paint?: (c: THREE.Color, at: THREE.Vector3) => void;
+  /** Bend the surface's direction, so light falls where a painter would put it. Outlines keep the real one. */
+  light?: (normal: THREE.Vector3, at: THREE.Vector3) => void;
 }
 
 const ramp = new THREE.DataTexture(new Uint8Array([0, 0, 0, 90, 255, 255, 255, 255]), 8, 1, THREE.RedFormat);
@@ -192,15 +196,31 @@ export class Kit {
     colorOf.set(color);
     const k = o.glow ?? 1;
     const col = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { const q = k * (o.tint?.[i] ?? 1); col.set([colorOf.r * q, colorOf.g * q, colorOf.b * q], i * 3); }
+    const [spot, at, bent] = [g.getAttribute('position'), new THREE.Vector3(), new THREE.Vector3()];
+    for (let i = 0; i < n; i++) {
+      if (o.paint) o.paint(colorOf.set(color), at.fromBufferAttribute(spot, i));
+      const q = k * (o.tint?.[i] ?? 1);
+      col.set([colorOf.r * q, colorOf.g * q, colorOf.b * q], i * 3);
+    }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     if (o.glow) return void this.lights.push(g);
     g.setAttribute('gloss', new THREE.BufferAttribute(new Float32Array(n).fill(o.gloss ?? 0), 1));
     this.solids.push(g);
-    if (o.bare) return;
-    // Outline normals are averaged where corners meet, or hard edges would tear open.
-    const pos = g.getAttribute('position');
     const nor = g.getAttribute('normal');
+    const { light } = o;
+    const bend = () => {
+      if (!light) return;
+      const soft = nor.clone();
+      for (let i = 0; i < n; i++) {
+        light(bent.fromBufferAttribute(nor, i), at.fromBufferAttribute(spot, i));
+        bent.normalize();
+        soft.setXYZ(i, bent.x, bent.y, bent.z);
+      }
+      g.setAttribute('normal', soft);
+    };
+    if (o.bare) return bend();
+    // Outline normals are averaged where corners meet, or hard edges would tear open.
+    const pos = spot;
     const sum = new Map<string, THREE.Vector3>();
     const keys: string[] = [];
     for (let i = 0; i < n; i++) {
@@ -220,6 +240,7 @@ export class Kit {
     line.setAttribute('onorm', new THREE.BufferAttribute(out, 3));
     line.setAttribute('gloss', g.getAttribute('gloss').clone());
     this.inks.push(line);
+    bend();
   }
 
   // ---- shapes
@@ -243,14 +264,14 @@ export class Kit {
     return this.add(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), o.n ?? 24), color, o);
   }
   /** Rounded bone from a to b. */
-  limb(a: V3, b: V3, r0: number, r1: number, color: string, o: Put = {}): this {
+  limb(a: V3, b: V3, r0: number, r1: number, color: string, o: Put & { n?: number } = {}): this {
     const [p, q] = [v(a), v(b)];
     const d = q.clone().sub(p);
     const len = d.length();
     const g = new THREE.LatheGeometry([
       ...[0, 0.35, 0.7, 1].map((t) => new THREE.Vector2(Math.sin((t * Math.PI) / 2) * r0, -Math.cos((t * Math.PI) / 2) * r0)),
       ...[0, 0.3, 0.65, 1].map((t) => new THREE.Vector2(Math.cos((t * Math.PI) / 2) * r1 + 0.001, len + Math.sin((t * Math.PI) / 2) * r1)),
-    ], 14);
+    ], o.n ?? 14);
     g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
     g.translate(...a as [number, number, number]);
     return this.add(g, color, o);

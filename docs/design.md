@@ -90,6 +90,15 @@ On the ground, the ice, Mars and glass missions sit in real country (`three/land
 ## Characters
 
 Drawn, not sculpted: hard two-tone shadow in warm tints, painted eyes with thick upper lashes, hair in pointed locks with one jagged band of shine, a few pen strokes for folds, about seven heads tall. Mouths have three shapes. Close-ups frame crown to collar.
+## Dropped connections
+
+A player who drops keeps their place for two minutes (`HOLD_SECONDS` in `src/net/room.ts`). The game retries by itself, and reloading the page and pressing Join works too. Until they are back they are out of the world: enemies ignore them and no cinematic or exit waits for them. They return with the same gear, health and scrap. If they were flying the ship, whoever took the wheel keeps it. With everybody gone the game stands still, and is deleted once the last place runs out. *Save and leave* gives the place up at once.
+
+## Controls
+
+Each device has its own keys, changed on the Controls page and kept in the browser: the main keyboard and mouse, a second player on the same keyboard, and each gamepad. Choosing a key that is taken trades the two, across both keyboard players, so nothing is left without a key. Sticks, Esc, Start, Enter and M stay fixed, and menus keep their own keys.
+
+On a touch screen the left thumb steers a stick that appears where it lands and the right thumb has the buttons. The player faces the nearest enemy by themselves, and can aim by hand by sliding off an attack button. Holding Attack keeps swinging, at the usual stamina cost. Putting the phone away pauses a game that is not online.
 
 ## RPG layer
 
@@ -99,4 +108,4 @@ Drawn, not sculpted: hard two-tone shadow in warm tints, painted eyes with thick
 
 ## Not in the build
 
-Rebinding keys, reconnecting after a dropped connection, saves on the server (they live in the browser and can be edited by their owner), public hosting, and Act Two.
+Saves on the server (they live in the browser and can be edited by their owner), and Act Two.

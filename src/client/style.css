@@ -354,7 +354,19 @@ kbd { display: inline-block; padding: 2px 9px; font: 500 17px/1.3 var(--type); c
 .sliders { display: grid; gap: 14px; width: min(600px, 100%); }
 .sliders label { display: grid; grid-template-columns: 116px 1fr 62px; gap: 16px; align-items: center; font: 500 24px/1 var(--type); } .sliders output { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
 .body.controls { justify-content: center; align-content: center; }
-table.controls { border-collapse: collapse; font-size: 20px; } .controls th { padding: 0 48px 12px 0; text-align: left; font: 500 23px/1 var(--type); color: var(--soft); } .controls td { padding: 8px 90px 8px 0; } .controls td:first-child { font: 500 26px/1.1 var(--type); } .controls tr + tr td { border-top: 1px solid var(--line); }
+.bindings { display: grid; gap: 18px; width: min(1180px, 100%); }
+.device { font-size: 20px; min-height: 42px; padding: 8px 24px 8px 16px; }
+.device[aria-pressed='true'] { background: var(--gold); color: #1a1004; }
+.binds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 430px), 1fr)); gap: 0 56px; }
+.bind { display: flex; align-items: center; gap: 8px; min-height: 48px; border-top: 1px solid rgb(244 234 212 / .16); }
+.bind span { flex: 1; font: 500 23px/1.1 var(--type); }
+.btn.key { min-width: 54px; min-height: 36px; padding: 6px 14px; font-size: 19px; color: #0b1220; background: var(--cream); clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
+.btn.key:hover:not(:disabled) { background: #fff; translate: 0; }
+.btn.key.waiting { background: var(--gold); }
+.btn.key:focus-visible { box-shadow: inset 0 0 0 3px #d2701a; }
+.fixed { color: var(--soft); }
+.thumbhelp { display: grid; grid-template-columns: auto 1fr; gap: 12px 22px; max-width: 760px; } .thumbhelp b { font: 500 23px/1.2 var(--type); color: var(--gold); }
+.loading { position: fixed; inset: auto 0 12vh; text-align: center; color: var(--soft); }
 
 /* ---- star chart ---- */
 .panel.on-chart { background: linear-gradient(180deg, rgb(4 7 15 / .85), transparent 150px); pointer-events: none; } .panel.on-chart > * { pointer-events: auto; }
@@ -483,7 +495,7 @@ table.controls { border-collapse: collapse; font-size: 20px; } .controls th { pa
   .body.trials { gap: 12px; } .aside { font-size: 16px; }
   .body.jukebox { grid-template-columns: minmax(0, 1fr); gap: 4px; align-content: start; } .deck-now { grid-template-columns: 84px 1fr; justify-items: start; text-align: left; gap: 0 14px; align-items: center; } .disc { width: 84px; grid-row: 1 / 3; margin: 0; } .deck-now h2 { font-size: 18px; align-self: end; } .deck-now p { align-self: start; font-size: 15px; } .tracks h3 { margin: 8px 0 0; }
   .body.settings { grid-template-columns: minmax(0, 1fr); align-content: start; padding: 20px 18px; gap: 34px; } .sliders label { grid-template-columns: 90px 1fr 54px; gap: 10px; }
-  .body.controls { align-content: start; } .controls td, .controls th { padding-right: 14px; } table.controls { font-size: 15px; } .controls td:first-child { font-size: 20px; } kbd { font-size: 15px; padding: 1px 6px; }
+  .body.controls { align-content: start; } .bind span { font-size: 19px; } .thumbhelp { grid-template-columns: 1fr; gap: 2px; } .thumbhelp p { margin-bottom: 10px; } kbd { font-size: 15px; padding: 1px 6px; }
 
   .panel.on-chart { background: none; } .on-chart .tabs { align-self: end; }
   .thread { top: auto; left: 0; right: 0; bottom: calc(58px + 336px); width: auto; display: flex; gap: 0; padding: 6px 12px; background: linear-gradient(transparent, rgb(8 13 25 / .95)); scrollbar-width: none; }
@@ -523,7 +535,7 @@ table.controls { border-collapse: collapse; font-size: 20px; } .controls th { pa
   .body.trials { gap: 8px; } .aside { font-size: 15px; line-height: 1.3; }
   .body.jukebox { grid-template-columns: 210px minmax(0, 1fr); gap: 20px; } .disc { width: 120px; margin: 0; } .deck-now { gap: 4px; position: sticky; top: 0; align-self: start; } .deck-now h2 { font-size: 17px; } .deck-now p { font-size: 14px; } .tracks h3 { margin: 4px 0 0; font-size: 19px; } .track { min-height: 44px; } .track b { font-size: 21px; }
   .body.settings { align-content: start; padding: 6px 20px; gap: 30px; } .settings h2 { font-size: 20px; } .body.settings section { gap: 10px; } .sliders { gap: 4px; } .sliders label { grid-template-columns: 82px 1fr 50px; gap: 10px; font-size: 20px; } .aboard p { font-size: 15px; } .code { font-size: 40px; }
-  table.controls { font-size: 15px; } .controls td { padding: 5px 24px 5px 0; } .controls td:first-child { font-size: 19px; } .body.controls { align-content: start; } kbd { font-size: 15px; padding: 1px 7px; }
+  .bind { min-height: 42px; } .bind span { font-size: 19px; } .body.controls { align-content: start; } kbd { font-size: 15px; padding: 1px 7px; }
 
   .panel.on-chart { background: none; } .on-chart .tabs { z-index: 1; }
   .thread { left: 54px; top: 50px; bottom: 0; width: 176px; mask-image: linear-gradient(transparent, #000 14px); padding: 8px 0 8px 10px; align-content: start; gap: 0; scrollbar-width: none; } .leg { min-height: 40px; gap: 0 8px; } .leg b { font-size: 20px; grid-row: 1 / 3; align-self: center; white-space: nowrap; } .leg small { display: none; } .leg[aria-current='true'] b { font: 700 21px/1 var(--type); color: var(--gold); }
@@ -542,7 +554,7 @@ table.controls { border-collapse: collapse; font-size: 20px; } .controls th { pa
 
 /* ---- big screens: everything a size up ---- */
 @media (min-width: 1800px) and (min-height: 1000px) {
-  .deck, .muster, .ask, .tabs, .panel > header, .thread, .scales, .brief, .body.settings > section, table.controls, .detail > *, .price, .row, .slot > b, .slot > span, .carried > h3, .doll > .who, .deck-now, .track, .party, .corner, .crown, .radio, .hints, .prompt, .loot, .tier p, .tier dl, .aside, .yard > div { zoom: 1.17; }
+  .deck, .muster, .ask, .tabs, .panel > header, .thread, .scales, .brief, .body.settings > section, .bindings, .detail > *, .price, .row, .slot > b, .slot > span, .carried > h3, .doll > .who, .deck-now, .track, .party, .corner, .crown, .radio, .hints, .prompt, .loot, .tier p, .tier dl, .aside, .yard > div { zoom: 1.17; }
   .loot { top: 214px; } .deck-now { max-width: 30vw; } .disc { width: min(36vh, 24vw); }
 }
 

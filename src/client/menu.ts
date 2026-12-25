@@ -5,17 +5,17 @@ import type { Campaign, HeroId } from '../sim/types.ts';
 import { newCampaign } from '../sim/world.ts';
 import { sfx, startAudio } from './audio.ts';
 import { slotColor } from './colors.ts';
+import { controlsPage } from './controls.ts';
 import { button, el } from './dom.ts';
 import { focusFirst, moveFocus, pressFocused } from './focus.ts';
 import type { Icons } from './icons.ts';
-import { padEdges, pads } from './input.ts';
-import { controlsTable, glyph, GLYPHS, tiers, volumeSliders } from './panels.ts';
+import { padEdges, pads, stopListening } from './input.ts';
+import { glyph, GLYPHS, SOLO, tiers, volumeSliders } from './panels.ts';
+import { canFullscreen, fingersFirst, toggleFullscreen } from './touch.ts';
 import { forgetVoyage, loadCampaign, loadText, saveCampaign, saveText } from './save.ts';
 
 export type Mode = { online: false } | { online: true; code: string };
 
-/** The build that runs as one page with no server behind it (`scripts/phone.ts`): nothing online to offer. */
-const SOLO = import.meta.env.MODE === 'phone';
 const ARROWS: Partial<Record<string, 'up' | 'down' | 'left' | 'right'>> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 
 /** Title screen: who you are, how hard, and with whom. */
@@ -67,9 +67,11 @@ export class Menu {
   tell(why: string): void {
     this.note.textContent = why;
   }
-  pads(): void {
+  /** `taken`: this frame's presses already chose a new button on the controls page. */
+  pads(taken: boolean): void {
     for (const p of pads()) {
       const e = padEdges(p.index);
+      if (taken) continue;
       if (e.up) moveFocus(this.root, 'up');
       if (e.down) moveFocus(this.root, 'down');
       if (e.left) moveFocus(this.root, 'left');
@@ -80,6 +82,7 @@ export class Menu {
   }
 
   private go(page: Menu['page']): void {
+    stopListening();
     this.page = page;
     this.render();
     focusFirst(this.root);
@@ -99,7 +102,7 @@ export class Menu {
 
   private render(): void {
     const c = loadCampaign();
-    const pages = { main: () => this.main(c), settings: () => this.sub('Settings', volumeSliders()), controls: () => this.sub('Controls', controlsTable()), fresh: () => this.fresh() };
+    const pages = { main: () => this.main(c), settings: () => this.sub('Settings', volumeSliders()), controls: () => this.sub('Controls', controlsPage(fingersFirst() ? 'touch' : 'keys')), fresh: () => this.fresh() };
     this.root.className = `menu ${this.page}`;
     this.root.replaceChildren(...pages[this.page](), this.note);
   }
@@ -155,7 +158,7 @@ export class Menu {
         go, el('p', 'where', c ? `${where}. ${DIFFICULTIES[c.difficulty]!.name}${c.loop ? `, voyage ${c.loop + 1}` : ''}.` : SOLO ? 'The whole of Act One, saved in this browser.' : 'One to four players, on this screen, online, or both.'),
         ...(c ? [button('New voyage', '', () => this.go('fresh'))] : []),
         ...(SOLO ? [] : [el('div', 'line', '', button('Host online', '', () => (this.tell('Opening a channel…'), this.begin({ online: true, code: '' }))), this.code, button('Join', '', () => this.join()))]),
-        el('div', 'line small', '', small('Controls', GLYPHS.controls, () => this.go('controls')), small('Settings', GLYPHS.settings, () => this.go('settings')))),
+        el('div', 'line small', '', small('Controls', GLYPHS.controls, () => this.go('controls')), small('Settings', GLYPHS.settings, () => this.go('settings')), ...(canFullscreen() ? [button('Full screen', 'quiet', () => void toggleFullscreen())] : []))),
       el('section', 'muster', '', el('label', 'callsign', '', el('span', '', 'You sail as'), this.name), el('div', 'crew', '', ...heroes), card),
     ];
   }

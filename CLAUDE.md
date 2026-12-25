@@ -8,10 +8,11 @@ Co-op action RPG in the browser. Space-opera anime look in 2.5D (Three.js, cel-s
 - `pnpm check`: typecheck and tests.
 - `pnpm shots`: plays the game in headless Chrome (first launch, ship menus, two-browser online), fails on any page error, writes `shots/*.png`. Run it after touching `src/client`, and look at the pictures. Name parts to run them side by side: `node scripts/shots.ts battle`, `opening`, `near`, `far`, `last` (the four parts of `voyage`). Do not edit `src/client` during a run: the page reloads and the run fails.
 - `pnpm pads`: the same with pretend gamepads: menus by pad, four players on one screen, frame times.
-- `node scripts/gallery.ts <sheet>`: contact sheets without playing: `cast`, `moves`, `vessels`, `grunts`, `bosses`, `busts`, `pilots`, `worlds`, `fleet`, one ship (`'ship&kind=destroyer'`), faces close up (`'heads&who=kaito,juno&suit=1'`), `film&id=0|1|2`, a whole scene (`'reel&id=saturn&t=0.6'`), every cut of a scene (`'cuts&id=launch&t=0.6&page=0'`), one shot at nine moments (`'shot&id=saturn&n=5'`), every camera of a jump (`'folds&to=mars&t=0.5'`), `atlas&at=sol,near,galaxy,mars` (the star chart), `'sets&of=magpie,bridge&t=2'` (bare film sets), `'clip&part=0/2'` (does anybody on a set stand in anything), and any moment of a mission, e.g. `'stage&id=mars&x=0&y=-1750&n=230&done=3'` (`done` = bitmask of cleared rooms, `n` = ticks to run).
+- `node scripts/gallery.ts <sheet>`: contact sheets without playing: `heroes` (add `&turn=-1.2` for full kit), `cast`, `moves`, `vessels`, `grunts`, `bosses`, `busts`, `pilots`, `worlds`, `fleet`, one ship (`'ship&kind=destroyer'`), faces close up (`'heads&who=kaito,juno&suit=1'`), `film&id=0|1|2`, a whole scene (`'reel&id=saturn&t=0.6'`), every cut of a scene (`'cuts&id=launch&t=0.6&page=0'`), one shot at nine moments (`'shot&id=saturn&n=5'`), every camera of a jump (`'folds&to=mars&t=0.5'`), `atlas&at=sol,near,galaxy,mars` (the star chart), `'sets&of=magpie,bridge&t=2'` (bare film sets), `'clip&part=0/2'` (does anybody on a set stand in anything), and any moment of a mission, e.g. `'stage&id=mars&x=0&y=-1750&n=230&done=3'` (`done` = bitmask of cleared rooms, `n` = ticks to run).
 - `node scripts/look.ts pc up side title gear chart`: pictures of the interface at PC (`pc`, `hd`) and phone (`up`, `side`) sizes, with anything that runs off the screen listed.
 - `node scripts/phone.ts`: the game as one folder of static files (`dist/phone`) with touch controls and no online play, for publishing as a web page. Needs ffmpeg. `node scripts/shots.ts phone` plays it with thumbs, upright and sideways.
-- `pnpm start`: production build and server on one port (8787, or `PORT`).
+- `pnpm build:artifact`: a lone page with no server, in `dist-artifact`, without the sound converted. Quicker than `phone.ts`, but iPhones may be silent.
+- `pnpm start`: production build and server on one port (8787, or `PORT`). To host it: `docs/hosting.md`.
 
 Node runs the TypeScript directly, so imports need `.ts` extensions and syntax must be erasable (no enums, no parameter properties).
 
@@ -45,9 +46,15 @@ Node runs the TypeScript directly, so imports need `.ts` extensions and syntax m
 - `stepPlayer` may only touch the player it is given, because the client runs the same function to predict. Anything affecting others goes in `world.ts` or `combat.ts`.
 - Menus only send an `Action`; `act()` in `world.ts` decides.
 - Tuning numbers live in `data.ts`, `items.ts` and `difficulty.ts`; boss moves in `enemies/bosses.ts`. Units are ticks and world units.
+- Keys live in `client/bindings.ts`. Text that names one uses `keyFor` or `withKeys`, never a letter.
 - Anything from a socket or a save goes through the cleaners in `src/net/protocol.ts`. Player names reach the DOM through `textContent` only.
 - Bump `PROTOCOL` when message shapes or sim behaviour change.
 - Loot is never competitive: everyone rolls their own.
+
+## Phones
+
+- Thumb controls are the `touch` device: `client/touch.ts` (buttons), `client/aim.ts` (which enemy a touch player faces). They only make input; the sim does not know about them.
+- Small-screen styles are at the end of `style.css`. `.thumbs` is on `body` on a phone, and while someone plays by touch. Check 390x780 and 800x360 after changing the HUD or a menu.
 
 ## Adding things
 

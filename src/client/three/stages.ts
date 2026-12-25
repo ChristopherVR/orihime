@@ -12,6 +12,7 @@ import { VESSELS, orihime, rock, wreck, type Craft3, type CraftState } from './s
 import * as war from './war.ts';
 import * as jump from './folds.ts';
 import * as decks from './decks.ts';
+import { Sun } from './heavens.ts';
 import * as vistas from './vistas.ts';
 import { drawn, ray, type Card } from './cel.ts';
 import { Skin, dice, glowSprite, glowTexture, part, rimLight, type Kit, type V3 } from './toon.ts';
@@ -350,6 +351,15 @@ const starry = (s: FilmSet) => s.light('#fff2dc', 2.1, '#8fa8ff', '#4a3a7a', 1.1
 type Build = (s: FilmSet, on: CastId | undefined) => void;
 export const SETS: Record<ShotArt, Build> = {
   sunDim: vistas.sunDim,
+  /** The Pall from close to, needles and all. */
+  pall: (s) => {
+    s.backdrop((c, w, h) => { wash(c, w, h, ['#07040f', '#1c0a1a', '#0a0512']); stars(c, w, h, 520, 3); });
+    s.light('#ffb45a', 1.2, '#ff8a4a', '#2a0a2a', 0.9, [0, 0.4, 1], { rim: '#ff9a4a', shade: '#1c1250' });
+    const sun = new Sun(210, { needles: 22, pole: [-0.72, 0.52, 0.46] });
+    s.add(sun.root);
+    s.tick((b) => sun.set(b.t + 6, 1.2 + b.k * 1.1, 1 - b.k * 0.2));
+    s.cam([90, 130, 520], [-40, 30, 1240], [70, 60, 140], [0, 0, 0]);
+  },
   earthIce: vistas.earthIce,
   harbor: vistas.shipIce,
   council: vistas.council,

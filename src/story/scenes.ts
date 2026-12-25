@@ -2,7 +2,7 @@ import type { CastId } from './cast.ts';
 
 /** Film sets a shot can use; each is built in client/three/stages.ts. */
 export type ShotArt =
-  | 'sunDim' | 'earthIce' | 'harbor' | 'council' | 'capsule' | 'shipIce' | 'launch' | 'bridge' | 'closeup' | 'flyby' | 'cannon'
+  | 'sunDim' | 'pall' | 'earthIce' | 'harbor' | 'council' | 'capsule' | 'shipIce' | 'launch' | 'bridge' | 'closeup' | 'flyby' | 'cannon'
   | 'fire' | 'stitch' | 'throne' | 'enemyBridge' | 'enemyFleet' | 'forge' | 'forgeFall' | 'sunrise' | 'desert' | 'choir' | 'galaxy'
   | 'crossing' | 'grave' | 'box' | 'derelict' | 'vault' | 'title' | 'mess' | 'reef'
   | 'saturnLine' | 'warBridge' | 'gunnery' | 'broadside' | 'struck' | 'carrionFire' | 'fleetDies' | 'loom'

@@ -132,7 +132,7 @@ export function loadStage(w: World, id: StageId): void {
   Object.assign(w, { stage: id, alarm: false, siege: 0, done: 0, open: 0, active: -1, wave: 0, chests: 0, lamp: -1, complete: false, wipe: 0, said: [], pickups: [] });
   takeHelm(w);
   populate(w);
-  for (const p of w.players) {
+  for (const p of [...w.players, ...w.away]) {
     settle(w, p);
     if (p.craft !== 'ship') p.meter = Math.min(p.meter, 50);
   }
@@ -168,7 +168,7 @@ const onward = (c: Campaign): StageId => (unlocked(c, 'orihime') ? 'orihime' : F
 export function createWorld(seed: number, campaign: Campaign): World {
   const w: World = {
     tick: 0, rng: seed | 0, nextId: 1, campaign: clone(campaign), stage: 'harbor', done: 0, open: 0, active: -1,
-    players: [], enemies: [], shots: [], hazards: [], pickups: [], chests: 0, lamp: -1, wave: 0, alarm: false, siege: 0, helm: 0,
+    players: [], away: [], enemies: [], shots: [], hazards: [], pickups: [], chests: 0, lamp: -1, wave: 0, alarm: false, siege: 0, helm: 0,
     scene: null, complete: false, wipe: 0, sewn: 0, said: [], bags: new Map(), dirty: new Set(), events: [],
   };
   const on = onward(w.campaign);
@@ -178,9 +178,10 @@ export function createWorld(seed: number, campaign: Campaign): World {
 }
 
 export function addPlayer(w: World, profile: Profile): Player | null {
-  if (w.players.length >= MAX_PLAYERS) return null;
+  const crew = [...w.players, ...w.away];
+  if (crew.length >= MAX_PLAYERS) return null;
   let slot = 0;
-  while (w.players.some((p) => p.slot === slot)) slot++;
+  while (crew.some((p) => p.slot === slot)) slot++;
   const id = w.nextId++;
   w.bags.set(id, clone(profile.bag));
   w.dirty.add(id);
@@ -193,8 +194,45 @@ export function addPlayer(w: World, profile: Profile): Player | null {
 
 export function removePlayer(w: World, id: number): void {
   w.players = w.players.filter((p) => p.id !== id);
+  w.away = w.away.filter((p) => p.id !== id);
   w.pickups = w.pickups.filter((g) => g.player !== id);
   w.bags.delete(id);
+  relieve(w, id);
+}
+
+/** Their connection dropped: nothing hunts them, waits for them or counts them until they are back. */
+export function parkPlayer(w: World, id: number): void {
+  const p = w.players.find((o) => o.id === id);
+  if (!p) return;
+  w.players = w.players.filter((o) => o !== p);
+  w.away.push(p);
+  relieve(w, id);
+  if (w.players.length) emit(w, { e: 'note', text: `${p.name} lost connection. Their place is being held.`, who: 0 });
+}
+
+/** Back with the same gear, health and scrap, where they left off or wherever the party has gone since. */
+export function returnPlayer(w: World, id: number): void {
+  const p = w.away.find((o) => o.id === id);
+  if (!p) return;
+  w.away = w.away.filter((o) => o !== p);
+  // Oldest first, as if they had never left.
+  w.players = [...w.players, p].sort((a, b) => a.id - b.id);
+  takeHelm(w);
+  // Somebody else may have the wheel now, and the ship may have been refitted.
+  const k = p.hp / p.d.maxHp;
+  p.craft = craftFor(w, p);
+  refit(w, p);
+  if (isStanding(p)) {
+    p.hp = Math.max(1, Math.round(p.d.maxHp * k));
+    setState(p, 'free');
+  }
+  Object.assign(p, { pending: null, vx: 0, vy: 0, kx: 0, ky: 0, iframes: 80, prevButtons: 0, lastSeq: 0 });
+  w.dirty.add(id);
+  emit(w, { e: 'note', text: `${p.name} is back`, who: 0 });
+}
+
+/** Hand the wheel on if `id` had it. */
+function relieve(w: World, id: number): void {
   if (id !== w.helm) return;
   takeHelm(w);
   // Somebody has to fly the ship.
@@ -359,7 +397,7 @@ function restore(w: World, p: Player): void {
 /** Rest at a beacon: everyone is mended, and so is everything still wandering about. */
 function rest(w: World, lamp: number): void {
   w.lamp = lamp;
-  for (const p of w.players) {
+  for (const p of [...w.players, ...w.away]) {
     const fallen = !isStanding(p);
     restore(w, p);
     if (fallen) place(w, p);
@@ -556,7 +594,7 @@ function stepRooms(w: World): void {
   w.active = -1;
   w.shots = w.shots.filter((b) => b.owner);
   w.hazards = w.hazards.filter((h) => h.owner);
-  for (const p of w.players) if (!isStanding(p)) raise(w, p, DIFFICULTIES[w.campaign.difficulty]!.revive);
+  for (const p of [...w.players, ...w.away]) if (!isStanding(p)) raise(w, p, DIFFICULTIES[w.campaign.difficulty]!.revive);
   emit(w, { e: 'cleared' });
   if (room.goal) {
     w.complete = true;
@@ -625,12 +663,14 @@ function stepWipe(w: World): void {
   w.wave = 0;
   // Souls tax: drop your scrap where you fell. Fall again before fetching it and the old pile is gone.
   const graves = w.players.filter((p) => p.scrap > 0).map((p) => ({ id: w.nextId++, kind: 'grave' as const, player: p.id, x: p.x, y: p.y, amount: p.scrap }));
-  w.pickups = graves;
+  // Whoever is away did not fall: they keep their scrap and any pile already waiting for them.
+  w.pickups = [...graves, ...w.pickups.filter((g) => w.away.some((p) => p.id === g.player))];
   for (const p of w.players) {
     p.scrap = 0;
     restore(w, p);
     settle(w, p);
   }
+  for (const p of w.away) settle(w, p);
   populate(w);
 }
 

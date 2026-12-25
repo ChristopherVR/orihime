@@ -50,6 +50,6 @@ writeFileSync(join(out, 'audio/index.json'), JSON.stringify(index));
 for (const f of readdirSync(join(out, 'assets'))) if (f.endsWith('.woff')) rmSync(join(out, 'assets', f));
 
 const page = join(out, 'index.html');
-writeFileSync(page, readFileSync(page, 'utf8').replaceAll(' crossorigin', '').replace('</title>', '</title>\n    <meta name="claude:search" content="Playable space-opera anime action game. Fly a battleship and fight on foot through thirteen missions, with voiced film scenes, boss fights and hyperspace jumps played in rhythm. Touch, keyboard or gamepad. Cel-shaded 3D look, like an old space battleship cartoon. Single player; progress is saved in the browser.">'));
+writeFileSync(page, readFileSync(page, 'utf8').replaceAll(' crossorigin', ''));
 const all = (readdirSync(out, { recursive: true }) as string[]).filter((f) => statSync(join(out, f)).isFile());
 console.log(`${all.length} files, ${(all.reduce((n, f) => n + statSync(join(out, f)).size, 0) / 1e6).toFixed(1)} MB in dist/phone`);

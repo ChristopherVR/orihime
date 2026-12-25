@@ -69,6 +69,15 @@ const SHEETS: Record<string, () => void> = {
     camera.updateProjectionMatrix();
     who.forEach((id, r) => [-PI_ / 2, -1.1, -0.2, 2].forEach((a, c) => stand(person(id, suit), (c - 1.5) * 52, 0, a, 'idle', (who.length / 2 - 0.5 - r) * 46 - 22)));
   },
+  heroes: () => {
+    scene.background = new THREE.Color('#4a5a8c');
+    look(0, 112, 470, 0, 77, 0);
+    lights.set('#fff2dc', 1.9, '#a8b8ff', '#6a4a7a', 1.25, [-0.35, 0.8, 0.9]);
+    const kits = [['kaito', 'sabre', 'uniform'], ['mira', 'maul', 'plate'], ['juno', 'claws', 'void'], ['reyes', 'pike', 'coat']] as const;
+    const by = new URLSearchParams(location.search).get('turn');
+    kits.forEach(([id, arm, outfit], i) => stand(new Figure3({ look: CAST[id].look, outfit: by ? outfit : 'uniform', arm: by ? arm : 'none', scarf: ['#ff5a4a', '#ffb02e', '#2ac0d8', '#8a6aff'][i], soft: i === 1 || i === 2 }), i * 84 - 126, 0, Number(by ?? -1.05), 'idle'));
+    floor();
+  },
   grunts: () => {
     scene.background = new THREE.Color('#7a5a78');
     look(0, 560, 560, 0, 20, 0);
@@ -126,12 +135,18 @@ async function stageSheet(q: URLSearchParams): Promise<void> {
   const r = new Renderer(screen);
   const n = Number(q.get('n') ?? 60);
   const keys = (q.get('keys') ?? '').split(',').map(Number);
+  // Only the last pictures are looked at, so only they are drawn.
+  const paint = screen.render.bind(screen);
+  screen.render = () => {};
   for (let i = 0; i < n; i++) {
+    if (i === n - 2) screen.render = paint;
     w.scene = null;
     stepWorld(w, new Map(w.players.map((p, k) => [p.id, [{ seq: i + 1, mx: Number(q.get('mx') ?? 0), my: Number(q.get('my') ?? 0), ax: 0.7, ay: k ? 0.7 : -0.7, buttons: i % 16 < 8 ? keys[k] ?? 0 : 0 }]])));
     for (const p of w.players) p.hp = Math.max(p.hp, 50);
     const view = { ...w, events: w.events.splice(0) } as unknown as View;
     for (const e of view.events) r.react(e, view);
+    // &boom=8: explosions of several ages, seen this many ticks after the last.
+    if (q.get('boom') && (n - i) % 9 === Number(q.get('boom')) && n - i < 50) for (const p of w.players) r.fx.boom(p.x + 260 - (n - i) * 13, 34, p.y - 150, 60 + ((n - i) % 4) * 20);
     r.draw(view, w.players.map((p) => p.id), 1 / 60);
   }
 }

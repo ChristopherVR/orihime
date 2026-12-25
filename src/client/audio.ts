@@ -44,8 +44,12 @@ export function setVolumes(v: Partial<Volumes>): void {
   Object.assign(volumes, v);
   try {
     localStorage.setItem(KEY, JSON.stringify(volumes));
-  } catch { /* no storage here: the setting lasts until the page closes */ }
+  } catch { /* Storage is off: the volumes last until the page closes. */ }
   if (ctx) for (const k of Object.keys(bus) as (keyof Volumes)[]) bus[k].gain.setTargetAtTime(volumes[k] ** 1.5, ctx.currentTime, 0.05);
+}
+/** A phone keeps playing a page that is out of sight, so fall silent there. */
+export function hushWhileAway(away: boolean): void {
+  if (ctx) void (away ? ctx.suspend() : ctx.resume());
 }
 let quiet = false;
 export function toggleMute(): boolean {
@@ -87,7 +91,8 @@ function load(path: string): Promise<AudioBuffer | null> {
 
 let track: TrackId | null = null;
 let playing: { gain: GainNode; src: AudioBufferSourceNode } | null = null;
-/** Decoded songs are large, so only the last few are kept. */
+/** Decoded songs are large (about 60 MB each), so only the last few are kept, and fewer on a phone. */
+const KEEP = matchMedia('(pointer: coarse)').matches ? 2 : 3;
 const songs: string[] = [];
 
 export function music(id: TrackId | null): void {
@@ -101,7 +106,7 @@ export function music(id: TrackId | null): void {
   if (!id) return;
   const path = `music/${id}`;
   songs.splice(0, songs.length, ...songs.filter((s) => s !== path), path);
-  while (songs.length > 3) buffers.delete(songs.shift()!);
+  while (songs.length > KEEP) buffers.delete(songs.shift()!);
   void load(path).then((buffer) => {
     if (!buffer || track !== id || playing) return;
     const gain = ctx!.createGain();
@@ -118,7 +123,7 @@ export function music(id: TrackId | null): void {
 
 let speech: AudioBufferSourceNode | null = null;
 export function hush(): void {
-  // A line that is still loading has no recording yet, and stopping it would throw.
+  // Still loading: it was never started, and stopping it would throw.
   if (speech?.buffer) speech.stop();
   speech = null;
   if (ctx) duck.gain.setTargetAtTime(1, ctx.currentTime, 0.3);

@@ -6,7 +6,7 @@ const { PI, sin, cos, abs, max, min } = Math;
 const RAD = PI / 180;
 
 /** What a head is drawn from. Heads face +x, eyes at y = 0, chin near -17, crown near 17. */
-export type HeadLook = Pick<Look, 'skin' | 'hair' | 'style' | 'coat' | 'trim' | 'extra' | 'eyes'> & { age?: number };
+export type HeadLook = Pick<Look, 'skin' | 'hair' | 'style' | 'coat' | 'trim' | 'extra' | 'eyes' | 'face' | 'gear'> & { age?: number };
 type Act = 'open' | 'shut' | 'talk' | 'oh';
 /** What a face is feeling. It sets the brows, the lids and the mouth, whatever the lips are doing. */
 export type Feel = 'calm' | 'stern' | 'shout' | 'sad' | 'shock' | 'warm';

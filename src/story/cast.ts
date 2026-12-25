@@ -8,6 +8,10 @@ export interface Look {
   eyes: string;
   age: number;
   extra?: 'beard' | 'patch' | 'scar' | 'glasses' | 'circlet' | 'collar' | 'goggles';
+  /** Shape of the face: jaw 0 fine .. 1 heavy, eyes 0 narrow .. 1 wide, tilt lifts the outer corners. */
+  face?: { jaw?: number; eyes?: number; tilt?: number };
+  /** Something they always carry, so each silhouette is their own. */
+  gear?: 'sash' | 'tools' | 'harness' | 'satchel';
   /** Seen only over a transmission. */
   holo?: boolean;
 }

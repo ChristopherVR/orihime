@@ -1,7 +1,7 @@
 /**
  * Plays the real game in headless Chrome and saves screenshots to ./shots.
  * Needs the dev build running (pnpm dev:up). Exits non-zero on any page error.
- *   node scripts/shots.ts [solo] [ship] [online] [crew] [battle] [phone] [voyage | opening near far last]
+ *   node scripts/shots.ts [solo] [controls] [ship] [online] [crew] [battle] [phone] [voyage | opening near far last]
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -36,6 +36,16 @@ async function open(url = URL_, save = false, at?: object, like: BrowserContextO
   if (at) await context.addInitScript((v) => localStorage.setItem('orihime:voyage', v), JSON.stringify(at));
   const page = await context.newPage();
   page.setDefaultTimeout(20000);
+  // Lets a run pull the plug on an online game.
+  await page.addInitScript(() => {
+    const Real = WebSocket;
+    (window as any).WebSocket = class extends Real {
+      constructor(url: string | URL, protocols?: string | string[]) {
+        super(url, protocols);
+        if (String(url).endsWith('/ws')) (window as any).wire = this;
+      }
+    };
+  });
   page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
   page.on('console', (m) => (m.type() === 'error' || m.type() === 'warning') && !m.text().includes('ReadPixels') && errors.push(m.text()));
   page.on('response', (r) => r.status() >= 400 && !r.url().endsWith('favicon.ico') && errors.push(`${r.status()} ${r.url()}`));
@@ -130,6 +140,68 @@ async function jump(p: Page): Promise<void> {
   await p.waitForFunction(() => (window as any).orihime.view()?.scene?.id !== 'jump');
 }
 
+/** Change keys on the title screen, find them kept after a reload, play with them, and put them back in the game. */
+async function controls(): Promise<void> {
+  const a = await open(URL_, true);
+  const expect = (ok: boolean, what: string) => { console.log(ok ? 'ok  ' : 'FAIL', what); if (!ok) errors.push(what); };
+  const key = (name: string, n = 0) => a.locator('.bind', { has: a.getByText(name, { exact: true }) }).locator('.key').nth(n);
+  const reads = async (name: string, want: string, n = 0) => expect((await key(name, n).textContent()) === want, `${name} reads ${want}`);
+  await a.getByRole('button', { name: 'Controls', exact: true }).click();
+  await key('Roll / burn').click();
+  await shot(a, '06-press-a-key');
+  await a.keyboard.press('x');
+  await reads('Roll / burn', 'X');
+  await key('Parry magenta / screen').click();
+  await a.keyboard.press('Escape');
+  await reads('Parry magenta / screen', 'Q');
+  await key('Parry magenta / screen').click();
+  await a.keyboard.press('e');
+  await reads('Use, rest, revive (hold)', 'Q');
+  // The click that answers must not also press the button under it.
+  await key('Loadout').click();
+  await key('Loadout').click({ button: 'middle' });
+  await reads('Loadout', 'Middle click');
+  await reads('Heavy attack / missiles', 'Tab', 2);
+  expect(await a.locator('.key.waiting').count() === 0, 'the answering click starts nothing new');
+  await key('Loadout').click();
+  await a.keyboard.press('i');
+  await key('Move up').click();
+  await a.keyboard.press('ArrowUp');
+  await shot(a, '07-keys-changed');
+  await a.getByRole('button', { name: 'Second keyboard player' }).click();
+  await reads('Move up', 'W');
+  await a.reload();
+  await a.waitForSelector('.hero canvas');
+  await a.getByRole('button', { name: 'Continue voyage' }).click();
+  await a.waitForFunction(() => (window as any).orihime.view()?.stage === 'orihime');
+  await a.waitForTimeout(600);
+  const me = () => a.evaluate(() => { const p = (window as any).orihime.view().players[0]; return { y: p.y as number, state: p.state as string }; });
+  const from = await me();
+  await a.keyboard.down('ArrowUp');
+  await a.waitForTimeout(500);
+  await a.keyboard.up('ArrowUp');
+  expect((await me()).y < from.y - 30, 'the new key walks');
+  await a.keyboard.press('x');
+  expect(await a.waitForFunction(() => (window as any).orihime.view().players[0].state === 'dodge', undefined, { timeout: 1500 }).then(() => true, () => false), 'the new key rolls');
+  await a.waitForTimeout(900);
+  await a.keyboard.press('i');
+  await a.locator('.panel').waitFor();
+  await a.keyboard.press('i');
+  expect(!(await a.locator('.panel').isVisible()), 'the new loadout key opens and closes it');
+  await a.evaluate(() => { const s = (window as any).orihime.session(); s.act(s.locals[0].pid, { a: 'travel', to: 'nightforge' }); });
+  await skip(a);
+  await a.waitForTimeout(1500);
+  const hints = await a.locator('.hints').innerText();
+  expect(/Hold Q\s*creep/.test(hints) && /X\s*roll/.test(hints), 'the hints name the new keys');
+  await shot(a, '08-hints-with-new-keys');
+  await a.keyboard.press('Escape');
+  await a.getByRole('button', { name: 'Controls', exact: true }).click();
+  await a.getByRole('button', { name: 'Reset to defaults' }).click();
+  await reads('Roll / burn', 'Space');
+  await a.getByRole('button', { name: 'Second keyboard player' }).click();
+  await reads('Move up', '↑');
+}
+
 /** Aboard ship: every menu, then out to a mission. */
 async function ship(): Promise<void> {
   const a = await open(URL_, true);
@@ -183,6 +255,22 @@ async function online(): Promise<void> {
   const [h, g] = [await state(host), await state(guest)];
   await shot(host, '20-online-host');
   if (h?.players.length !== 2 || Math.abs(h.players[1].x - g!.players[1].x) > 4) errors.push(`host and guest disagree about where the guest is: ${JSON.stringify([h, g])}`);
+  // The guest drops, is let back in by itself, then reloads the page and joins again: the same player every time.
+  const pid = () => guest.evaluate(() => (window as any).orihime.session()?.locals[0]?.pid);
+  const crew = (n: number) => host.waitForFunction((k) => (window as any).orihime.view()?.players.length === k, n);
+  const was = await pid();
+  await guest.evaluate(() => (window as any).wire.close());
+  await crew(1);
+  await shot(guest, '22-online-dropped');
+  await crew(2);
+  await guest.waitForFunction(() => !(window as any).orihime.session().lost);
+  if ((await pid()) !== was) errors.push('the guest came back from a drop as somebody else');
+  await guest.reload();
+  await crew(1);
+  await guest.getByRole('button', { name: 'Join', exact: true }).click();
+  await crew(2);
+  await guest.waitForFunction(() => !!(window as any).orihime.view());
+  if ((await pid()) !== was) errors.push('the guest came back from a reload as somebody else');
   await host.keyboard.press('Escape');
   await host.getByRole('button', { name: 'Star chart', exact: true }).click();
   await host.getByRole('button', { name: /First Light/ }).click();
@@ -404,7 +492,7 @@ async function voyage(route = [...FIRST, ...SECOND]): Promise<void> {
   await a.waitForFunction(() => (window as any).orihime.view().campaign.loop === 1);
 }
 
-const runs: Record<string, () => Promise<void>> = { solo, ship, online, crew, battle, phone, voyage, ...Object.fromEntries(Object.entries(LEGS).map(([k, v]) => [k, () => voyage(v)])) };
+const runs: Record<string, () => Promise<void>> = { solo, controls, ship, online, crew, battle, phone, voyage, ...Object.fromEntries(Object.entries(LEGS).map(([k, v]) => [k, () => voyage(v)])) };
 const want = process.argv.slice(2);
 for (const [name, r] of Object.entries(runs)) {
   // With no names given, `voyage` already covers its four parts.

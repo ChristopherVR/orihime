@@ -95,7 +95,7 @@ export class Renderer {
   readonly camera = new THREE.PerspectiveCamera(FOV, 1, 20, 12000);
   private readonly lights = new Lights(900);
   private readonly place = new Place();
-  private readonly fx = new Effects();
+  readonly fx = new Effects();
   private readonly blasts = new Blasts(this.fx);
   private readonly fleet = new Fleet();
   /** Capital ships that have lost but not yet come apart. */

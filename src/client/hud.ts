@@ -5,11 +5,11 @@ import type { Craft, GameEvent, Player } from '../sim/types.ts';
 import { nearLamp } from '../sim/world.ts';
 import { envOf, inside } from '../sim/zone.ts';
 import { castOf } from '../story/cast.ts';
+import { bindingsVersion, keyFor, withKeys } from './bindings.ts';
 import { RARITY_COLORS, slotColor } from './colors.ts';
 import { el } from './dom.ts';
 import type { Icons } from './icons.ts';
 import { berth } from './jump.ts';
-import { promptsFor } from './input.ts';
 import type { Session, View } from './session.ts';
 import { shipName, specialOf } from './special.ts';
 
@@ -70,14 +70,14 @@ function plate(p: Player, mine: boolean, icons: Icons): Plate {
 
 /** How each way of fighting is played, shown when you take it up. */
 const HINTS: Record<Craft, [string, string][]> = {
-  foot: [['Click', 'blade'], ['Right click', 'gun'], ['C', 'heavy'], ['Space', 'roll'], ['Q', 'turn aside magenta'], ['F', 'special'], ['R', 'repair']],
-  ship: [['Click', 'main guns'], ['C', 'missiles'], ['Space', 'burn'], ['Q', 'screen'], ['F', '*, when charged'], ['R', 'repair']],
-  wing: [['Click', 'guns'], ['C', 'missiles'], ['Space', 'burn'], ['Q', 'deflect'], ['Shift', 'line, with a friend'], ['R', 'repair']],
-  strider: [['Click', 'arm cannons'], ['C', 'rockets'], ['Space', 'leap and stomp'], ['Q', 'deflect'], ['F', 'special'], ['R', 'repair']],
-  skiff: [['Click', 'guns'], ['C', 'drop a charge'], ['Space', 'boost and ram'], ['Q', 'deflect'], ['R', 'repair']],
+  foot: [['{attack}', 'blade'], ['{shoot}', 'gun'], ['{heavy}', 'heavy'], ['{dodge}', 'roll'], ['{parry}', 'turn aside magenta'], ['{special}', 'special'], ['{heal}', 'repair']],
+  ship: [['{attack}', 'main guns'], ['{heavy}', 'missiles'], ['{dodge}', 'burn'], ['{parry}', 'screen'], ['{special}', '*, when charged'], ['{heal}', 'repair']],
+  wing: [['{attack}', 'guns'], ['{heavy}', 'missiles'], ['{dodge}', 'burn'], ['{parry}', 'deflect'], ['{thread}', 'line, with a friend'], ['{heal}', 'repair']],
+  strider: [['{attack}', 'arm cannons'], ['{heavy}', 'rockets'], ['{dodge}', 'leap and stomp'], ['{parry}', 'deflect'], ['{special}', 'special'], ['{heal}', 'repair']],
+  skiff: [['{attack}', 'guns'], ['{heavy}', 'drop a charge'], ['{dodge}', 'boost and ram'], ['{parry}', 'deflect'], ['{heal}', 'repair']],
 };
 const RULES = {
-  stealth: [['Hold E', 'creep'], ['Stay out of', 'cones and lights'], ['Click from behind', 'silent kill'], ['Gunshots', 'raise the alarm']],
+  stealth: [['Hold {interact}', 'creep'], ['Stay out of', 'cones and lights'], ['{attack} from behind', 'silent kill'], ['Gunshots', 'raise the alarm']],
   dark: [['Face them', 'your lamp holds them'], ['Unlit', 'they barely feel it']],
 } as Record<'stealth' | 'dark', [string, string][]>;
 
@@ -112,6 +112,8 @@ export class Hud {
   private area = '';
   private craft = '';
   private hintUntil = 0;
+  /** Pressing Use would do something here. */
+  canUse = false;
 
   constructor(root: HTMLElement, icons: Icons) {
     this.root = root;
@@ -221,11 +223,14 @@ export class Hud {
       if (this.area) this.title('', area, '', 'small');
       this.area = area;
     }
-    if (me && me.craft + view.stage !== this.craft) {
-      this.craft = me.craft + view.stage;
+    // Also after a key has moved, so the new one is seen.
+    const craft = me && `${me.craft}:${view.stage}:${bindingsVersion()}`;
+    if (me && craft && craft !== this.craft) {
+      this.craft = craft;
       this.hintUntil = now + (stage.mode === 'hub' ? 0 : 22000);
-      const keys = session.locals[0]!.device === 'keys' ? [...(stage.rule ? RULES[stage.rule] : []), ...HINTS[me.craft]] : [];
-      this.hints.replaceChildren(...keys.map(([k, what]) => el('span', '', '', el('kbd', '', k), document.createTextNode(what.replace('*', specialOf(me, view.stage).name)))));
+      const { device } = session.locals[0]!;
+      const keys = [...(stage.rule ? RULES[stage.rule] : []), ...(device === 'touch' ? [] : HINTS[me.craft])];
+      this.hints.replaceChildren(...keys.map(([k, what]) => el('span', '', '', el('kbd', '', withKeys(k, device)), document.createTextNode(what.replace('*', specialOf(me, view.stage).name)))));
     }
     this.hints.classList.toggle('on', now < this.hintUntil && !bosses.length);
 
@@ -239,8 +244,10 @@ export class Hud {
     this.sight.className = `sight${quiet ? ' on' : ''}${view.alarm ? ' alarm' : gaze > 0.05 ? ' seen' : ''}`;
     write(this.sight, view.alarm ? 'Alarm' : gaze > 0.05 ? 'Careful' : 'Unseen');
 
-    this.compass(view, me, project);
-    const tip = now < this.noticeUntil ? this.notice : this.hint(view, session);
+    this.compass(view, session, me, project);
+    this.canUse = stage.rule === 'stealth';
+    const help = this.hint(view, session);
+    const tip = session.lost ? 'Connection lost. Getting you back in…' : now < this.noticeUntil ? this.notice : help;
     this.prompt.hidden = !tip;
     write(this.prompt, tip);
   }
@@ -298,7 +305,7 @@ export class Hud {
   private ahead: [string, string] | null = null;
 
   /** Points at whatever comes next when it is off the screen. */
-  private compass(view: View, me: Player | undefined, project: (x: number, y: number, h?: number) => { x: number; y: number; seen: boolean }): void {
+  private compass(view: View, session: Session, me: Player | undefined, project: (x: number, y: number, h?: number) => { x: number; y: number; seen: boolean }): void {
     const stage = STAGES[view.stage];
     let goal: { x: number; y: number; what: string } | null = null;
     if (me && view.active < 0 && !view.wipe) {
@@ -327,7 +334,9 @@ export class Hud {
     const l = Math.hypot(dx, dy) || 1;
     this.mark.hidden = at.seen;
     if (at.seen) return;
-    const [w, h] = [innerWidth / 2 - 90, innerHeight / 2 - 110];
+    // Sideways on a phone, stay clear of the buttons.
+    const side = session.locals[0]?.device === 'touch' && innerWidth > innerHeight ? 270 : 90;
+    const [w, h] = [Math.max(60, innerWidth / 2 - side), innerHeight / 2 - 110];
     const k = Math.min(w / Math.abs(dx || 1e-6), h / Math.abs(dy || 1e-6));
     this.mark.style.transform = `translate(${(innerWidth / 2 + dx * k).toFixed(0)}px, ${(innerHeight / 2 + dy * k).toFixed(0)}px)`;
     (this.mark.firstElementChild as HTMLElement).style.rotate = `${Math.atan2(dy, dx)}rad`;
@@ -339,20 +348,23 @@ export class Hud {
     for (const l of session.locals) {
       const p = view.players.find((o) => o.id === l.pid);
       if (!p || p.state === 'dead') continue;
-      const key = promptsFor(l.device);
+      const key = { interact: keyFor(l.device, 'interact'), special: keyFor(l.device, 'special'), bag: keyFor(l.device, 'bag') };
       if (p.state === 'down') return view.players.length > 1 ? `${p.name} is down. A friend can hold ${key.interact} beside them.` : '';
       const pal = view.players.find((o) => o.state === 'down' && Math.hypot(o.x - p.x, o.y - p.y) < 85 * (p.craft === 'ship' ? 2.4 : 1));
+      if (pal) this.canUse = true;
       if (pal) return `Hold ${key.interact} to revive ${pal.name}`;
       if (view.active >= 0) {
         const sp = specialOf(p, view.stage);
-        if (p.craft === 'ship' && p.meter >= sp.at && p.state === 'free') return sp.at < 100 ? `${key.special === 'Cannon' ? sp.short : key.special}: every gun at once` : `${key.special}: fire the Dawn Cannon (${Math.round(SHIP.charge / 60)} s to charge)`;
+        if (p.craft === 'ship' && p.meter >= sp.at && p.state === 'free') return sp.at < 100 ? `${l.device === 'touch' ? sp.short : key.special}: every gun at once` : `${key.special}: fire the Dawn Cannon (${Math.round(SHIP.charge / 60)} s to charge)`;
         continue;
       }
       const spot = stage.spots?.find((s) => Math.hypot(s.x - p.x, s.y - p.y) < 115);
       if (spot) {
+        this.canUse = true;
         if (spot.kind === 'crew') return view.players.some((o) => o.hero === spot.who) ? '' : `${key.interact}: talk to ${castOf(spot.who!).name}`;
         return `${key.interact}: ${{ helm: 'star chart', bench: 'ship workshop', dj: 'jukebox', trials: 'difficulty' }[spot.kind]}`;
       }
+      if (nearLamp(view, p)) this.canUse = true;
       if (nearLamp(view, p)) return `${key.interact}: rest   ${key.bag}: loadout and training`;
       if (view.complete && stage.exits.some((x) => x.secret === undefined && Math.hypot(x.x - p.x, x.y - p.y) < 420)) return view.players.length > 1 ? 'Everyone to the exit' : '';
       if (p.state === 'thread' && !view.players.some((o) => o !== p && o.state === 'thread')) return view.players.length > 1 ? 'The line needs a friend holding the other end' : 'The line needs a second player';

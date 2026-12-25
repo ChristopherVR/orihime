@@ -29,6 +29,6 @@ pnpm dev:down    # stop it
 | Line between two players | Shift (hold) | Num . | LB (hold) |
 | Loadout / menu | Tab / Esc | Num / | Back / Start |
 
-M mutes. Progress is saved in your browser.
+These are the defaults: change them under *Controls*, on the title screen or in the game. M mutes. Progress and keys are saved in your browser.
 
-`docs/design.md` has the design, `CLAUDE.md` the code layout, and `tools/audio/CREDITS.md` how the voices, score and club tracks were made. The 1930s cartoon game this began as, *Silk*, has its own repo: https://github.com/ChristopherVR/silk.
+`docs/hosting.md` covers putting it on the internet, `docs/design.md` has the design, `CLAUDE.md` the code layout, and `tools/audio/CREDITS.md` how the voices, score and club tracks were made. The 1930s cartoon game this began as, *Silk*, has its own repo: https://github.com/ChristopherVR/silk.

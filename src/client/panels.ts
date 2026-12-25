@@ -7,13 +7,16 @@ import {
 import type { Player, ShipPart, Stat } from '../sim/types.ts';
 import { nearLamp, type Action } from '../sim/world.ts';
 import { setVolumes, sfx, volumes, type Volumes } from './audio.ts';
+import { codesOf } from './bindings.ts';
 import { RARITY_COLORS, slotColor } from './colors.ts';
+import { controlsPage } from './controls.ts';
 import { button, el } from './dom.ts';
 import { focusFirst, moveFocus, pressFocused } from './focus.ts';
 import type { Icons } from './icons.ts';
-import { CONTROLS, setUiOpen, type padEdges } from './input.ts';
+import { setUiOpen, stopListening, type padEdges } from './input.ts';
 import type { StarChart } from './starchart.ts';
 import type { Session, View } from './session.ts';
+import { canFullscreen, toggleFullscreen } from './touch.ts';
 
 export type Tab = 'gear' | 'training' | 'workshop' | 'chart' | 'trials' | 'jukebox' | 'settings' | 'controls';
 const TABS: [Tab, string][] = [
@@ -62,13 +65,9 @@ export function volumeSliders(): HTMLElement {
     return el('label', '', '', el('span', '', name), r, out);
   }));
 }
-export function controlsTable(): HTMLElement {
-  const keys = (text: string, cls: string) => el('td', cls, '', ...text.split(' or ').flatMap((k, i) => [...(i ? [document.createTextNode(' or ')] : []), el('kbd', '', k)]));
-  const t = el('table', 'controls');
-  t.append(el('tr', '', '', el('th', '', 'Action'), el('th', '', 'Keyboard and mouse'), el('th', '', 'Gamepad')));
-  for (const [what, key, pad] of CONTROLS) t.append(el('tr', '', '', el('td', '', what), keys(key, 'by-key'), keys(pad, 'by-pad')));
-  return t;
-}
+
+/** Builds that run as one page with no server behind them: nothing online to offer, and usually no second player. */
+export const SOLO = ['phone', 'artifact'].includes(import.meta.env.MODE);
 
 export interface PanelHost {
   session: Session;
@@ -93,6 +92,8 @@ export class Panels {
   private picked = 0;
   private fresh = false;
   private readonly stars: StarChart;
+  /** Kept between redraws, so one cannot interrupt choosing a key. */
+  private controls: HTMLElement | null = null;
   isOpen = false;
 
   constructor(host: HTMLElement, stars: StarChart) {
@@ -111,12 +112,14 @@ export class Panels {
       if (dir) {
         e.preventDefault();
         moveFocus(this.root, dir);
-      } else if (e.code === 'Escape' || (e.code === 'Tab' && !e.shiftKey)) {
+      } else if (e.code === 'KeyE') this.turn(1);
+      else if (e.code === 'KeyQ') this.turn(-1);
+      // Menus keep their own keys, wherever the loadout key has been moved to.
+      else if (e.code === 'Escape' || (!e.shiftKey && e.code !== 'Space' && [...codesOf('keys', 'bag'), ...codesOf('keys2', 'bag')].includes(e.code))) {
         e.preventDefault();
         e.stopImmediatePropagation();
         this.close();
-      } else if (e.code === 'KeyE') this.turn(1);
-      else if (e.code === 'KeyQ') this.turn(-1);
+      }
     }, true);
   }
 
@@ -133,6 +136,7 @@ export class Panels {
     this.stars.course = null;
     this.fresh = true;
     this.isOpen = true;
+    this.controls = null;
     this.root.hidden = false;
     this.host.classList.add('paneled');
     setUiOpen(true);
@@ -142,6 +146,7 @@ export class Panels {
   close(): void {
     if (!this.isOpen) return;
     this.isOpen = false;
+    stopListening();
     this.root.hidden = true;
     this.host.classList.remove('paneled');
     setUiOpen(false);
@@ -164,6 +169,7 @@ export class Panels {
   }
   private show(t: Tab): void {
     this.fresh = this.tab !== t;
+    this.controls = null;
     this.tab = t;
     sfx('ui_ok', 0.35);
     this.render(true);
@@ -177,7 +183,8 @@ export class Panels {
     if (e.ok) pressFocused();
     if (e.next) this.turn(1);
     if (e.prev) this.turn(-1);
-    if (e.back || e.menu || e.bag) this.close();
+    const used = e.up || e.down || e.left || e.right || e.ok || e.next || e.prev;
+    if (e.back || e.menu || (e.bag && !used)) this.close();
   }
 
   /** Called every frame; only rebuilds when something it shows has changed. */
@@ -219,14 +226,18 @@ export class Panels {
     this.purse.replaceChildren(el('b', '', p.name), el('span', 'scrap', '', el('strong', '', String(p.scrap)), document.createTextNode(' scrap')), el('span', 'cores', '', el('strong', '', String(p.cores)), document.createTextNode(p.cores === 1 ? ' core' : ' cores')));
     const pages: Record<Tab, () => Node[]> = {
       gear: () => this.gear(p, bag), training: () => this.training(p, near), workshop: () => this.workshop(p), chart: () => this.stars.page(view, p, { act: (a, sound) => this.act(a, sound), close: () => this.close() }, this.fresh), trials: () => this.trials(),
-      jukebox: () => this.jukebox(), settings: () => this.settings(), controls: () => [controlsTable()],
+      jukebox: () => this.jukebox(), settings: () => this.settings(), controls: () => [(this.controls ??= controlsPage(this.game!.session.locals.find((l) => l.pid === this.pid)?.device ?? 'keys'))],
     };
     this.root.className = `panel on-${this.tab}${this.fresh ? ' fresh' : ''}`;
-    this.body.className = `body ${this.tab}`;
+    // On small screens the parts of a page scroll by themselves, and a redraw must not send them back to the top.
+    const [cls, down] = [`body ${this.tab}`, [...this.body.children].map((e) => e.scrollTop)];
+    const same = this.body.className === cls;
+    this.body.className = cls;
     this.body.replaceChildren(...pages[this.tab]());
+    if (same) [...this.body.children].forEach((e, i) => !e.classList.contains('detail') && (e.scrollTop = down[i] ?? 0));
     this.fresh = false;
-    // On a phone the row of tabs may be wider than the screen
-    this.tabs.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    // On a phone the row of tabs may be wider than the screen. Reading the width costs a layout, so only when the page itself changes.
+    if (force) this.tabs.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     const back = focused && this.root.querySelector<HTMLElement>(`[data-k="${focused}"]:not(:disabled)`);
     if (back) back.focus({ focusVisible: true });
     else focusFirst(this.body);
@@ -394,9 +405,9 @@ export class Panels {
     quit.dataset.k = 'quit';
     const s = this.game!.session;
     return [
-      el('section', '', '', el('h2', '', 'Sound'), volumeSliders()),
+      el('section', '', '', el('h2', '', 'Sound'), volumeSliders(), ...(canFullscreen() ? [button('Full screen', '', () => void toggleFullscreen())] : [])),
       el('section', 'aboard', '', el('h2', '', s.online ? 'Your room' : 'Playing together'), ...(s.online ? [el('strong', 'code', s.room)] : []),
-        el('p', '', s.online ? 'Friends join with this code or the page\'s link. The game keeps running while this is open.' : import.meta.env.MODE === 'phone' ? 'The game is paused while this is open.' : 'The game is paused while this is open. A friend can join on this screen: Start on a gamepad, or Enter on the number pad.'), quit),
+        el('p', '', s.online ? 'Friends join with this code or the page\'s link. The game keeps running while this is open.' : SOLO ? 'The game is paused while this is open.' : 'The game is paused while this is open. A friend can join on this screen: Start on a gamepad, or Enter on the number pad.'), quit),
     ];
   }
 }
