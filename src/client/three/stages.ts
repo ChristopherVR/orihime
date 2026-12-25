@@ -62,8 +62,8 @@ export class FilmSet {
     if (draw instanceof THREE.Texture) this.sky = draw;
     else {
       const c = document.createElement('canvas');
-      [c.width, c.height] = [1920, 1080];
-      draw(c.getContext('2d')!, 1920, 1080);
+      [c.width, c.height] = [1600, 900];
+      draw(c.getContext('2d')!, 1600, 900);
       this.sky = new THREE.CanvasTexture(c);
       this.sky.colorSpace = THREE.SRGBColorSpace;
     }

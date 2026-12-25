@@ -267,3 +267,56 @@ export class Earth {
     [this.u.uTime.value, this.u.uIce.value, this.u.uLamps.value] = [t, ice, lamps];
   }
 }
+
+/**
+ * A picture of a sun or a world, retaken a few times a second. Their surfaces are costly to work out, and in a
+ * fight they are small, slow and never looked at for long.
+ */
+export class Portrait extends THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> {
+  private readonly shot: THREE.WebGLRenderTarget;
+  private readonly studio = new THREE.Scene();
+  private readonly eye = new THREE.PerspectiveCamera(12, 1, 1, 1e5);
+  private wait = 0;
+  private readonly every: number;
+  /** `size` is how wide the picture is in the world, `pixels` how fine; it is retaken every `every` frames. */
+  constructor(subject: THREE.Object3D, size: number, pixels: number, every = 14) {
+    const shot = new THREE.WebGLRenderTarget(pixels, pixels, { type: THREE.HalfFloatType, samples: 4 });
+    // Light that adds to what is behind it must leave the picture see-through.
+    subject.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+      if (m?.blending === THREE.AdditiveBlending) Object.assign(m, { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
+    });
+    super(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({
+      map: shot.texture, transparent: true, depthWrite: false, fog: false,
+      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    }));
+    this.shot = shot;
+    this.every = every;
+    this.studio.add(subject);
+    this.eye.position.z = size / 2 / Math.tan((6 * Math.PI) / 180);
+    this.frustumCulled = false;
+    this.renderOrder = -1;
+  }
+
+  override onBeforeRender = (gl: THREE.WebGLRenderer, _s: THREE.Scene, cam: THREE.Camera): void => {
+    if (this.wait-- > 0) return;
+    this.wait = this.every;
+    const far = this.eye.position.length();
+    this.eye.quaternion.setFromRotationMatrix(cam.matrixWorld);
+    this.eye.position.set(0, 0, far).applyQuaternion(this.eye.quaternion);
+    const [target, clear, alpha, shadows] = [gl.getRenderTarget(), gl.getClearColor(new THREE.Color()), gl.getClearAlpha(), gl.shadowMap.autoUpdate];
+    gl.shadowMap.autoUpdate = false;
+    gl.setClearColor(0, 0);
+    gl.setRenderTarget(this.shot);
+    gl.clear();
+    gl.render(this.studio, this.eye);
+    gl.setRenderTarget(target);
+    gl.setClearColor(clear, alpha);
+    gl.shadowMap.autoUpdate = shadows;
+  };
+
+  dispose(): void {
+    this.shot.dispose();
+    for (const o of [this as THREE.Object3D, this.studio]) o.traverse((q) => { if (q instanceof THREE.Mesh) { q.geometry.dispose(); (q.material as THREE.Material).dispose(); } });
+  }
+}

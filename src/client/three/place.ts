@@ -5,7 +5,7 @@ import { envOf, inside, type Shape } from '../../sim/zone.ts';
 import { floorTexture, styleOf } from '../art/floors.ts';
 import { drawSky } from '../art/sky.ts';
 import { floorMaterial, groundTime, sea, skirting, type Sea } from './ground.ts';
-import { Earth, Sun } from './heavens.ts';
+import { Earth, Portrait, Sun } from './heavens.ts';
 import { prop, type Piece } from './props.ts';
 import type { Lights } from './screen.ts';
 import { Kit, Skin, dice, glowSprite, glowTexture, part, rimLight, shade } from './toon.ts';
@@ -46,14 +46,17 @@ const MOODS: Record<Theme, Mood> = {
 };
 export const moodOf = (t: Theme) => MOODS[t];
 
+/** The way the camera of a fight looks: down at a slant. */
+const FACING = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.asin(0.83));
 const skies = new Map<Theme, THREE.CanvasTexture>();
 export function skyTexture(theme: Theme): THREE.CanvasTexture {
   let t = skies.get(theme);
   if (!t) {
     const c = document.createElement('canvas');
-    c.width = 2560;
-    c.height = 1440;
-    drawSky(c.getContext('2d')!, 2560, 1440, theme);
+    // A second or more of work on a slow chip if it is finer, and it is nearly all soft shapes.
+    c.width = 1600;
+    c.height = 900;
+    drawSky(c.getContext('2d')!, 1600, 900, theme);
     t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     skies.set(theme, t);
@@ -96,7 +99,7 @@ export class Place {
   private readonly motes: THREE.Points;
   private sky: THREE.CanvasTexture | null = null;
   /** Suns and worlds that hang in the sky: [across, up, away] as the camera sees them. */
-  private bodies: { root: THREE.Object3D; at: [number, number, number]; tick: (t: number) => void }[] = [];
+  private bodies: { root: Portrait; at: [number, number, number]; tick: (t: number) => void }[] = [];
 
   constructor() {
     this.root.add(this.fixed);
@@ -128,7 +131,8 @@ export class Place {
       // The camera looks down at a slant, so "up" on screen is mostly away over the map.
       const [x, y, z] = b.at;
       b.root.position.set(cx * 0.96 + x * Math.min(1, aspect / 1.6), y * 0.557 - z * 0.83, cz * 0.96 - y * 0.83 - z * 0.557);
-      b.tick(Math.floor(t * 12) / 12);
+      b.root.quaternion.copy(FACING);
+      b.tick(t);
     }
     if (this.sky) fitSky(this.sky, aspect, cx * 0.000012, -cz * 0.00002);
     // Star fields travel with the camera and wrap, each layer at its own pace.
@@ -179,7 +183,7 @@ export class Place {
   private hang(theme: Theme): void {
     for (const b of this.bodies) {
       b.root.removeFromParent();
-      b.root.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } });
+      b.root.dispose();
     }
     this.bodies = [];
     if (theme !== 'luna') return;
@@ -187,7 +191,7 @@ export class Place {
     const sun = new Sun(330, { pole: [0.3, 0.9, 0.55], needles: 9, reach: 2.6 });
     const earth = new Earth(210, [-0.75, 0.55, 0.35]);
     earth.root.rotation.set(0.9, 0.4, 0.35);
-    this.bodies.push({ root: sun.root, at: [-1450, 760, 1700], tick: (t) => sun.set(t, 1.35, 0.95) }, { root: earth.root, at: [1330, 680, 1500], tick: (t) => earth.set(t, 0.62, 0.35) });
+    this.bodies.push({ root: new Portrait(sun.root, 330 * 5.6, 768), at: [-1450, 760, 1700], tick: (t) => sun.set(t, 1.35, 0.95) }, { root: new Portrait(earth.root, 210 * 2.4, 384), at: [1330, 680, 1500], tick: (t) => earth.set(t, 0.62, 0.35) });
     for (const b of this.bodies) this.root.add(b.root);
   }
 
