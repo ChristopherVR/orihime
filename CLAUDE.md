@@ -38,7 +38,8 @@ Node runs the TypeScript directly, so imports need `.ts` extensions and syntax m
 | `src/client/touch.ts` | Thumb controls. |
 | `src/client/cutin.ts` | The cut to a pilot's face in space battles. |
 | `src/client/art` | Painted floors and skies (canvas textures). Planets are a shader in `worlds.ts`. |
-| `tools/audio` | Makes `public/audio`. See `tools/audio/CREDITS.md`. |
+| `src/client/score.ts` | Which piece of music plays when. `music()` in `audio.ts` gets from one to the next. |
+| `tools/audio` | Makes `public/audio`. The music is written in `score.py` and played by `orchestra.py`. See `tools/audio/CREDITS.md`. |
 
 ## Rules that keep co-op working
 
@@ -64,6 +65,7 @@ Node runs the TypeScript directly, so imports need `.ts` extensions and syntax m
 - **Boss**: numbers in `data.ts`, moves in `enemies/bosses.ts`, a model in `three/beasts.ts` or `three/ships.ts`. Magenta attacks are always parryable.
 - **Item**: an entry in `BASES`; modules also need a picture in `client/icons.ts`.
 - **Dialogue**: add lines to `scenes.ts` or `radio.ts`, then run `tools/audio/voices.py`, which records only what changed.
+- **Music**: a mission has a calm piece and a fight piece, `mars` and `mars_fight`: same tempo, chords and length, crossed over in place. A boss that is part of the story may have its own in the same family. Write them in `tools/audio/score.py`, run `score.py check`, then render. Strudel tracks are for the jukebox only.
 - **Balance**: `test/balance.test.ts` plays bots of two skill levels, solo and duo, on every boss. Read the win rates after combat changes with `pnpm vitest run --disable-console-intercept`.
 
 ## Art direction

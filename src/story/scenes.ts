@@ -33,7 +33,9 @@ export interface Scene {
   shots: Shot[];
 }
 export type MusicId =
-  | 'theme' | 'march' | 'lament' | 'menace' | 'wonder' | 'explore' | 'forge' | 'battle' | 'boss' | 'duel' | 'choir' | 'hub' | 'toybox' | 'finale';
+  | 'theme' | 'sunrise' | 'finale' | 'home' | 'duel' | 'boss' | 'lament' | 'lament_run' | 'menace' | 'menace_siege' | 'menace_rematch' | 'saturn' | 'saturn_fight' | 'mars' | 'mars_fight'
+  | 'harbor' | 'harbor_fight' | 'moon' | 'moon_fight' | 'jupiter' | 'jupiter_fight' | 'forge' | 'forge_fight' | 'reef' | 'reef_fight' | 'glass' | 'glass_fight' | 'choir' | 'choir_fight' | 'choir_heart'
+  | 'gate' | 'gate_fight' | 'gate_duel' | 'toybox' | 'toybox_fight' | 'penelope' | 'penelope_fight' | 'wonder' | 'wonder_fight';
 
 const say = (who: CastId, text: string, feel?: NonNullable<Line['how']>['feel'], cut?: NonNullable<Line['how']>['cut']): Line => ({ who, text, how: { feel, cut } });
 const IN: Shot['move'] = [[0, 0, 1], [0, 0, 1.14]];
@@ -44,7 +46,7 @@ const RISE: Shot['move'] = [[0, 0.05, 1.12], [0, -0.05, 1.12]];
 export const SCENES = {
   /** Cold open. The first mission begins where it ends. */
   saturn: {
-    music: 'battle',
+    music: 'saturn',
     shots: [
       { art: 'saturnLine', move: PAN, hold: 1.4, caption: 'Saturn\nThe third year of the dark', lines: [say('narrator', 'In the third year of the dark, Earth sent everything that could still fly.')] },
       { art: 'magpie', move: IN, lines: [
@@ -99,7 +101,7 @@ export const SCENES = {
     ],
   },
   prologue: {
-    music: 'lament',
+    music: 'mars',
     shots: [
       { art: 'sunDim', move: IN, caption: 'The year 2214', lines: [
         say('narrator', 'Three years before, the sun had begun to go out. It was not dying. It was being covered.'),
@@ -117,7 +119,7 @@ export const SCENES = {
   },
   /** Home, with the missing half aboard. */
   homecoming: {
-    music: 'lament',
+    music: 'harbor',
     shots: [
       { art: 'homeward', move: IN, hold: 1.2, caption: 'Earth\nTwelve days later', lines: [say('juno', 'It used to be blue. I keep telling people that.', 'sad', 'wide')] },
       { art: 'council', move: IN, lines: [
@@ -152,7 +154,7 @@ export const SCENES = {
     ],
   },
   dawn: {
-    music: 'march',
+    music: 'moon',
     shots: [
       { art: 'bridge', move: IN, lines: [
         say('kaito', 'That is no warship. It is a mountain with engines. If it hits the ice, there is no Earth to come back to.', 'shock'),
@@ -169,7 +171,7 @@ export const SCENES = {
   },
   /** Before the first course that needs the loom. The jump itself follows, and the crew fly it. */
   firstJump: {
-    music: 'march',
+    music: 'wonder',
     shots: [
       { art: 'bridge', move: IN, lines: [
         say('mira', 'The loom is warm, Captain. The last thing we sent through one was a probe. We are still finding pieces of it.', 'warm'),
@@ -224,7 +226,7 @@ export const SCENES = {
     ],
   },
   forgeIn: {
-    music: 'menace',
+    music: 'forge',
     shots: [
       { art: 'forge', move: IN, caption: '383 days left', lines: [
         say('mira', 'There it is. The Nightforge. Every thread of the Pall is spun right there, in Pluto\'s shadow.', 'stern'),
@@ -234,7 +236,7 @@ export const SCENES = {
     ],
   },
   forgeOut: {
-    music: 'theme',
+    music: 'sunrise',
     shots: [
       { art: 'closeup', on: 'tessaly', lines: [
         say('tessaly', 'You think we are monsters. Our sun went out first, you know. Nobody came for us.', 'sad'),
@@ -249,7 +251,7 @@ export const SCENES = {
     ],
   },
   reefIn: {
-    music: 'menace',
+    music: 'reef',
     shots: [
       { art: 'flyby', move: PAN, caption: '371 days left', lines: [
         say('mira', 'We came out of the fold forty light years short. The drive is sulking, and I do not blame it.', 'calm'),
@@ -271,7 +273,7 @@ export const SCENES = {
     ],
   },
   glassIn: {
-    music: 'wonder',
+    music: 'glass',
     shots: [
       { art: 'desert', move: PAN, caption: '352 days left', lines: [
         say('juno', 'Another sun. We are standing under another sun.', 'warm'),
@@ -282,7 +284,7 @@ export const SCENES = {
     ],
   },
   glassOut: {
-    music: 'wonder',
+    music: 'lament',
     shots: [
       { art: 'desert', move: OUT, lines: [
         say('kaito', 'It was not guarding the crystal. It was guarding those. They are eggs.', 'sad'),
@@ -303,7 +305,7 @@ export const SCENES = {
     ],
   },
   choirOut: {
-    music: 'lament',
+    music: 'choir',
     shots: [
       { art: 'choir', move: OUT, lines: [
         say('reyes', 'It was not hunting us. It was calling. All this time it thought there might be another one.', 'sad'),
@@ -314,7 +316,7 @@ export const SCENES = {
     ],
   },
   gateIn: {
-    music: 'menace',
+    music: 'gate',
     shots: [
       { art: 'enemyFleet', move: IN, caption: '309 days left', lines: [
         say('corvane', 'Captain of the Orihime. I am Corvane. Behind me is the last star of your galaxy. I am ordered to see you never pass it.', 'stern'),
@@ -325,7 +327,7 @@ export const SCENES = {
     ],
   },
   gateOut: {
-    music: 'lament',
+    music: 'gate',
     shots: [
       { art: 'enemyBridge', move: OUT, lines: [
         say('corvane', 'Well fought. The Regent will tell my people that I failed. Tell yours that I did not mind losing to you.', 'sad'),
@@ -362,7 +364,7 @@ export const SCENES = {
     ],
   },
   secretPenelope: {
-    music: 'lament',
+    music: 'penelope',
     shots: [
       { art: 'derelict', move: PAN, lines: [
         say('kaito', 'Hull reads Penelope. The Carrion dragged her here, and then cut her loose.', 'sad'),

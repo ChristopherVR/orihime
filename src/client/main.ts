@@ -8,8 +8,7 @@ import { HERO_IDS } from '../sim/items.ts';
 import { STAGES, type TrackId } from '../sim/stages.ts';
 import { Btn, DT } from '../sim/types.ts';
 import { foresee, newCampaign } from '../sim/world.ts';
-import { inside } from '../sim/zone.ts';
-import { sceneOf, type SceneId } from '../story/scenes.ts';
+import type { SceneId } from '../story/scenes.ts';
 import { bed, music, playEvent, hushWhileAway, preload, startAudio, toggleMute } from './audio.ts';
 import { Cinema } from './cinema.ts';
 import { Cutins } from './cutin.ts';
@@ -27,6 +26,7 @@ import { loadCampaign, loadProfile, mergeCampaign, saveCampaign, saveProfile } f
 import { Session, type View } from './session.ts';
 import { StarChart } from './starchart.ts';
 import { Chart } from './three/chart.ts';
+import { Score } from './score.ts';
 import { Screen } from './three/screen.ts';
 import { buildSet, type FilmSet } from './three/stages.ts';
 import { Studio } from './three/studio.ts';
@@ -61,6 +61,7 @@ let lastView: View | null = null;
 /** What the Airlock Club is playing. */
 let disc: TrackId = TRACKS[0]![0];
 let song: TrackId | null = null;
+const score = new Score();
 
 // ---------------------------------------------------------------- coming and going
 
@@ -188,13 +189,7 @@ jump.onPull = (t, seat) => {
 // ---------------------------------------------------------------- sound
 
 function songFor(v: View, s: Session): TrackId | null {
-  const def = STAGES[v.stage];
-  if (v.scene) return sceneOf(v.scene.id).music;
-  if (v.wipe) return null;
-  if (v.active >= 0) return def.rooms[v.active]!.music ?? def.fight;
-  const me = v.players.find((p) => p.id === s.locals[0]?.pid);
-  const area = me && def.areas?.find((a) => a.music && inside(a.shape, me.x, me.y, 0));
-  return area ? disc : def.music;
+  return score.pick(v, s.locals[0]?.pid, disc, performance.now() / 1000);
 }
 
 // ---------------------------------------------------------------- the title screen's backdrop
@@ -302,7 +297,9 @@ function frame(now: number): void {
       persist();
     }
   }
-  if ((song = songFor(view, s)) !== undefined) music(song);
+  // The fight half of a mission is fetched while the calm half plays, so it is there when the first shot is.
+  song = songFor(view, s);
+  music(song, !scene && song === STAGES[view.stage].music ? STAGES[view.stage].fight : null);
   const space = STAGES[view.stage].mode === 'space';
   const outside = ['ice', 'mars', 'glass'].includes(STAGES[view.stage].theme);
   bed('engine_loop', scene ? 0 : space ? 0.32 : STAGES[view.stage].mode === 'hub' ? 0.12 : 0);

@@ -90,32 +90,67 @@ function load(path: string): Promise<AudioBuffer | null> {
 // ---------------------------------------------------------------- music
 
 let track: TrackId | null = null;
-let playing: { gain: GainNode; src: AudioBufferSourceNode } | null = null;
-/** Decoded songs are large (about 60 MB each), so only the last few are kept, and fewer on a phone. */
+let next: TrackId | null = null;
+/** `began`: when its first bar was, or would have been, on the clock of `ctx`. */
+let playing: { id: TrackId; gain: GainNode; src: AudioBufferSourceNode; began: number } | null = null;
+/** Decoded songs are large (30 MB for a mission's piece, 60 for a club one), so only the last few are kept, and fewer on a phone. */
 const KEEP = matchMedia('(pointer: coarse)').matches ? 2 : 3;
 const songs: string[] = [];
+/** Pieces named `mars` and `mars_fight` are one piece at two sizes, bar for bar. See tools/audio/score.py. */
+const family = (id: TrackId) => id.split('_')[0]!;
+/** Where each was when it was last left, and when: coming back soon carries on instead of starting over. */
+const left = new Map<string, { at: number; when: number }>();
+const REMEMBER = 90;
 
-export function music(id: TrackId | null): void {
-  if (!ctx || id === track) return;
+/** Keep these, the last most of all, and drop what has not been wanted for longest. */
+function hold(ids: TrackId[]): void {
+  const paths = new Set(ids.map((id) => `music/${id}`));
+  songs.splice(0, songs.length, ...songs.filter((s) => !paths.has(s)), ...paths);
+  while (songs.length > KEEP) buffers.delete(songs.shift()!);
+}
+/** Fade it out over about four times `slow` seconds. */
+function letGo(slow: number): void {
+  if (!playing || !ctx) return;
+  const { id, gain, src, began } = playing;
+  gain.gain.cancelScheduledValues(ctx.currentTime);
+  gain.gain.setTargetAtTime(0, ctx.currentTime, slow);
+  src.stop(ctx.currentTime + slow * 7);
+  left.set(family(id), { at: (ctx.currentTime - began) % src.buffer!.duration, when: ctx.currentTime });
+  playing = null;
+}
+
+/**
+ * Two of a family cross over in place, at the same bar. Anything else falls away first, leaves a breath, and then the
+ * new piece begins. `soon` is fetched in the meantime.
+ */
+export function music(id: TrackId | null, soon: TrackId | null = null): void {
+  if (!ctx || (id === track && soon === next)) return;
+  next = soon;
+  hold([soon, id].filter((s) => s !== null));
+  if (soon) void load(`music/${soon}`);
+  if (id === track) return;
   track = id;
-  if (playing) {
-    playing.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.45);
-    playing.src.stop(ctx.currentTime + 2.5);
-    playing = null;
+  let from = ctx.currentTime;
+  if (playing && !(id && family(playing.id) === family(id))) {
+    letGo(id ? 0.45 : 1.3);
+    from += 1.1;
   }
   if (!id) return;
-  const path = `music/${id}`;
-  songs.splice(0, songs.length, ...songs.filter((s) => s !== path), path);
-  while (songs.length > KEEP) buffers.delete(songs.shift()!);
-  void load(path).then((buffer) => {
-    if (!buffer || track !== id || playing) return;
-    const gain = ctx!.createGain();
-    gain.gain.value = 0;
-    gain.gain.setTargetAtTime(1, ctx!.currentTime, 0.35);
+  void load(`music/${id}`).then((buffer) => {
+    if (!buffer || track !== id || playing?.id === id) return;
+    const at = Math.max(from, ctx!.currentTime + 0.03);
+    const was = left.get(family(id));
+    const began = playing?.began ?? at - (was && at - was.when < REMEMBER ? was.at : 0);
+    // Into a fight quickly, out of one slowly.
+    const grows = id.includes('_');
+    const fade = playing ? (grows ? 0.3 : 1.4) : 0.25;
+    if (playing) letGo(grows ? 0.45 : 1.8);
+    const gain = new GainNode(ctx!, { gain: 0 });
+    gain.gain.setTargetAtTime(1, at, fade);
     const src = new AudioBufferSourceNode(ctx!, { buffer, loop: true });
     src.connect(gain).connect(bus.music);
-    src.start();
-    playing = { gain, src };
+    src.start(at, (at - began) % buffer.duration);
+    playing = { id, gain, src, began };
   });
 }
 
