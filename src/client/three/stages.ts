@@ -4,6 +4,7 @@ import type { ShotArt } from '../../story/scenes.ts';
 import { clouds, drawSky, galaxy, planet, stars, wash } from '../art/sky.ts';
 import { enemyBody, type Body3 } from './beasts.ts';
 import { Figure3, person, type Anim, type FigureLook } from './people.ts';
+import { Earth, Sun } from './heavens.ts';
 import { fitSky, skyTexture } from './place.ts';
 import { prop } from './props.ts';
 import { Lights } from './screen.ts';
@@ -95,7 +96,7 @@ export class FilmSet {
     this.tick((b, dt) => {
       const speaking = b.speaker === id;
       f.play(speaking && anim !== 'sit' ? 'talk' : anim, 0, b.t + seed, dt, 0);
-      f.setMood(speaking && b.mouth > 0.25 ? 'talk' : (b.t + seed * 0.37) % 3.4 < 0.14 ? 'shut' : 'open');
+      f.setMood(speaking && b.mouth > 0.25 ? 'talk' : (b.t + Math.abs(seed) * 0.37) % 3.4 < 0.14 ? 'shut' : 'open');
     });
     return f;
   }
@@ -181,6 +182,12 @@ export class FilmSet {
 const space = (theme: 'reef' | 'luna' | 'storm' | 'nebula' | 'rim' | 'comet' | 'ship' = 'ship') => skyTexture(theme);
 const starry = (s: FilmSet) => s.light('#fff2dc', 2.1, '#8fa8ff', '#4a3a7a', 1.1, [-0.5, 0.8, 0.7], { rim: '#9fc4ff', shade: '#1a1a6a' });
 const FRONT = -PI / 2;
+/** Cold, dark and far away, so that whatever burns in front of it burns. */
+const deepSpace: Draw = (c, w, h) => {
+  wash(c, w, h, ['#05040f', '#0b0a26', '#07051a']);
+  clouds(c, w, h, ['#2a2a7a', '#4a1f6a', '#143a6a'], 26, 19, 0.17, 0.45);
+  stars(c, w, h, 620, 23, 0.85);
+};
 
 /** The Orihime's bridge, seen from the forward windows. */
 function bridge(s: FilmSet): void {
@@ -228,60 +235,108 @@ const iceBlock = (k: Kit) => k.add(new THREE.DodecahedronGeometry(60, 0).scale(1
 type Build = (s: FilmSet, on: CastId | undefined) => void;
 export const SETS: Record<ShotArt, Build> = {
   sunDim: (s) => {
-    s.backdrop((c, w, h) => { wash(c, w, h, ['#08040f', '#1c0c1c', '#0a0614']); stars(c, w, h, 420, 3); });
-    s.light('#ffb45a', 1.2, '#ff8a4a', '#2a0a2a', 0.9, [0, 0.4, 1], { rim: '#ff9a4a', shade: '#3a0a2a' });
-    s.make('sun', (k) => k.ball(190, 190, 190, '#ffb04a', { glow: 1.35, n: 48 }));
-    s.glow('#ff8a2e', 1300, 0.9, 0, 0, -10, 0.03);
-    const threads = Array.from({ length: 34 }, (_, i) => {
-      const m = new THREE.Mesh(new THREE.TorusGeometry(214 + (i % 7) * 7, 5 + (i % 3) * 3, 6, 70, PI * (1 + (i % 4) * 0.25)), new THREE.MeshToonMaterial({ color: i % 4 ? '#1c1026' : '#3a1c40' }));
-      m.rotation.set(i * 1.9, i * 2.7, i * 0.8);
-      s.scene.add(m);
-      return m;
-    });
-    s.tick((b) => threads.forEach((m, i) => { m.visible = i < 8 + b.t * 3; m.rotation.z = i * 0.8 + b.t * 0.05 * (i % 2 ? 1 : -1); }));
-    s.cam([-260, 60, 1150], [-120, 20, 980], [40, 0, 0], [0, 0, 0]);
+    s.backdrop(deepSpace);
+    s.light('#ffb45a', 1.2, '#ff8a4a', '#2a0a2a', 0.9, [0, 0.4, 1], { rim: '#ff9a4a', shade: '#1c1250' });
+    const sun = new Sun(210, { needles: 13, pole: [-0.86, 0.5, 0.12] });
+    s.add(sun.root, 90, -10, 0);
+    // First a whole sun; then the first threads come round its shoulder.
+    s.tick((b) => sun.set(b.t, 0.15 + b.k ** 1.4 * 0.85, 1.08 - b.k * 0.12));
+    s.drift(90, [1500, 800, 500], 5, '#ffb870', [-9, 3, 0]);
+    s.cam([-150, 40, 1250], [-60, 20, 1060], [0, 0, 0], [30, 0, 0]);
+  },
+  pall: (s) => {
+    s.backdrop(deepSpace);
+    s.light('#ffb45a', 1.2, '#ff8a4a', '#2a0a2a', 0.9, [0, 0.4, 1], { rim: '#ff9a4a', shade: '#1c1250' });
+    const sun = new Sun(210, { needles: 22, pole: [-0.72, 0.52, 0.46] });
+    s.add(sun.root);
+    s.tick((b) => sun.set(b.t + 6, 1.2 + b.k * 1.1, 1 - b.k * 0.2));
+    s.drift(70, [1100, 700, 700], 4, '#ffb870', [-7, 2, 0]);
+    // Down among the needles, then back far enough to see what they have made.
+    s.cam([90, 130, 520], [-40, 30, 1240], [70, 60, 140], [0, 0, 0]);
   },
   earthIce: (s) => {
-    starry(s).backdrop((c, w, h) => { wash(c, w, h, ['#04050f', '#0a1030']); stars(c, w, h, 500, 5); planet(c, w * 0.6, h * 0.95, h * 0.74, '#a8c4dc', { ice: true, halo: '#6fa8ff', light: -2.2, seed: 9 }); });
-    for (let i = 0; i < 6; i++) { const g = s.add(wreck(i), i * 190 - 480, (i % 3) * 90 - 60, -i * 120 + 60, i, 1.1); s.tick((b) => { g.rotation.x = b.t * 0.05 * (i % 2 ? 1 : -1) + i; g.position.x = i * 190 - 480 + b.t * 7; }); }
-    s.cam([0, 90, 720], [70, 70, 660], [0, 20, 0]);
+    s.light('#ffd0a0', 1.7, '#6a8ae0', '#1a1a4a', 0.75, [0.8, 0.45, 0.3], { rim: '#9fc4ff', shade: '#141a6a' }).backdrop(deepSpace);
+    const earth = new Earth(400, [0.8, 0.42, 0.42]);
+    s.add(earth.root, 90, -300, -420).rotation.z = 0.3;
+    s.tick((b) => { earth.root.rotation.y = 0.5 + b.t * 0.012; earth.set(b.t, 0.2 + b.k * 0.62, 1 - b.k * 1.15); });
+    const sun = new Sun(46, { needles: 0, pole: [-0.7, 0.55, 0.45], reach: 4 });
+    s.add(sun.root, 560, 262, -1400);
+    s.tick((b) => sun.set(b.t, 1.5 + b.k * 0.3, 0.95));
+    // What is left of the fleet drifts in for the second line.
+    for (let i = 0; i < 9; i++) {
+      const g = s.add(wreck(i), 0, 0, 0, i, 0.2 + (i % 3) * 0.13);
+      s.tick((b) => { g.rotation.x = b.t * 0.06 * (i % 2 ? 1 : -1) + i; g.position.set(-620 + i * 74 + b.k * 330, 112 - (i % 4) * 34 + (i % 2) * 22, 160 - (i % 3) * 130); });
+    }
+    s.drift(60, [1100, 500, 500], 3.5, '#bcd4ff', [8, -2, 0]);
+    s.cam([-30, 80, 760], [40, 60, 690], [0, 20, 0], [10, 20, 0]);
   },
   harbor: (s, on) => SETS.shipIce(s, on),
   council: (s) => {
-    s.light('#c8e4ff', 1.6, '#7a9ae8', '#2a2a5a', 1.2, [-0.2, 0.5, 1], { rim: '#8fe0ff', shade: '#0a1a4a' }).floor('#232a44');
-    s.scene.background = new THREE.Color('#0c1020');
-    s.make('table', (k) => { k.lathe([[120, 0], [40, 14], [40, 52], [190, 60], [196, 70], [0, 72]], '#3a4468', { gloss: 0.5, n: 40 }).torus(186, 3, '#6fd8ff', { at: [0, 72, 0], rot: [PI / 2, 0, 0], glow: 1.7, n: 60 }); });
-    const earth = s.make('holo', (k) => { k.ball(44, 44, 44, '#5ab8e8', { glow: 0.75, n: 26 }); for (let i = 0; i < 5; i++) k.torus(48 + i * 3, 0.8, '#ff8a5a', { rot: [i, i * 2, 0], glow: 1.7 }); }, 0, 142, 0);
-    s.glow('#4ab8ff', 520, 0.55, 0, 140, 0, 0.05).renderOrder = 1;
-    s.tick((b) => void (earth.rotation.y = b.t * 0.4));
-    s.actor('adeyemi', -170, -130, FRONT + 0.55, 'command');
-    s.actor('maro', 160, -140, FRONT - 0.5);
+    s.light('#d8e8ff', 1.9, '#8aa0f0', '#2a2a5a', 1.3, [-0.35, 0.6, 1], { rim: '#4a5ea8', shade: '#0a1a4a' }).floor('#1c2340');
+    s.scene.background = new THREE.Color('#0a0d20');
+    s.make('table', (k) => { k.lathe([[120, 0], [40, 14], [40, 40], [176, 48], [184, 56], [0, 58]], '#2c3560', { gloss: 0.3, n: 40 }).torus(178, 2, '#ffa04a', { at: [0, 58, 0], rot: [PI / 2, 0, 0], glow: 1.3, n: 60 }).torus(64, 1.4, '#6fd8ff', { at: [0, 59, 0], rot: [PI / 2, 0, 0], glow: 1.3, n: 40 }); });
+    // The sun as it is today, turning over the table for everyone to look at.
+    const sun = new Sun(40, { needles: 9, pole: [-0.55, 0.6, 0.58], reach: 2.2 });
+    s.add(sun.root, 0, 128, 0);
+    s.tick((b) => { sun.root.rotation.y = b.t * 0.09 - 0.2; sun.set(b.t, 1.45, 0.9); });
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(46, 62, 74, 40, 1, true), new THREE.MeshBasicMaterial({ color: '#ff9a4a', transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    s.add(beam, 0, 96, 0);
+    const rings = [58, 66].map((r, i) => s.make(`orbit${i}`, (k) => { k.torus(r, 0.5, '#6fd8ff', { glow: 1.3, n: 60 }).ball(2.4, 2.4, 2.4, '#dff6ff', { at: [r, 0, 0], glow: 1.8, n: 10 }); }, 0, 128, 0));
+    s.tick((b) => rings.forEach((g, i) => g.rotation.set(PI / 2 - 0.22 + i * 0.12, i * 0.2, b.t * (0.3 - i * 0.12) + i * 2)));
+    s.actor('adeyemi', -128, -18, FRONT + 0.75, 'command');
+    s.actor('maro', 132, -14, FRONT - 0.75);
     const REG = { look: { skin: '#c89a7a', hair: '#2a2430', style: 'crop', coat: '#3a4258', trim: '#5a6480', eyes: '#3a2a2a' }, outfit: 'coat', arm: 'none' } as const;
-    [-330, -40, 40, 330].forEach((x, i) => { const f = new Figure3({ ...REG, soft: i % 2 === 0 }); s.add(f.root, x, 0, -260 - (i % 2) * 30, FRONT); s.tick((b, dt) => f.play('idle', 0, b.t + i, dt)); });
-    s.make('councilwall', (k) => { for (let i = 0; i < 9; i++) k.box(70, 420, 30, i % 2 ? '#1c2338' : '#242c46', { at: [(i - 4) * 130, 210, -420], r: 4 }).box(6, 300, 4, '#5a9ad8', { at: [(i - 4) * 130 + 65, 200, -400], glow: 0.9, r: 0 }); });
-    s.cam([-60, 190, 640], [40, 170, 560], [0, 105, -60]);
+    [-250, -86, 82, 246].forEach((x, i) => { const f = new Figure3({ ...REG, soft: i % 2 === 0 }); s.add(f.root, x, 0, -190 - (i % 2) * 34, FRONT - x * 0.0018); s.tick((b, dt) => f.play('idle', 0, b.t + i, dt)); });
+    s.make('councilwall', (k) => {
+      for (let i = 0; i < 11; i++) k.box(84, 460, 30, i % 2 ? '#182042' : '#202a54', { at: [(i - 5) * 104, 230, -430], r: 4 });
+      for (let i = 0; i < 10; i++) k.box(3, 300, 4, '#4a86d8', { at: [(i - 4.5) * 104, 230, -412], glow: 0.7, r: 0 });
+      k.box(1200, 22, 60, '#2c3868', { at: [0, 26, -400], r: 4 });
+    });
+    s.glow('#ff8a3a', 300, 0.22, 0, 128, -8, 0.05);
+    s.drift(50, [700, 300, 400], 3.5, '#ffc890', [3, 5, 0], 150);
+    s.cam([-70, 142, 520], [26, 126, 400], [0, 102, -30], [0, 104, -30], 32);
   },
   capsule: (s) => {
-    s.light('#c8ecff', 1.7, '#7aa0f0', '#2a2a5a', 1.2, [0, 0.5, 1], { rim: '#a8f0ff', shade: '#0a1a5a' }).floor('#2a3154');
-    s.scene.background = new THREE.Color('#0c1024');
-    s.make('plinth', (k) => k.lathe([[120, 0], [100, 14], [62, 26], [56, 60], [70, 68], [0, 68]], '#4a5684', { gloss: 0.5, n: 8 }));
-    const egg = s.make('egg', (k) => { k.ball(36, 58, 36, '#e8dcc4', { gloss: 1, n: 30 }).torus(37, 3, '#ffd98a', { rot: [PI / 2, 0, 0], glow: 1.6 }); for (let i = 0; i < 6; i++) { const a = (i / 6) * PI * 2; k.lock([[cos(a) * 12, 56, sin(a) * 12], [cos(a) * 40, 10, sin(a) * 40], [cos(a) * 16, -52, sin(a) * 16]], 2.6, '#8fe6ff', { glow: 1.7, tip: 1 }); } }, 0, 146, 0);
-    s.glow('#7fe0ff', 520, 0.7, 0, 146, 0, 0.08);
-    s.tick((b) => { egg.position.y = 146 + sin(b.t * 1.4) * 5; egg.rotation.y = b.t * 0.35; });
-    s.actor('reyes', 170, -40, FRONT - 0.7);
-    s.actor('kaito', -180, -50, FRONT + 0.7);
-    s.drift(80, [600, 380, 500], 6, '#a8e8ff', [0, 12, 0], 180);
-    s.cam([0, 130, 620], [0, 150, 430], [0, 122, 0], [0, 142, 0]);
+    s.light('#d0ecff', 1.7, '#7aa0f0', '#3a2a5a', 1.15, [0.1, 0.5, 1], { rim: '#a8f0ff', shade: '#0a1a5a' }).floor('#232a4c');
+    s.scene.background = new THREE.Color('#0a0d20');
+    s.make('lab', (k) => {
+      k.box(1100, 460, 20, '#1a2246', { at: [0, 230, -330], r: 0 });
+      for (let i = 0; i < 7; i++) k.lock([[(i - 3) * 150, 0, -300], [(i - 3) * 162, 230, -290], [(i - 3) * 100, 440, -190]], 13, '#33407a', { tip: 0.7 });
+      k.torus(150, 9, '#3c4a8a', { at: [0, 150, -300], n: 60 }).torus(138, 2, '#6fd8ff', { at: [0, 150, -292], glow: 1.1, n: 60 });
+      for (const x of [-250, 250]) for (let i = 0; i < 5; i++) k.box(70 - (i * 29) % 40, 3, 3, i % 2 ? '#6fe8ff' : '#ffc86a', { at: [x, 110 + i * 13, -314], glow: 0.9, r: 0 });
+    });
+    s.make('plinth', (k) => { k.lathe([[104, 0], [96, 12], [52, 22], [46, 50], [62, 58], [0, 58]], '#46528a', { gloss: 0.3, n: 8 }).torus(54, 1.8, '#8fe6ff', { at: [0, 59, 0], rot: [PI / 2, 0, 0], glow: 1.3 }); });
+    // Scorched by the fall, split along one seam, and still lit from inside.
+    const egg = s.make('egg', (k) => {
+      k.ball(30, 50, 30, '#d8c8aa', { gloss: 0.55, n: 30 }).ball(30.6, 15, 30.6, '#54405a', { at: [0, -34, 0], s: 0.93, n: 24 });
+      k.torus(30.6, 2.4, '#e8a83a', { rot: [PI / 2, 0, 0], gloss: 0.8 });
+      for (let i = 0; i < 6; i++) { const a = (i / 6) * PI * 2 + 0.3; k.lock([[cos(a) * 10, 47.6, sin(a) * 10], [cos(a) * 27.4, 21, sin(a) * 27.4], [cos(a + 0.35) * 29.6, 5, sin(a + 0.35) * 29.6]], 1.5, '#6fd8ff', { glow: 1.35, tip: 1 }); }
+      k.torus(9, 1.2, '#dff8ff', { at: [0, 26, 25.6], rot: [-0.55, 0, 0], glow: 1.5, n: 24 });
+    }, 0, 124, 0);
+    const halo = s.make('eggring', (k) => { for (let i = 0; i < 40; i++) { const a = (i / 40) * PI * 2; if ((i * 7) % 5) k.box(i % 3 ? 3 : 1.4, 1, 4 + ((i * 13) % 5), '#9feaff', { at: [cos(a) * 62, 0, sin(a) * 62], rot: [0, -a, 0], glow: 1.2, r: 0 }); } }, 0, 118, 0);
+    s.glow('#5ac8ff', 330, 0.34, 0, 124, -30, 0.08);
+    s.tick((b) => { egg.position.y = 124 + sin(b.t * 1.4) * 4; egg.rotation.set(0.1, b.t * 0.3, 0.16); halo.rotation.y = -b.t * 0.25; halo.rotation.z = 0.12; });
+    s.actor('reyes', 118, -4, FRONT - 0.85);
+    s.actor('kaito', -120, -8, FRONT + 0.85);
+    s.drift(70, [500, 300, 400], 4, '#a8e8ff', [0, 12, 0], 150);
+    s.cam([-90, 96, 480], [30, 118, 330], [0, 98, 0], [0, 112, 0]);
   },
   shipIce: (s) => {
-    s.light('#ffe0b0', 1.4, '#5a90e0', '#0a1a4a', 1.05, [-0.5, 0.9, 0.6], { rim: '#8fd0ff', shade: '#0a2a6a' }).floor('#a8c8e8', -46).backdrop((c, w, h) => { wash(c, w, h, ['#0a1838', '#1c4478', '#0c2048']); clouds(c, w, h, ['#4a90d0', '#a8e0ff'], 30, 8, 0.16); });
+    s.light('#ffdca8', 1.5, '#5a90e0', '#0a1a4a', 0.95, [-0.6, 0.9, 0.5], { rim: '#8fd0ff', shade: '#0a2a6a', reach: 900 }).floor('#7ea6cc', -46, 9000);
+    s.backdrop((c, w, h) => { wash(c, w, h, ['#071230', '#12336a', '#2a5c94', '#2a5c94']); clouds(c, w, h, ['#4a90d0', '#1a4a8a'], 30, 8, 0.16); });
+    s.scene.fog = new THREE.Fog('#1f4c84', 900, 2300);
     s.craft(orihime(), 0, 10, -40, 0.5, 2, { thrust: 0 });
     const d = dice(5);
-    for (let i = 0; i < 26; i++) { const a = d() * PI * 2; const r = 260 + d() * 420; s.make('ice', iceBlock, cos(a) * r, -50 + d() * 30, sin(a) * r - 80, d() * 6, 0.6 + d() * 1.5); }
-    for (let i = 0; i < 16; i++) s.make('icicle', (k) => k.tube(0, 46, 330, '#bfe0f8', { n: 6, gloss: 0.8 }), (i - 8) * 120, 470 - (i % 3) * 50, -380 + (i % 4) * 60);
-    for (const [x, z] of [[-330, 180], [340, 160]] as const) { s.make('worklight', (k) => k.tube(4, 4, 150, '#5a6480', { at: [0, 30, 0] }).box(34, 20, 14, '#ffe8b0', { at: [0, 112, 0], glow: 1.9 }), x, -40, z); s.glow('#ffd890', 520, 0.7, x, 74, z + 10); }
-    s.drift(120, [1200, 600, 800], 8, '#e8f6ff', [6, -26, 0], 180);
-    s.cam([-420, 20, 760], [-300, 210, 700], [0, 40, 0], [20, 60, 0]);
+    // Broken ice around the cradle, kept low where the camera looks in.
+    for (let i = 0; i < 40; i++) { const a = d() * PI * 2; const r = 330 + d() * 420; const near = sin(a) > -0.1; s.make('ice', iceBlock, cos(a) * r * 1.25, -52 + d() * 12, sin(a) * r - 60, d() * 6, near ? 0.25 + d() * 0.4 : 0.8 + d() * 1.7); }
+    for (let i = 0; i < 26; i++) s.make(`icewall${i % 3}`, (k) => k.tube(120, 70, 760, i % 2 ? '#5a90c4' : '#4a7cb4', { n: 5 + (i % 3) }), (i - 13) * 128, 260 + (i % 3) * 50, -760 - (i % 4) * 90, i * 1.3);
+    for (let i = 0; i < 22; i++) s.make('icicle', (k) => k.tube(0, 40, 300, '#a8d0f0', { n: 6, gloss: 0.6 }), (i - 11) * 110, 520 - (i % 3) * 60, -420 + (i % 5) * 70, i, 0.6 + (i % 4) * 0.22);
+    // Scaffolds, lamps and the people who built her.
+    for (const [x, z, t] of [[-190, -190, 0.5], [60, -260, 0.5], [300, -330, 0.5]] as const) s.make('scaffold', (k) => { for (const q of [-60, 60]) for (const e of [-18, 18]) k.tube(3, 3, 230, '#c87a3a', { at: [q, 115, e], n: 6 }); for (const y of [70, 140, 210]) k.box(136, 5, 44, '#8a5a3a', { at: [0, y, 0], r: 0 }); for (const y of [36, 106, 176]) k.limb([-60, y - 34, 18], [60, y + 34, 18], 2, 2, '#c87a3a'); }, x, -46, z, t);
+    for (const [x, z] of [[-360, 60], [330, 130], [420, -180], [-330, -260]] as const) { s.make('worklight', (k) => { k.tube(3, 3, 150, '#3a4468', { at: [0, 30, 0] }); for (const q of [-11, 11]) k.box(18, 14, 10, '#ffe0a0', { at: [q, 108, 0], glow: 1.25 }); }, x, -40, z); s.glow('#ffc870', 210, 0.45, x, 70, z + 10); }
+    [[214, 60], [244, 74], [70, 170], [330, 20]].forEach(([x, z], i) => { const f = new Figure3({ look: { skin: '#b98a6a', hair: '#2a2430', style: 'crop', coat: i % 2 ? '#d8782e' : '#c8a03a', trim: '#f0e0b0', eyes: '#3a2a2a' }, outfit: 'uniform', arm: 'none', size: 0.42, soft: i % 2 === 0 }); s.add(f.root, x!, -46, z!, PI / 2 + 0.4 - i * 0.2); s.tick((b, dt) => f.play(i === 2 ? 'cheer' : 'idle', 0, b.t + i, dt)); });
+    s.drift(120, [1200, 600, 800], 5, '#e8f6ff', [6, -26, 0], 180);
+    s.cam([-430, 6, 640], [-330, 210, 760], [0, 40, 0], [20, 46, 0], 32);
   },
   launch: (s) => {
     s.light('#ffcf90', 2, '#7aa0f0', '#3a3a7a', 1.15, [-0.7, 0.6, 0.6], { rim: '#ffd8a0', shade: '#1a2a7a', reach: 1000 }).floor('#b8d0e8', -60);
@@ -410,9 +465,11 @@ export const SETS: Record<ShotArt, Build> = {
   sunrise: (s) => {
     s.light('#ffd890', 2.2, '#8fb0ff', '#6a5a9a', 1.15, [0.5, 0.45, -0.75], { rim: '#ffd89a', shade: '#2a3a8a', warm: '#ffe0a0' }).floor('#c4d8ee');
     s.backdrop((c, w, h) => { wash(c, w, h, ['#22306a', '#8a7ab0', '#ffc88a', '#fff0c8']); clouds(c, w, h, ['#fff0c0', '#ffb08a', '#4a4a80'], 40, 3, 0.26, 0.18, 0.05, 0.6); });
-    s.make('newsun', (k) => k.ball(90, 90, 90, '#fff0c0', { glow: 1.9 }), 240, 250, -1500);
-    s.glow('#ffd070', 1700, 0.8, 240, 250, -1490, 0.03);
-    for (let i = 0; i < 9; i++) { const m = new THREE.Mesh(new THREE.TorusGeometry(120 + i * 5, 7, 6, 60, PI * 1.55), new THREE.MeshBasicMaterial({ color: '#4a2a4a' })); s.add(m, 240, 250, -1480); m.rotation.set(i * 0.5, i * 0.9, i); }
+    const sun = new Sun(96, { needles: 0, pole: [0.8, -0.3, 0.4], look: { deep: '#ff9a3a', mid: '#ffb84a', hot: '#ffd878', core: '#fff4cc', cloth: '#6a3a5a' } });
+    s.add(sun.root, 240, 250, -1500);
+    // The cloth is coming away.
+    s.tick((b) => sun.set(b.t, 1.5 - b.k * 0.7, 1.1));
+    s.glow('#ffd070', 1700, 0.45, 240, 250, -1510, 0.03);
     s.add(prop('crane', 58, 0).root, -430, 0, -260, 0, 1.4);
     const KID = [['#d9a987', '#5a3020', '#c8483a'], ['#7c4a34', '#231a22', '#e0a83a'], ['#eec3a4', '#c9612e', '#3a8aa0'], ['#c08a66', '#2b2a33', '#7a5ab0']] as const;
     KID.forEach(([skin, hair, coat], i) => { const f = new Figure3({ look: { skin, hair, style: i % 2 ? 'crop' : 'swept', coat, trim: shade(coat, 0.3), eyes: '#4a3a2a' }, outfit: 'uniform', arm: 'none', size: 0.62 + (i % 2) * 0.08, scarf: shade(coat, 0.2), soft: true }); s.add(f.root, i * 74 - 130, 0, -40 + (i % 2) * 46, FRONT + (i - 1.5) * 0.35 + (i === 1 ? PI : 0)); s.tick((b, dt) => f.play(i % 2 ? 'cheer' : 'idle', 0, b.t + i, dt)); });

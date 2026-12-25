@@ -2,7 +2,7 @@ import type { CastId } from './cast.ts';
 
 /** Paintings a shot can use; each has a draw function in client/art/shots.ts. */
 export type ShotArt =
-  | 'sunDim' | 'earthIce' | 'harbor' | 'council' | 'capsule' | 'shipIce' | 'launch' | 'bridge' | 'closeup' | 'flyby' | 'cannon'
+  | 'sunDim' | 'pall' | 'earthIce' | 'harbor' | 'council' | 'capsule' | 'shipIce' | 'launch' | 'bridge' | 'closeup' | 'flyby' | 'cannon'
   | 'fire' | 'stitch' | 'throne' | 'enemyBridge' | 'enemyFleet' | 'forge' | 'forgeFall' | 'sunrise' | 'desert' | 'choir' | 'galaxy'
   | 'crossing' | 'grave' | 'box' | 'derelict' | 'vault' | 'title' | 'mess' | 'reef';
 
@@ -39,7 +39,7 @@ export const SCENES = {
     music: 'lament',
     shots: [
       { art: 'sunDim', move: IN, caption: 'The year 2214', lines: [say('narrator', 'In the spring of 2214, the sun began to go out.')] },
-      { art: 'sunDim', move: OUT, lines: [
+      { art: 'pall', lines: [
         say('narrator', 'It was not dying. It was being covered. Thread by thread, someone was weaving a shroud around it.'),
         say('narrator', 'We called it the Pall.')] },
       { art: 'earthIce', move: PAN, lines: [
