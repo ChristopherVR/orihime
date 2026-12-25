@@ -84,6 +84,15 @@ const SHEETS: Record<string, () => void> = {
     (['trooper', 'lancer', 'shield', 'wraith', 'drone', 'hound', 'mortar', 'crawler', 'crab', 'lint'] as EnemyKind[]).forEach((e, i) => (['move', 'wind'] as Act[]).forEach((a, r) => beast(e, a, (i % 5) * 150 - 300, Math.floor(i / 5) * 270 + r * 120 - 190, 1)));
     floor();
   },
+  /** Named creatures close up, at rest and winding up: &who=crab,hound&far=420 */
+  zoo: () => {
+    scene.background = new THREE.Color('#7a5a78');
+    const q = new URLSearchParams(location.search);
+    const far = Number(q.get('far') ?? 420);
+    look(0, far * 0.75, far, 0, 30, 0);
+    (q.get('who') ?? 'drone,hound,crab').split(',').forEach((e, i, all) => (['move', 'wind'] as Act[]).forEach((a, r) => beast(e as EnemyKind, a, (i - (all.length - 1) / 2) * far * 0.42 + r * 20, r * far * 0.42 - far * 0.24, 1)));
+    floor();
+  },
   bosses: () => {
     scene.background = new THREE.Color('#7a5a78');
     look(0, 1250, 1350, 0, 60, 40);

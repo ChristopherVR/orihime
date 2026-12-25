@@ -60,6 +60,16 @@ export class Studio {
   private settle(f: Figure3): void {
     for (let i = 0; i < 30; i++) f.play('idle', 0, 1.2, 0.05, 0);
   }
+  private readonly wanted: [CastId, Mood][] = [];
+  /** Portraits that will be needed soon. `develop` takes them one at a time. */
+  want(ids: CastId[]): void {
+    this.wanted.length = 0;
+    for (const id of new Set(ids)) for (const m of ['open', 'talk', 'oh', 'shut'] as const) if (!this.shots.has(`${id}:${m}`)) this.wanted.push([id, m]);
+  }
+  develop(): void {
+    const next = this.wanted.shift();
+    if (next) this.bust(...next);
+  }
   /** Head and shoulders, three-quarter view. */
   bust(id: CastId, mood: Mood): HTMLCanvasElement {
     const key = `${id}:${mood}`;

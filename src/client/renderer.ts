@@ -24,7 +24,7 @@ import { OUTFIT } from './icons.ts';
 import type { Screen } from './three/screen.ts';
 import { Lights } from './three/screen.ts';
 import { magpie, orihime, wing } from './three/ships.ts';
-import { glowSprite, type Skin } from './three/toon.ts';
+import { glowSprite, rimLight, type Skin } from './three/toon.ts';
 
 const { PI, cos, sin, hypot, min, max, abs } = Math;
 const FOV = 28;
@@ -106,6 +106,8 @@ export class Renderer {
   private readonly cam = { x: 0, z: 0, h: 800, pitch: 0.88, ready: false };
   private fence: { key: string; mesh: THREE.Mesh } | null = null;
   private stage: StageId | null = null;
+  /** How far the next mission has got behind the film that leads to it. */
+  private rehearsal: 'built' | 'ready' | 'done' | null = null;
   private shake = 0;
   private stop = 0;
   private clock = 0;
@@ -737,16 +739,40 @@ export class Renderer {
     this.lights.aim(c.x, c.z);
   }
 
-  draw(view: View, mine: number[], dt: number): void {
+  /**
+   * Build a mission behind the film that leads to it, so it opens without a hitch. Nothing shows: the film is drawn
+   * over it in the same frame.
+   */
+  rehearse(view: View, mine: number[]): void {
+    this.reset();
+    this.draw(view, mine, 0, false);
+    this.rehearsal = 'built';
+    const stage = view.stage;
+    void this.screen.compile(this.scene, this.camera).then(() => {
+      if (this.rehearsal === 'built' && this.stage === stage) this.rehearsal = 'ready';
+    });
+  }
+  /** Once the programs are in, draw it once unseen: that sends the pictures and shadows to the graphics card. */
+  dressRehearsal(): void {
+    if (this.rehearsal !== 'ready') return;
+    this.rehearsal = 'done';
+    this.screen.render(this.scene, this.camera, this.clock);
+  }
+
+  draw(view: View, mine: number[], dt: number, show = true): void {
     this.stop = max(0, this.stop - dt);
     // Hit-stop: the drawings hang for a few frames on a solid blow while the world carries on.
     const pose = this.stop > 0 ? dt * 0.06 : dt;
     this.clock += pose;
     const stage = STAGES[view.stage];
-    if (view.stage !== this.stage) {
-      this.reset();
-      this.stage = view.stage;
-      this.fleet.muster(view.stage);
+    const known = this.rehearsal && view.stage === this.stage;
+    if (known || view.stage !== this.stage) {
+      if (known) [this.rehearsal, this.cam.ready] = [null, false];
+      else {
+        this.reset();
+        this.stage = view.stage;
+        this.fleet.muster(view.stage);
+      }
       this.black = 1;
       const m = moodOf(stage.theme);
       const u = this.screen.finish.uniforms;
@@ -755,6 +781,7 @@ export class Renderer {
       this.lights.reach(stage.mode === 'space' ? 1500 : 980);
       this.screen.glow(stage.theme === 'glass' ? 0.4 : stage.theme === 'ice' ? 0.7 : 1);
     }
+    rimLight.value.set(moodOf(stage.theme).rim).multiplyScalar(0.5);
     for (const a of this.actors.values()) a.seen = false;
     this.frame(view, mine, dt);
     this.camera.updateMatrixWorld();
@@ -799,6 +826,7 @@ export class Renderer {
     this.fleet.update(view, this.clock, pose, this.cam.x, this.cam.z, this.fx, this.blasts);
     this.blasts.update(pose);
     this.fx.end(dt);
+    if (!show) return;
 
     this.screen.plain();
     const u = this.screen.finish.uniforms;
@@ -852,5 +880,6 @@ export class Renderer {
     this.fx.clear();
     this.cam.ready = false;
     this.stage = null;
+    this.rehearsal = null;
   }
 }

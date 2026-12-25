@@ -6,7 +6,7 @@ import { FIRST, STAGES, fleetLeft } from '../src/sim/stages.ts';
 import { JUMP } from '../src/sim/jump.ts';
 import { setState } from '../src/sim/player.ts';
 import { Btn, type Player, type World } from '../src/sim/types.ts';
-import { act, addPlayer, loadStage, newCampaign, createWorld, removePlayer, spawnEnemy } from '../src/sim/world.ts';
+import { act, addPlayer, foresee, loadStage, newCampaign, createWorld, removePlayer, spawnEnemy } from '../src/sim/world.ts';
 import { cleanProfile } from '../src/net/protocol.ts';
 import { enter, party, run, seeded } from './helpers.ts';
 
@@ -29,6 +29,19 @@ test('a new game opens on the battle at Saturn and waits for everyone', () => {
   run(w, 1);
   expect(w.scene).toBeNull();
   expect(w.stage).toBe('saturn');
+});
+
+test('the next mission can be foreseen without touching this one', () => {
+  for (const next of ['saturn', 'mars', 'jupiter'] as const) {
+    const { w, ps } = party('orihime', ['kaito', 'juno']);
+    const before = JSON.stringify([w.players, w.enemies, w.stage]);
+    const seen = foresee(w, next);
+    expect(JSON.stringify([w.players, w.enemies, w.stage])).toBe(before);
+    loadStage(w, next);
+// Who turns up where is partly luck, but the kinds are the mission's own
+    expect(new Set(seen.enemies.map((e) => e.kind))).toEqual(new Set(w.enemies.map((e) => e.kind)));
+    expect(seen.players.map((p) => [p.id, p.craft, p.x, p.y])).toEqual(ps.map((p) => [p.id, p.craft, p.x, p.y]));
+  }
 });
 
 test('until there is a ship, each mission leads straight to the next', () => {

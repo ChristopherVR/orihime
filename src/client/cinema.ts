@@ -19,6 +19,9 @@ export const lineTime = (id: string, text: string) => (times as Record<string, n
 export const flap = (t: number, len: number) => (t < 0 || t > len - 0.12 ? 0 : Math.max(0, Math.sin(t * 21) * 0.5 + Math.sin(t * 13.7 + 1) * 0.5) ** 0.7);
 export const blinkAt = (t: number, seed: number) => ((t + seed * 1.7) % (3.1 + (seed % 3) * 0.6)) < 0.13;
 
+/** Longest wait in the dark before a film, in seconds. */
+const PATIENCE = 2.5;
+
 interface Cue {
   shot: number;
   line: number;
@@ -62,6 +65,12 @@ export class Cinema {
   private view = -1;
   /** Every set this scene has used: rooms are gone back to, and stand behind the faces filmed in them. */
   private sets = new Map<string, FilmSet>();
+  /** Views whose sets are still to be built, and sets still to be drawn once. The film waits in the dark for them. */
+  private toBuild: number[] = [];
+  private toDraw: FilmSet[] = [];
+  private compiling = 0;
+  private dark = 0;
+  private began = 0;
   onDone: (id: SceneId) => void = () => {};
 
   constructor(host: HTMLElement, screen: Screen) {
@@ -99,6 +108,8 @@ export class Cinema {
     this.views = this.cut();
     this.view = -1;
     this.strike();
+    this.toBuild = this.views.map((_, i) => i);
+    [this.dark, this.began] = [0, performance.now()];
     this.sub.hidden = true;
     this.root.hidden = false;
   }
@@ -112,6 +123,8 @@ export class Cinema {
   }
 
   private strike(): void {
+    [this.toBuild, this.toDraw] = [[], []];
+    this.root.classList.remove('dark');
     for (const s of this.sets.values()) s.dispose();
     this.sets.clear();
     this.set = null;
@@ -160,8 +173,36 @@ export class Cinema {
     for (let i = 8; i >= 0; i--) this.show(Math.max(this.views.findLast((v) => v.from <= t)?.from ?? 0, t - i / 12), now);
   }
 
+  /**
+   * Get every set ready before the first shot, a piece a frame: building one at the cut would freeze the picture
+   * there. Gives up after a while on a slow machine, and the rest are built as they come.
+   */
+  private setUp(): boolean {
+    if (!this.toBuild.length && !this.toDraw.length) return true;
+    this.root.classList.add('dark');
+    this.dark = (performance.now() - this.began) / 1000;
+    const next = this.toBuild.shift();
+    if (next !== undefined) {
+      const had = this.sets.size;
+      const set = this.setOf(next);
+      if (this.sets.size > had) {
+        this.toDraw.push(set);
+        this.compiling++;
+        void this.screen.compile(set.scene, set.camera).finally(() => this.compiling--);
+      }
+    } else if (!this.compiling) {
+      const set = this.toDraw.shift()!;
+      set.pose({ t: 0, k: 0, speaker: null, mouth: 0, blink: false }, 1 / 12);
+      set.frame(0, [0, 0, 1], this.screen.aspect, 0);
+      set.dress(this.screen, 0, 1, true);
+      this.screen.render(set.scene, set.camera, 0);
+    }
+    if (this.dark > PATIENCE) [this.toBuild, this.toDraw] = [[], []];
+    return false;
+  }
+
   skip(): void {
-    if (!this.id || this.voted || this.t < 0.4) return;
+    if (!this.id || this.voted || this.t + this.dark < 0.4) return;
     this.finish();
   }
   private finish(): void {
@@ -173,6 +214,8 @@ export class Cinema {
   /** `ready` of `party` have finished watching or asked to skip. */
   update(dt: number, ready: number, party: number): void {
     if (!this.id || !this.scene) return;
+    if (!this.voted && !this.setUp()) return;
+    this.root.classList.remove('dark');
     if (!this.voted) {
       this.t += dt;
       if (this.t >= this.total) this.finish();
@@ -208,6 +251,13 @@ export class Cinema {
     for (let i = 0; i <= 12; i++) this.show(this.starts[shot]! + (st * i) / 12, cue);
   }
 
+  /** What a view is filmed on. */
+  private setOf(n: number): FilmSet {
+    const v = this.views[n]!;
+    const s = this.scene!.shots[v.shot]! as Shot;
+    if (v.face) return this.face(v.shot, v.face.who, v.face.how, n);
+    return s.art === 'closeup' && s.on ? this.face(v.shot, s.on, this.cues.find((c) => c.shot === v.shot && c.who === s.on)?.how, n) : this.room(s.art, s.on);
+  }
   private room(art: ShotArt, on?: CastId): FilmSet {
     const key = art + (on ?? '');
     let s = this.sets.get(key);
@@ -244,7 +294,7 @@ export class Cinema {
       this.view = n;
       this.step = -1;
       const first = this.cues.find((c) => c.shot === shot && c.who === s.on);
-      this.set = v.face ? this.face(shot, v.face.who, v.face.how, n) : s.art === 'closeup' && s.on ? this.face(shot, s.on, first?.how, n) : this.room(s.art, s.on);
+      this.set = this.setOf(n);
       this.screen.glow(1);
       if (this.built !== shot) {
         this.caption.textContent = s.caption ?? '';

@@ -1,3 +1,4 @@
+import { STAGES, type StageId } from '../sim/stages.ts';
 import { castOf, type CastId } from '../story/cast.ts';
 import { RADIO, type RadioId } from '../story/radio.ts';
 import type { Line } from '../story/scenes.ts';
@@ -8,6 +9,13 @@ import { el } from './dom.ts';
 import type { Studio } from './three/studio.ts';
 
 const FPS = 12;
+
+/** Everyone who calls in during a mission. */
+export function callersOn(stage: StageId): CastId[] {
+  const s = STAGES[stage];
+  const ids = [s.hello, ...s.rooms.flatMap((r) => [r.radio, ...(r.calls ?? [])]), s.bye].filter((id) => !!id) as RadioId[];
+  return ids.flatMap((id) => (RADIO[id] as Line[]).map((l) => l.who));
+}
 
 /** Voices over the radio during play: a talking portrait, a subtitle, one speaker at a time. */
 export class Radio {

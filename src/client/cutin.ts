@@ -28,11 +28,13 @@ export class Cutins {
   }
 
   /** One portrait a frame at most, and only on missions in space. */
+  pose(view: Pick<View, 'stage' | 'players'>): void {
+    if (STAGES[view.stage].mode !== 'space') return;
+    const p = view.players.find((o) => !this.strips.has(o.hero));
+    if (p) this.strips.set(p.hero, this.studio.pilot(p.hero, W, H));
+  }
   update(view: View): void {
-    if (STAGES[view.stage].mode === 'space') {
-      const p = view.players.find((o) => !this.strips.has(o.hero));
-      if (p) this.strips.set(p.hero, this.studio.pilot(p.hero, W, H));
-    }
+    this.pose(view);
     if (this.stage !== view.stage || (this.until && performance.now() > this.until)) this.hide();
     this.stage = view.stage;
   }

@@ -221,19 +221,26 @@ export class Kit {
     if (o.bare) return bend();
     // Outline normals are averaged where corners meet, or hard edges would tear open.
     const pos = spot;
-    const sum = new Map<string, THREE.Vector3>();
-    const keys: string[] = [];
+    const corner = new Map<number, number>();
+    const [which, sum, out] = [new Uint32Array(n), new Float64Array(n * 3), new Float32Array(n * 3)];
     for (let i = 0; i < n; i++) {
-      const key = `${Math.round(pos.getX(i) * 20)},${Math.round(pos.getY(i) * 20)},${Math.round(pos.getZ(i) * 20)}`;
-      keys.push(key);
-      const add = new THREE.Vector3(nor.getX(i), nor.getY(i), nor.getZ(i));
-      const had = sum.get(key);
-      if (had) had.add(add);
-      else sum.set(key, add);
+      // Twentieths of a unit, three numbers packed into one: a text key here was half the cost of building a model
+      const key = (Math.round(pos.getX(i) * 20) + 65536) * 17179869184 + (Math.round(pos.getY(i) * 20) + 65536) * 131072 + Math.round(pos.getZ(i) * 20) + 65536;
+      let at = corner.get(key);
+      if (at === undefined) corner.set(key, (at = corner.size));
+      which[i] = at;
+      sum[at * 3]! += nor.getX(i);
+      sum[at * 3 + 1]! += nor.getY(i);
+      sum[at * 3 + 2]! += nor.getZ(i);
     }
-    for (const q of sum.values()) q.normalize();
-    const out = new Float32Array(n * 3);
-    keys.forEach((key, i) => sum.get(key)!.toArray(out, i * 3));
+    for (let i = 0; i < n; i++) {
+      const at = which[i]! * 3;
+      const [x, y, z] = [sum[at]!, sum[at + 1]!, sum[at + 2]!];
+      const len = Math.hypot(x, y, z) || 1;
+      out[i * 3] = x / len;
+      out[i * 3 + 1] = y / len;
+      out[i * 3 + 2] = z / len;
+    }
     const line = new THREE.BufferGeometry();
     line.setAttribute('position', pos.clone());
     line.setAttribute('color', g.getAttribute('color').clone());

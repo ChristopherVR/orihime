@@ -7,7 +7,7 @@ import './style.css';
 import { HERO_IDS } from '../sim/items.ts';
 import { STAGES, type TrackId } from '../sim/stages.ts';
 import { Btn, DT } from '../sim/types.ts';
-import { newCampaign } from '../sim/world.ts';
+import { foresee, newCampaign } from '../sim/world.ts';
 import { inside } from '../sim/zone.ts';
 import { sceneOf, type SceneId } from '../story/scenes.ts';
 import { bed, music, playEvent, hushWhileAway, preload, startAudio, toggleMute } from './audio.ts';
@@ -19,8 +19,9 @@ import { endInputTick, joiners, listenToPads, padEdges, pads, read, startInput, 
 import { Jump } from './jump.ts';
 import { Menu, type Mode } from './menu.ts';
 import { Panels, TRACKS, type PanelHost, type Tab } from './panels.ts';
+import { warmWorlds } from './art/worlds.ts';
 import { warmStone } from './three/stone.ts';
-import { Radio } from './radio.ts';
+import { callersOn, Radio } from './radio.ts';
 import { Renderer } from './renderer.ts';
 import { loadCampaign, loadProfile, mergeCampaign, saveCampaign, saveProfile } from './save.ts';
 import { Session, type View } from './session.ts';
@@ -98,6 +99,7 @@ function leave(why = ''): void {
   jump.stop();
   radio.clear();
   renderer.reset();
+  coming = null;
   hud.clear();
   hud.show(false);
   menu.show(true, why);
@@ -215,6 +217,25 @@ function drawTitle(dt: number): void {
   screen.render(poster.scene, poster.camera, posterT);
 }
 
+// ---------------------------------------------------------------- the next mission, made ready behind the film
+
+let coming: View | null = null;
+let frames = 0;
+function prepare(view: View, pids: number[]): void {
+  const next = view.scene?.next;
+  if (!next || coming?.stage === next) return;
+  coming = foresee(view, next);
+  renderer.rehearse(coming, pids);
+  studio.want(callersOn(next));
+}
+/** A little at a time, so the film does not stutter instead. */
+function backstage(): void {
+  if (!coming) return;
+  renderer.dressRehearsal();
+  if (++frames % 12 === 0) studio.develop();
+  else if (frames % 12 === 6) cutins.pose(coming);
+}
+
 // ---------------------------------------------------------------- main loop
 
 let last = performance.now();
@@ -273,9 +294,13 @@ function frame(now: number): void {
     if (scene) radio.clear();
     if (scene === 'jump') jump.play(view.scene!.next ?? view.stage, view.campaign, view.scene!.t);
     else if (scene) cinema.play(scene);
+    if (scene) prepare(view, pids);
     hud.show(!scene);
     cutins.hide();
-    if (!scene) persist();
+    if (!scene) {
+      coming = null;
+      persist();
+    }
   }
   if ((song = songFor(view, s)) !== undefined) music(song);
   const space = STAGES[view.stage].mode === 'space';
@@ -294,6 +319,7 @@ function frame(now: number): void {
   panels.update(view);
   const thumb = s.locals.find((l) => l.device === 'touch');
   thumbs.show(!!thumb && !scene && !panels.isOpen);
+  if (scene) backstage();
   if (jump.playing) {
     jump.update(dt, view.scene!, view.players.length);
   } else if (scene) {
@@ -323,6 +349,7 @@ document.addEventListener('visibilitychange', () => {
   const l = session?.locals.find((o) => o.device === 'touch');
   if (l && !session!.online && !filming()) open(l.pid, 'settings');
 });
+warmWorlds();
 warmStone((all) => screen.ready(all));
 requestAnimationFrame(frame);
 

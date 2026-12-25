@@ -120,15 +120,22 @@ export class Screen {
     this.finish.uniforms.uTime!.value = Math.floor(time * 24) % 1000;
     this.composer.render();
   }
+  /** Build every program a scene needs, off to the side. Settles when it can be drawn without a wait. */
+  async compile(scene: THREE.Scene, camera: THREE.PerspectiveCamera): Promise<void> {
+    const was = this.gl.getRenderTarget();
+    // Programs depend on where they will be drawn
+    this.gl.setRenderTarget(this.composer.readBuffer);
+    const left = this.gl.compile(scene, camera);
+    this.gl.setRenderTarget(was);
+    // Three's own wait trips over a material that is thrown away in the meantime, as when a film is skipped
+    const pending = () => [...left].some((m) => (this.gl.properties.get(m) as { currentProgram?: { isReady: () => boolean } }).currentProgram?.isReady() === false);
+    while (pending()) await new Promise((go) => setTimeout(go, 12));
+  }
   /** Have the graphics card get ready for these before anyone needs them, without holding up a frame. */
   ready(things: THREE.Object3D[]): void {
     const scene = new THREE.Scene();
     scene.add(...things);
-    // Programs depend on where they will be drawn
-    const was = this.gl.getRenderTarget();
-    this.gl.setRenderTarget(this.composer.readBuffer);
-    void this.gl.compileAsync(scene, new THREE.PerspectiveCamera());
-    this.gl.setRenderTarget(was);
+    void this.compile(scene, new THREE.PerspectiveCamera());
   }
 }
 

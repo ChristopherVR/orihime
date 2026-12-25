@@ -216,7 +216,7 @@ void main() {
 }`;
 
 type Pass = 'land' | 'ground' | 'gas';
-interface Bench { canvas: HTMLCanvasElement; gl: WebGL2RenderingContext; use: (p: Pass) => (name: string) => WebGLUniformLocation | null; land: WebGLTexture; frame: WebGLFramebuffer }
+interface Bench { start: (p: Pass) => void; done: (p: Pass) => boolean; canvas: HTMLCanvasElement; gl: WebGL2RenderingContext; use: (p: Pass) => (name: string) => WebGLUniformLocation | null; land: WebGLTexture; frame: WebGLFramebuffer }
 let bench: Bench | null = null;
 
 function setUp(): Bench {
@@ -229,20 +229,30 @@ function setUp(): Bench {
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   const source: Record<Pass, () => string> = { land: () => LAND, ground: () => LIGHT(false), gas: () => LIGHT(true) };
   const made = new Map<Pass, WebGLProgram>();
+  const checked = new Set<Pass>();
+  /** Hand the programs to the driver. It works on them by itself until somebody asks how it went. */
+  const start = (pass: Pass) => {
+    if (made.has(pass)) return;
+    const prog = gl.createProgram();
+    for (const [type, src] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, source[pass]()]] as const) {
+      const s = gl.createShader(type)!;
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      gl.attachShader(prog, s);
+    }
+    gl.bindAttribLocation(prog, 0, 'p');
+    gl.linkProgram(prog);
+    made.set(pass, prog);
+  };
+  const parallel = gl.getExtension('KHR_parallel_shader_compile');
+  /** Asking is also what keeps the driver's work moving. */
+  const done = (pass: Pass) => !parallel || !!gl.getProgramParameter(made.get(pass)!, parallel.COMPLETION_STATUS_KHR);
   const use = (pass: Pass) => {
-    let prog = made.get(pass);
-    if (!prog) {
-      prog = gl.createProgram();
-      for (const [type, src] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, source[pass]()]] as const) {
-        const s = gl.createShader(type)!;
-        gl.shaderSource(s, src);
-        gl.compileShader(s);
-        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(`worlds, ${pass}: ${gl.getShaderInfoLog(s)}`);
-        gl.attachShader(prog, s);
-      }
-      gl.bindAttribLocation(prog, 0, 'p');
-      gl.linkProgram(prog);
-      made.set(pass, prog);
+    start(pass);
+    const prog = made.get(pass)!;
+    if (!checked.has(pass)) {
+      checked.add(pass);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(`worlds, ${pass}: ${gl.getAttachedShaders(prog)?.map((s) => gl.getShaderInfoLog(s)).join(' ')}`);
     }
     gl.useProgram(prog);
     return (name: string) => gl.getUniformLocation(prog, name);
@@ -251,10 +261,24 @@ function setUp(): Bench {
   gl.bindTexture(gl.TEXTURE_2D, land);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-  return { canvas, gl, use, land, frame: gl.createFramebuffer()! };
+  return { start, done, canvas, gl, use, land, frame: gl.createFramebuffer()! };
 }
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+
+/** Start on the planet painters early: compiling one when a planet is first wanted stops the picture for half a second. */
+export function warmWorlds(): void {
+  const b = (bench ??= setUp());
+  const all = ['land', 'ground', 'gas'] as const;
+  for (const p of all) b.start(p);
+  const wait = () => {
+    if (!all.every(b.done)) return void setTimeout(wait, 50);
+    // The last of the work is put off until something is drawn, so draw something tiny
+    const c = document.createElement('canvas').getContext('2d')!;
+    for (const kind of ['rock', 'gas'] as const) world(c, 4, 4, 4, { kind, tones: ['#000000', '#000000', '#000000', '#000000'] });
+  };
+  wait();
+}
 
 /** Paint a world with its centre at x, y. Only the part that is on the canvas is worked out. */
 export function world(c: Ctx, x: number, y: number, r: number, w: World): void {

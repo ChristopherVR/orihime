@@ -6,7 +6,7 @@ import { stepGrunt } from './enemies/grunts.ts';
 import { onSpawn } from './enemies/moves.ts';
 import {
   BAG_SIZE, MAX_PART, MAX_PLUS, MAX_STAT, WORN, baseOf, derive, fits, levelCost, partCost, rollItem, salvageValue, upgradeCost,
-  type Item, type WornSlot,
+  starterBag, type Item, type WornSlot,
 } from './items.ts';
 import { dist, segmentDistance } from './math.ts';
 import { createPlayer, isStanding, setState, stepPlayer } from './player.ts';
@@ -141,6 +141,20 @@ export function loadStage(w: World, id: StageId): void {
   w.sewn = 0;
   const hello = STAGES[id].hello;
   if (hello) radio(w, hello);
+}
+
+/** How things will stand when `next` begins, so its scenery can be built behind the film that leads there. */
+export function foresee(now: Pick<World, 'tick' | 'campaign' | 'players' | 'helm'>, next: StageId): World {
+  const w = createWorld(1, now.campaign);
+  w.players = clone(now.players);
+  w.nextId = Math.max(0, ...w.players.map((p) => p.id)) + 1;
+  Object.assign(w, { tick: now.tick, helm: now.helm, enemies: [], shots: [], hazards: [], scene: null });
+  // Nobody outside the server knows what everyone is carrying, only what it comes to
+  for (const p of w.players) w.bags.set(p.id, starterBag(p.hero));
+  loadStage(w, next);
+  w.players.forEach((p, i) => (p.d = clone(now.players[i]!.d)));
+  w.events = [];
+  return w;
 }
 
 /** Queue cinematics, then move to `next` (or carry on here if null). */
