@@ -79,9 +79,12 @@ test('aboard the Penelope only lamplight makes the crew solid', () => {
   expect(e.maxHp - e.hp - dark).toBeGreaterThan(dark * 4);
 });
 
-test('the voyage alternates between space and ground', () => {
-  const main = (['harbor', 'moon', 'mars', 'jupiter', 'nightforge', 'reef', 'kharis', 'choir', 'gate'] as const).map((id) => STAGES[id]);
-  for (let i = 1; i < 8; i++) expect(main[i]!.mode).not.toBe(main[i - 1]!.mode);
-  for (let i = 1; i < main.length; i++) expect(main[i]!.days).toBeLessThan(main[i - 1]!.days);
+test('no two missions running are fought the same way, and never three in a row in space', () => {
+  const main = (['saturn', 'mars', 'harbor', 'moon', 'jupiter', 'nightforge', 'reef', 'kharis', 'choir', 'gate'] as const).map((id) => STAGES[id]);
+  for (let i = 1; i < main.length; i++) {
+    expect(main[i]!.style).not.toBe(main[i - 1]!.style);
+    expect(main[i]!.days).toBeLessThan(main[i - 1]!.days);
+    if (i > 1) expect(main.slice(i - 2, i + 1).every((s) => s.mode === 'space')).toBe(false);
+  }
   expect(ENEMIES.mirage.boss).toBe('mini');
 });

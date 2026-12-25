@@ -6,9 +6,11 @@ Co-op action RPG in the browser. Space-opera anime look in 2.5D (Three.js, cel-s
 
 - `pnpm dev:up`: start the review build in the background at the `webPort` in `package.json` (does nothing if already up). The user reviews there and wants it always running, so check it is up when starting work and still loads after changes. Log: `dev.log`. Stop: `pnpm dev:down`.
 - `pnpm check`: typecheck and tests.
-- `pnpm shots`: plays the game in headless Chrome (first launch, ship menus, two-browser online), fails on any page error, writes `shots/*.png`. Run it after touching `src/client`, and look at the pictures.
+- `pnpm shots`: plays the game in headless Chrome (first launch, ship menus, two-browser online), fails on any page error, writes `shots/*.png`. Run it after touching `src/client`, and look at the pictures. Name parts to run them side by side: `node scripts/shots.ts battle`, `opening`, `near`, `far`, `last` (the four parts of `voyage`). Do not edit `src/client` during a run: the page reloads and the run fails.
 - `pnpm pads`: the same with pretend gamepads: menus by pad, four players on one screen, frame times.
-- `node scripts/gallery.ts <sheet>`: contact sheets without playing: `cast`, `moves`, `vessels`, `grunts`, `bosses`, `busts`, `film&id=0|1|2`, and any moment of a mission, e.g. `'stage&id=mars&x=0&y=-1750&n=230&done=3'` (`done` = bitmask of cleared rooms, `n` = ticks to run).
+- `node scripts/gallery.ts <sheet>`: contact sheets without playing: `cast`, `moves`, `vessels`, `grunts`, `bosses`, `busts`, `pilots`, `worlds`, `fleet`, one ship (`'ship&kind=destroyer'`), faces close up (`'heads&who=kaito,juno&suit=1'`), `film&id=0|1|2`, a whole scene (`'reel&id=saturn&t=0.6'`), every cut of a scene (`'cuts&id=launch&t=0.6&page=0'`), one shot at nine moments (`'shot&id=saturn&n=5'`), every camera of a jump (`'folds&to=mars&t=0.5'`), `atlas&at=sol,near,galaxy,mars` (the star chart), `'sets&of=magpie,bridge&t=2'` (bare film sets), `'clip&part=0/2'` (does anybody on a set stand in anything), and any moment of a mission, e.g. `'stage&id=mars&x=0&y=-1750&n=230&done=3'` (`done` = bitmask of cleared rooms, `n` = ticks to run).
+- `node scripts/look.ts pc up side title gear chart`: pictures of the interface at PC (`pc`, `hd`) and phone (`up`, `side`) sizes, with anything that runs off the screen listed.
+- `node scripts/phone.ts`: the game as one folder of static files (`dist/phone`) with touch controls and no online play, for publishing as a web page. Needs ffmpeg. `node scripts/shots.ts phone` plays it with thumbs, upright and sideways.
 - `pnpm start`: production build and server on one port (8787, or `PORT`).
 
 Node runs the TypeScript directly, so imports need `.ts` extensions and syntax must be erasable (no enums, no parameter properties).
@@ -18,12 +20,23 @@ Node runs the TypeScript directly, so imports need `.ts` extensions and syntax m
 | Path | Role |
 | --- | --- |
 | `src/sim` | The game. Pure TypeScript, 60 Hz fixed step. No DOM, Node, clock or `Math.random` (use `random(world)`). |
+| `src/sim/jump.ts` | The jump between missions: timings, scoring, who pulled what. |
 | `src/story` | Cast, cinematics, radio lines. Every line is voiced. |
 | `src/net` | Message types and validation, and `Room` (one party's game, transport-agnostic). |
 | `src/server` | Room registry, WebSockets, static files. |
 | `src/client` | Input, prediction, HUD, menus, audio, saves. |
 | `src/client/three` | Models, places, effects, film sets: everything drawn in 3D, as code. |
-| `src/client/art` | Painted floors and skies (canvas textures). |
+| `src/client/three/heads.ts` | Skulls, painted faces, hair and helmets. Bodies are in `people.ts`. |
+| `src/client/three/land.ts`, `stone.ts` | The country round ground missions and its landmarks; asteroids and drifting ring ice. |
+| `src/client/three/war.ts` | Film sets of the battle at Saturn. |
+| `src/client/three/decks.ts`, `vistas.ts`, `scenery.ts` | Film sets indoors and outdoors, and what they are built from. `src/client/clip.ts` checks them. |
+| `src/client/three/armada.ts` | Whole navies in a few draw calls, for films and for the far background of missions. |
+| `src/client/starchart.ts`, `three/chart.ts` | The star chart: its panel, and the 3D map. |
+| `src/client/three/blasts.ts`, `fleet.ts` | Fire and wreckage; the background battle. |
+| `src/client/cinema.ts`, `three/cover.ts`, `three/cel.ts` | The film player and its cutting rules; close-ups; drawn fire, cloud and beams. |
+| `src/client/touch.ts` | Thumb controls. |
+| `src/client/cutin.ts` | The cut to a pilot's face in space battles. |
+| `src/client/art` | Painted floors and skies (canvas textures). Planets are a shader in `worlds.ts`. |
 | `tools/audio` | Makes `public/audio`. See `tools/audio/CREDITS.md`. |
 
 ## Rules that keep co-op working
@@ -38,7 +51,8 @@ Node runs the TypeScript directly, so imports need `.ts` extensions and syntax m
 
 ## Adding things
 
-- **Mission**: an entry in `STAGES` (`src/sim/stages.ts`). Alternate space and ground, and give each ground mission its own way to fight (`ride`, `rule`). A new theme needs a mood in `three/place.ts`, a floor in `art/floors.ts` or a sky in `art/sky.ts`.
+- **Mission**: an entry in `STAGES` (`src/sim/stages.ts`). Alternate space and ground, and give each ground mission its own way to fight (`ride`, `rule`). Missions in `FIRST` follow one another before the Orihime exists. `siege`, `barrage`, `fleet` and `vessel` are what the Saturn mission uses. A new theme needs a mood in `three/place.ts`, a floor in `art/floors.ts` or a sky in `art/sky.ts`.
+- **Shot**: a name in `ShotArt` (`scenes.ts`) and a set in `three/stages.ts`, `war.ts`, `decks.ts`, `vistas.ts` or `folds.ts`; run the `clip` sheet on it. `FilmSet` has `beam`, `blast`, `flare`, `rays` (focus lines) and `jolt` (1.5 and up also flashes to ink). The player cuts to a close-up of whoever speaks by itself; a line's third and fourth arguments give the feeling and the framing. Put new shots at the end of a scene, or in a new one: line ids follow shot order, so inserting one re-records the rest.
 - **Boss**: numbers in `data.ts`, moves in `enemies/bosses.ts`, a model in `three/beasts.ts` or `three/ships.ts`. Magenta attacks are always parryable.
 - **Item**: an entry in `BASES`; modules also need a picture in `client/icons.ts`.
 - **Dialogue**: add lines to `scenes.ts` or `radio.ts`, then run `tools/audio/voices.py`, which records only what changed.
@@ -46,4 +60,4 @@ Node runs the TypeScript directly, so imports need `.ts` extensions and syntax m
 
 ## Art direction
 
-Ink outlines, two-tone cel shading with coloured shadows, glow, film grain, models animated on twos, a tilted Hades-like camera, big silhouettes. Characters, ships, names, lettering, music and story must be original: the feel of old space-opera anime, rubber-hose cartoons and soulslikes is fair game, but nobody's characters, designs, assets or catchphrases are.
+Ink outlines, two-tone cel shading with coloured shadows for people, ships and machines; planets, asteroids and ice are painted and realistic, never inked. Also glow, film grain, models animated on twos, a tilted Hades-like camera, big silhouettes. Characters, ships, names, lettering, music and story must be original: the feel of old space-opera anime, rubber-hose cartoons and soulslikes is fair game, but nobody's characters, designs, assets or catchphrases are.

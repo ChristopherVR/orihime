@@ -12,15 +12,18 @@ import { CAST } from '../story/cast.ts';
 import { DANGER, PARRY, slotColor } from './colors.ts';
 import type { View } from './session.ts';
 import { enemyBody, type Act, type BodyState } from './three/beasts.ts';
+import { Blasts } from './three/blasts.ts';
+import { Fleet } from './three/fleet.ts';
 import { Effects, curtain } from './three/fx.ts';
 import { BLADES, Figure3, isSoft, person, type Anim } from './three/people.ts';
+import { hasLand } from './three/land.ts';
 import { Place, moodOf } from './three/place.ts';
-import { shotModel, thing, type Thing } from './three/props.ts';
+import { shipShot, shotModel, thing, type Thing } from './three/props.ts';
 import { skiff, strider, type Ride3 } from './three/rides.ts';
 import { OUTFIT } from './icons.ts';
 import type { Screen } from './three/screen.ts';
 import { Lights } from './three/screen.ts';
-import { orihime, wing } from './three/ships.ts';
+import { magpie, orihime, wing } from './three/ships.ts';
 import { glowSprite, type Skin } from './three/toon.ts';
 
 const { PI, cos, sin, hypot, min, max, abs } = Math;
@@ -93,6 +96,12 @@ export class Renderer {
   private readonly lights = new Lights(900);
   private readonly place = new Place();
   private readonly fx = new Effects();
+  private readonly blasts = new Blasts(this.fx);
+  private readonly fleet = new Fleet();
+  /** Capital ships that have lost but not yet come apart. */
+  /** Where the last big ship is going down. The camera stays on it until the fire has bloomed. */
+  private wreck = { x: 0, y: 0, until: 0 };
+  private hulks: { a: Actor; t: number; next: number; half: number; boss: boolean }[] = [];
   private readonly actors = new Map<string, Actor>();
   private readonly cam = { x: 0, z: 0, h: 800, pitch: 0.88, ready: false };
   private fence: { key: string; mesh: THREE.Mesh } | null = null;
@@ -110,7 +119,7 @@ export class Renderer {
 
   constructor(screen: Screen) {
     this.screen = screen;
-    this.scene.add(this.lights.root, this.place.root, this.fx.root);
+    this.scene.add(this.lights.root, this.place.root, this.fleet.root, this.blasts.root, this.fx.root);
   }
 
   // ---- mapping between page and world
@@ -165,6 +174,7 @@ export class Renderer {
         fx.spark('dot', e.x, y, e.y, { n: e.big ? 9 : 3, size: 13, life: 0.5, speed: 300, color: '#ffb45a', glow: 2.4, pull: space ? 0 : 700, drag: 1.5 });
         fx.number(String(Math.round(e.n)), e.x, y + (boss ? 60 : 40), e.y, e.big ? '#ffd23a' : '#ffffff', (e.big ? 58 : 36) * (space ? 1.5 : 1));
         flash(`e${e.id}`);
+        if (space && e.big) { this.blasts.ball(e.x, y + 8, e.y, 34 + Math.random() * 18, 0.5); this.blasts.scrap(e.x, y, e.y, 3, 260, 4); }
         punch(e.big ? 8 : 2, e.big ? 0.25 : 0);
         this.stop = max(this.stop, e.big ? 0.075 : 0.025);
         break;
@@ -209,11 +219,35 @@ export class Renderer {
         this.fired.set(e.who, this.clock);
         const reach = space ? 40 : 44;
         const y = space ? 8 : 62;
+        if (space && e.kind === 'shell' && e.who) {
+          // Each turret lights up in turn, and the hull with it
+          [-55, 15, 70].forEach((ox, i) => this.blasts.after(i * 0.035, () => {
+            const [mx, mz] = [e.x + ox + cos(e.a) * 34, e.y - 8 + sin(e.a) * 34];
+            fx.spark('dot', mx, 24, mz, { size: 130, to: 0.4, life: 0.11, color: '#bfe8ff', glow: 2.2 });
+            fx.spark('lens', mx, 24, mz, { size: 210, to: 0.5, life: 0.12, color: '#8fd4ff', glow: 1.1 });
+            fx.spark('smoke', mx, 22, mz, { n: 2, size: 26, to: 2.2, life: 0.5, speed: 130, dir: e.a, cone: 0.5, color: '#8fa4c8', alpha: 0.55 });
+          }));
+          fx.light(e.x, 30, e.y, '#9fd8ff', 1.5);
+          punch(5);
+          break;
+        }
         fx.spark('star', e.x + cos(e.a) * reach, y, e.y + sin(e.a) * reach, { size: e.kind === 'shell' ? 170 : 74, to: 0.4, life: 0.07, glow: 2.2, color: e.who ? '#c8f0ff' : '#ffd08a' });
         if (e.kind === 'shell' && e.who) { punch(4); fx.spark('smoke', e.x + cos(e.a) * 60, 10, e.y + sin(e.a) * 60, { n: 3, size: 34, to: 2, life: 0.4, speed: 80, dir: e.a, cone: 0.6, color: '#e8e4f4', alpha: 0.7 }); }
         break;
       }
-      case 'boom': fx.boom(e.x, space ? 4 : 34, e.y, e.r); punch(clamp(e.r / 9, 5, 22), clamp(e.r / 260, 0.1, 0.9)); break;
+      case 'flak': {
+        const [a, d] = [Math.atan2(e.ty - e.y, e.tx - e.x), hypot(e.tx - e.x, e.ty - e.y)];
+        fx.spark('streak', e.x + cos(a) * 40, 20, e.y + sin(a) * 24, { n: 4, size: 70, to: 0.8, life: d / 2100, speed: 2200, dir: a, cone: 0.09, flat: true, color: '#ffe2a0', glow: 2, drag: 0 });
+        this.blasts.after(d / 2600, () => fx.spark('star', e.tx + (Math.random() - 0.5) * 34, 12, e.ty + (Math.random() - 0.5) * 34, { size: 62, to: 0.4, life: 0.1, color: '#ffd89a', glow: 1.8 }));
+        break;
+      }
+      case 'boom':
+        if (space) {
+          this.blasts.burst(e.x, 8, e.y, e.r);
+          // Anything with a keel takes a while to die.
+          for (const [key, a] of this.actors) if (key[0] === 'e' && a.root.userData.half && hypot(a.x - e.x, a.y - e.y) < 60) a.root.userData.doomed = this.clock;
+        } else fx.boom(e.x, 34, e.y, e.r);
+        punch(clamp(e.r / 9, 5, 22), clamp(e.r / 260, 0.1, 0.9)); break;
       case 'slam':
         fx.shock(e.x, 3, e.y, 230, '#ffe0b0', 0.4);
         fx.spark('smoke', e.x, 12, e.y, { n: 14, size: 60, to: 1.9, life: 0.6, speed: 420, flat: true, color: '#dccfe0', drag: 5 });
@@ -235,7 +269,7 @@ export class Renderer {
         fx.spark('dot', e.x, 10, e.y, { size: 190, to: 0.1, life: 0.3, color: '#b88aff', glow: 2 });
         fx.shock(e.x, 6, e.y, 110, '#c89aff', 0.35);
         break;
-      case 'block': fx.spark('streak', e.x, 55, e.y, { n: 5, size: 60, life: 0.18, speed: 420, color: '#a8d8ff', glow: 2 }); break;
+      case 'block': if (space) fx.spark('streak', e.x, 16, e.y, { n: 9, size: 130, life: 0.26, speed: 1100, color: '#a8e0ff', glow: 2.2 }); else fx.spark('streak', e.x, 55, e.y, { n: 5, size: 60, life: 0.18, speed: 420, color: '#a8d8ff', glow: 2 }); break;
       case 'loot': if (who(e.who)) fx.number(e.name, e.x, 120, e.y, ['#dfe6f4', '#8affb8', '#8ab8ff', '#ffc04a', '#f0a0ff'][e.rarity] ?? '#fff', space ? 52 : 30); break;
       default: break;
     }
@@ -316,7 +350,7 @@ export class Renderer {
     } else {
       const ship = p.craft === 'ship';
       const a = this.actor(`p${p.id}`, `${p.craft}:${p.slot}`, p.x, p.y, (o) => {
-        const c = ship ? orihime() : wing(color);
+        const c = ship ? (STAGES[view.stage].vessel === 'magpie' ? magpie() : orihime()) : wing(color);
         if (ship) c.root.scale.setScalar(1.05);
         o.root.add(c.root);
         [o.skin, o.yaw] = [c.skin, 0];
@@ -368,9 +402,10 @@ export class Renderer {
     const ground = onGround(p.craft);
     const y = ground ? 2 : -14;
     if (p.state !== 'dead') {
-      fx.decal('marker', { x: p.x, z: p.y, y, a: aim, r: big, color, alpha: mine ? 0.95 : 0.55, glow: 1.2 });
+      if (!ground) this.sight(p, view, aim, big, color, mine);
+      else fx.decal('marker', { x: p.x, z: p.y, y, a: aim, r: big, color, alpha: mine ? 0.95 : 0.55, glow: 1.2 });
       // The same ring, faint, through anything standing in front of you.
-      if (mine) fx.decal('marker', { x: p.x, z: p.y, y, a: aim, r: big, color, alpha: 0.28, over: true });
+      if (mine && ground) fx.decal('marker', { x: p.x, z: p.y, y, a: aim, r: big, color, alpha: 0.28, over: true });
     }
     const high = p.craft === 'strider' ? 235 : ground ? 165 : 80;
     const size = this.cam.h * 0.028;
@@ -379,6 +414,31 @@ export class Renderer {
     if (p.state === 'down') {
       fx.decal('dial', { x: p.x, z: p.y, y: y + 1, r: big + 24, k: p.revive ? p.revive / PLAYER.revive.ticks : p.bleed / PLAYER.bleed, color: p.revive ? '#6affb0' : '#ff5a4a', glow: 1.6, over: true });
       fx.label(p.revive ? 'HOLD ON' : 'DOWN', p.x, high + size * 1.2, p.y, size * 1.3, p.revive ? '#8affc0' : '#ff7a6a', 0.7 + sin(t * 8) * 0.3);
+    }
+  }
+
+  /** In space: gunsight arcs instead of a ring, and brackets on whatever the guns are lined up with. */
+  private sight(p: Player, view: View, aim: number, r: number, color: string, mine: boolean): void {
+    const { fx } = this;
+    fx.decal('bracket', { x: p.x, z: p.y, y: -14, a: aim, r, color, alpha: mine ? 0.75 : 0.4, glow: 1.1 });
+    if (!mine) return;
+    const reach = p.craft === 'ship' ? 1250 : 900;
+    let best: EnemyView | null = null;
+    let low = 1;
+    for (const e of view.enemies) {
+      if (e.state === 'dead' || e.state === 'sleep') continue;
+      const d = hypot(e.x - p.x, e.y - p.y);
+      if (d > reach) continue;
+      const off = abs(angleDiff(aim, Math.atan2(e.y - p.y, e.x - p.x))) - (ENEMIES[e.kind].half ?? e.radius) / max(d, 1);
+      const score = max(0, off) * 3 + d / reach * 0.35;
+      if (off < 0.16 && score < low) [best, low] = [e, score];
+    }
+    if (best) {
+      const size = (ENEMIES[best.kind].half ?? best.radius) + 16;
+      fx.decal('corners', { x: best.x, z: best.y, y: 4, r: size, color: '#ffe0a0', alpha: 0.9, glow: 1.2, over: true });
+    } else {
+      const d = p.craft === 'ship' ? 720 : 460;
+      fx.decal('corners', { x: p.x + p.dx * d, z: p.y + p.dy * d, y: 0, a: PI / 4, r: 17, color, alpha: 0.8, glow: 1.2, over: true });
     }
   }
 
@@ -458,6 +518,7 @@ export class Renderer {
       if (e.elite) o.root.scale.setScalar(1.22);
       [o.skin, o.yaw, o.drop] = [b.skin, def.half ? (e.dx < 0 ? PI : 0) : aim, () => b.skin.dispose()];
       o.root.userData.pose = b.pose;
+      o.root.userData.half = space ? def.half ?? (boss ? def.radius : 0) : 0;
     });
     // Submerged bosses have a negative z; ships ride level; batteries sit on their parent's deck.
     const lift = e.parent ? 34 : space ? sin(this.clock * 1.1 + e.id) * 5 : 0;
@@ -471,8 +532,9 @@ export class Renderer {
     (a.root.userData.pose as (t: number, dt: number, s: BodyState) => void)(this.clock + e.id * 1.7, pose, s);
     if (space && s.act === 'dead') a.root.rotation.z = lerp(a.root.rotation.z, -0.35, min(1, dt));
     if (s.act === 'dead') {
-      a.skin!.fade(clamp(1.6 - e.t / 90, 0, 1));
-      if (boss && Math.random() < 0.16) this.fx.boom(e.x + (Math.random() - 0.5) * (def.half ?? def.radius) * 2, 30 + Math.random() * 70, e.y + (Math.random() - 0.5) * def.radius * 2, 40 + Math.random() * 50);
+      if (space) a.root.userData.doomed = this.clock;
+      else a.skin!.fade(clamp(1.6 - e.t / 90, 0, 1));
+      if (boss && Math.random() < 0.16) (space ? this.blasts.burst.bind(this.blasts) : this.fx.boom.bind(this.fx))(e.x + (Math.random() - 0.5) * (def.half ?? def.radius) * 2, 30 + Math.random() * 70, e.y + (Math.random() - 0.5) * def.radius * 2, 40 + Math.random() * 50);
     }
     // The hunter is only solid while it is attacking or hurt; the hollow crew only in lamplight.
     const thin = e.kind === 'mirage' ? (e.state === 'stalk' || e.state === 'recover' ? (e.phase > 2 ? 0.4 : 0.14 + 0.08 * sin(this.clock * 9)) : 1) : e.kind === 'wraith' && STAGES[view.stage].rule === 'dark' && !isLit(view.players, e) ? 0.3 : 1;
@@ -576,7 +638,7 @@ export class Renderer {
       a.update(0);
     };
     const wide = stage.mode === 'space' ? 1.6 : 1;
-    stage.lamps.forEach((l, i) => here(l.x, l.y) && put(`lamp${i}`, 'beacon', l.x, l.y - (stage.mode === 'space' ? 170 : 0), 0, wide));
+    stage.lamps.forEach((l, i) => here(l.x, l.y) && put(`lamp${i}`, stage.mode === 'space' ? 'buoy' : 'beacon', l.x, l.y - (stage.mode === 'space' ? 170 : 0), 0, wide));
     stage.chests.forEach((c, i) => here(c.x, c.y) && put(`chest${i}`, view.chests & (1 << i) ? 'chestOpen' : 'chest', c.x, c.y, c.tier, wide));
     stage.secrets.forEach((s, i) => !(view.open & (1 << i)) && put(`secret${i}`, stage.mode === 'space' ? 'signal' : 'crackWall', s.x, s.y));
     stage.exits.forEach((e, i) => {
@@ -636,12 +698,15 @@ export class Renderer {
     const own = alive.filter((p) => mine.includes(p.id));
     const focus = own.length ? own : alive.length ? alive : view.players;
     if (!focus.length) return;
-    const boss = view.active >= 0 ? view.enemies.find((e) => isBoss(e.kind) && e.state !== 'dead') : undefined;
-    const pitch = space ? 0.98 : 0.87;
+    const dying = view.enemies.find((e) => isBoss(e.kind) && e.state === 'dead');
+    if (space && dying) this.wreck = { x: dying.x, y: dying.y, until: this.clock + 2.4 };
+    const boss = (view.active >= 0 ? view.enemies.find((e) => isBoss(e.kind) && e.state !== 'dead') : undefined) ?? (this.clock < this.wreck.until ? this.wreck : undefined);
+    const open = hasLand(STAGES[view.stage].theme);
+    const pitch = space ? 0.8 : open ? 0.72 : 0.87;
     const pts = [...focus, ...(boss ? [boss] : [])];
     const [x0, x1, z0, z1] = [min(...pts.map((p) => p.x)), max(...pts.map((p) => p.x)), min(...pts.map((p) => p.y)), max(...pts.map((p) => p.y))];
     const wide = focus.some((p) => p.craft === 'strider' || p.craft === 'skiff') ? 1.24 : 1;
-    const near = wide * (space ? (focus.some((p) => p.craft === 'ship') ? 1150 : 950) : 700) * (this.screen.aspect < 1.3 ? 1.25 : 1);
+    const near = wide * (space ? (focus.some((p) => p.craft === 'ship') ? 1000 : 860) : open ? 840 : 700) * (this.screen.aspect < 1.3 ? 1.25 + max(0, 1 - this.screen.aspect) * 1.1 : 1);
     const pad = space ? 620 : 420;
     const fit = max((x1 - x0 + pad) / this.screen.aspect, (z1 - z0 + pad) * sin(pitch));
     const h = clamp(fit, near, near * (space ? 1.75 : 1.65));
@@ -681,6 +746,7 @@ export class Renderer {
     if (view.stage !== this.stage) {
       this.reset();
       this.stage = view.stage;
+      this.fleet.muster(view.stage);
       this.black = 1;
       const m = moodOf(stage.theme);
       const u = this.screen.finish.uniforms;
@@ -701,21 +767,40 @@ export class Renderer {
     for (const p of view.players) this.player(p, view, mine.includes(p.id), dt, pose);
     for (const b of view.shots) {
       const a = this.actor(`b${b.id}`, `${b.kind}${b.pink}${!!b.owner}`, b.x, b.y, (o) => {
-        const m = shotModel(b.kind, b.pink, !!b.owner);
-        m.root.scale.setScalar(stage.mode === 'space' ? 1.25 : 1);
+        const long = stage.mode === 'space' ? shipShot(b.kind, b.pink, !!b.owner) : null;
+        const m = long ?? shotModel(b.kind, b.pink, !!b.owner);
+        if (stage.mode === 'space' && !long?.grow) m.root.scale.setScalar(1.25);
         o.root.add(m.root);
-        o.update = () => m.tick?.(this.clock);
+        const [sx, sy] = [o.x, o.y];
+        o.update = () => {
+          m.tick?.(this.clock);
+          if (long?.grow) long.grow.scale.x = clamp((hypot(o.root.position.x - sx, o.root.position.z - sy) + 24) / long.len!, 0.05, 1);
+        };
       });
-      a.root.position.set(b.x, stage.mode === 'space' ? 2 : 50, b.y);
+      a.root.position.set(b.x, stage.mode === 'space' ? 14 : 50, b.y);
       a.root.rotation.y = -Math.atan2(b.vy, b.vx);
       a.update(dt);
       if ((b.kind === 'missile' || b.kind === 'torpedo') && Math.random() < 0.5) this.fx.spark('smoke', b.x, a.root.position.y, b.y, { size: 13, to: 2.2, life: 0.45, color: '#e4def0', alpha: 0.6 });
     }
     this.threads(view);
     this.gate(view, dt);
+    for (const [key, a] of this.actors) {
+      if (a.seen) continue;
+      const { doomed, half } = a.root.userData as { doomed?: number; half?: number };
+      if (!half || doomed === undefined || this.clock - doomed > 0.8) {
+        this.drop(key, a);
+        continue;
+      }
+      this.actors.delete(key);
+      const boss = half > 170;
+      this.hulks.push({ a, t: 0, next: 0, half, boss });
+    }
+    this.sinking(dt, pose);
+    this.fleet.update(view, this.clock, pose, this.cam.x, this.cam.z, this.fx, this.blasts);
+    this.blasts.update(pose);
     this.fx.end(dt);
-    for (const [key, a] of this.actors) if (!a.seen) this.drop(key, a);
 
+    this.screen.plain();
     const u = this.screen.finish.uniforms;
     u.uPunch!.value = (u.uPunch!.value as number) * Math.exp(-dt * 8);
     u.uFade!.value = lerp(u.uFade!.value as number, view.wipe > 0 ? 0.9 : 0, 1 - Math.exp(-dt * 3));
@@ -724,8 +809,44 @@ export class Renderer {
     this.screen.render(this.scene, this.camera, this.clock);
   }
 
+  /** Dead ships burn from end to end, roll, and then the reactor goes. */
+  private sinking(dt: number, pose: number): void {
+    this.hulks = this.hulks.filter((h) => {
+      h.t += dt;
+      const { a } = h;
+      const last = h.boss ? 0.5 : 1.5;
+      a.root.position.x += a.vx * 0.35 * dt;
+      a.root.position.z += a.vy * 0.35 * dt;
+      a.root.position.y -= h.t * 26 * dt;
+      a.root.rotation.z = lerp(a.root.rotation.z, -0.3, min(1, dt * 0.8));
+      a.root.rotation.x += dt * 0.22;
+      a.skin?.flash.value.setRGB(...((Math.random() < 0.25 ? [0.5, 0.22, 0.06] : [0, 0, 0]) as [number, number, number]));
+      (a.root.userData.pose as (t: number, dt: number, s: BodyState) => void)(this.clock, pose, { act: 'dead', k: 1, pose: 'swing', speed: 0, aim: 0 });
+      const { x, y, z } = a.root.position;
+      if ((h.next -= dt) < 0) {
+        h.next = 0.09 + Math.random() * 0.14;
+        const u = (Math.random() - 0.5) * 1.8;
+        this.blasts.burst(x + u * h.half * cos(a.yaw), y + 14, z + (Math.random() - 0.5) * 34, 24 + Math.random() * 26);
+        this.shake = max(this.shake, 3);
+      }
+      if (h.t < last) return true;
+      this.blasts.nova(x, y + 10, z, min(300, h.half * 1.05));
+      this.shake = max(this.shake, h.boss ? 34 : 17);
+      this.stop = max(this.stop, h.boss ? 0.16 : 0.05);
+      const u = this.screen.finish.uniforms.uPunch!;
+      u.value = max(u.value as number, h.boss ? 1 : 0.5);
+      a.root.removeFromParent();
+      a.drop?.();
+      return false;
+    });
+  }
+
   /** Forget the last place. */
   reset(): void {
+    for (const h of this.hulks) { h.a.root.removeFromParent(); h.a.drop?.(); }
+    this.hulks = [];
+    this.wreck.until = 0;
+    this.blasts.clear();
     for (const [key, a] of [...this.actors]) this.drop(key, a);
     this.fired.clear();
     this.fx.clear();

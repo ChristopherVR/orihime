@@ -3,22 +3,27 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { touchy } from '../touch.ts';
 
 /** Last step to the screen: tone, a breath of film grain, vignette, and the punch of a big hit. */
 const FINISH = {
   uniforms: {
     tDiffuse: { value: null as THREE.Texture | null }, uTime: { value: 0 }, uPunch: { value: 0 }, uFade: { value: 0 }, uSize: { value: new THREE.Vector2(1, 1) },
     uShade: { value: new THREE.Color('#2a1a5a') }, uSun: { value: new THREE.Color('#ffd8a8') }, uGrade: { value: 0.1 }, uBlack: { value: 0 },
+    /** Film only: focus lines (strength, centre, ink), an ink flash (0 none, 1 negative, 2 paper), a bad video link, light falling across the lens. */
+    uLines: { value: 0 }, uFocus: { value: new THREE.Vector2(0.5, 0.5) }, uInk: { value: 0 }, uHit: { value: 0 }, uComm: { value: 0 }, uPara: { value: 0 },
   },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: /* glsl */ `
-    uniform sampler2D tDiffuse; uniform float uTime, uPunch, uFade, uGrade, uBlack; uniform vec2 uSize; uniform vec3 uShade, uSun; varying vec2 vUv;
+    uniform sampler2D tDiffuse; uniform float uTime, uPunch, uFade, uGrade, uBlack, uLines, uInk, uHit, uComm, uPara; uniform vec2 uSize, uFocus; uniform vec3 uShade, uSun; varying vec2 vUv;
     float hash(vec2 p) { p = fract(p * vec2(443.897, 441.423)); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x); }
     vec3 srgb(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, 0.0), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
     void main() {
       vec2 d = vUv - 0.5;
+      vec2 at = vUv;
+      if (uComm > 0.0) at.x += (step(0.985, hash(vec2(floor(vUv.y * 60.0), uTime))) * 0.03 + 0.0016 * sin(vUv.y * 240.0)) * uComm;
       vec2 off = d * (0.0012 + uPunch * 0.012);
-      vec3 c = vec3(texture2D(tDiffuse, vUv + off).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - off).b);
+      vec3 c = vec3(texture2D(tDiffuse, at + off).r, texture2D(tDiffuse, at).g, texture2D(tDiffuse, at - off).b);
       // Roll highlights off instead of clipping them.
       c = mix(c, 1.0 - exp(-c * 1.35), smoothstep(0.55, 1.6, max(c.r, max(c.g, c.b))));
       c = srgb(c);
@@ -26,6 +31,25 @@ const FINISH = {
       c = mix(c, c * mix(uShade * 1.9 + 0.35, vec3(1.0), smoothstep(0.0, 0.55, l)), uGrade * 2.0);
       c += (uSun - 0.5) * uGrade * smoothstep(0.55, 1.0, l) * 0.35;
       c *= 1.0 - smoothstep(0.38, 0.95, length(d * vec2(1.05, 1.0))) * 0.55;
+      if (uPara > 0.0) {
+        // Coloured light laid over the finished cel, warm from one corner and cool from the other
+        c = 1.0 - (1.0 - c) * (1.0 - uSun * 0.3 * uPara * smoothstep(0.75, 0.0, length((vUv - vec2(0.0, 1.0)) * vec2(0.8, 1.0))));
+        c *= mix(vec3(1.0), uShade * 1.5 + 0.42, 0.8 * uPara * smoothstep(0.75, 0.0, length((vUv - vec2(1.0, 0.0)) * vec2(0.75, 1.0))));
+      }
+      if (uComm > 0.0) c = mix(c, (c * 0.62 + vec3(0.02, 0.1, 0.14) + l * vec3(0.05, 0.3, 0.36)) * (0.86 + 0.14 * step(0.5, fract(vUv.y * 110.0))) + 0.05 * step(fract(vUv.y - uTime * 0.013), 0.05), uComm);
+      if (uLines > 0.0) {
+        vec2 q = (vUv - uFocus) * vec2(uSize.x / uSize.y, 1.0);
+        float turn = atan(q.y, q.x) * 26.0;
+        float beat = floor(uTime / 2.0);
+        float id = floor(turn);
+        float pick = hash(vec2(id + 40.0, beat));
+        float w = (length(q) - mix(0.36, 0.78, hash(vec2(id, beat + 3.0)))) * 0.95 * pick;
+        c = mix(c, mix(vec3(1.0, 0.98, 0.94), vec3(0.03, 0.02, 0.06), uInk), uLines * step(0.3, pick) * smoothstep(0.0, 0.04, w - abs(fract(turn) - 0.5)));
+      }
+      if (uHit > 0.5) {
+        float ink = step(uHit > 1.5 ? 0.3 : 0.5, dot(c, vec3(0.3, 0.59, 0.11)));
+        c = mix(vec3(0.05, 0.03, 0.1), vec3(1.0, 0.97, 0.9), uHit > 1.5 ? ink : 1.0 - ink);
+      }
       c += (hash(vUv * uSize * 0.7 + uTime) - 0.5) * 0.022;
       c = mix(c, vec3(l * 0.55, l * 0.5, l * 0.68), uFade);
       gl_FragColor = vec4(c * (1.0 - uBlack), 1.0);
@@ -67,13 +91,17 @@ export class Screen {
     return innerWidth / Math.max(1, innerHeight);
   }
   resize(): void {
-    const ratio = this.quality === 2 ? Math.min(2, devicePixelRatio || 1) : this.quality === 1 ? 1 : 0.8;
+    const ratio = this.quality === 2 ? Math.min(touchy ? 1.5 : 2, devicePixelRatio || 1) : this.quality === 1 ? 1 : 0.8;
     this.gl.setPixelRatio(ratio);
     this.gl.setSize(innerWidth, innerHeight);
     this.composer.setPixelRatio(ratio);
     this.composer.setSize(innerWidth, innerHeight);
     this.bloom.enabled = this.quality > 0;
     (this.finish.uniforms.uSize!.value as THREE.Vector2).set(innerWidth, innerHeight);
+  }
+  /** Take every film effect off the lens. */
+  plain(): void {
+    for (const k of ['uLines', 'uHit', 'uComm', 'uPara']) this.finish.uniforms[k]!.value = 0;
   }
   /** Step quality down if this machine cannot keep up, so the fight stays smooth. */
   watch(dt: number): void {
@@ -91,6 +119,16 @@ export class Screen {
     [this.pass.scene, this.pass.camera] = [scene, camera];
     this.finish.uniforms.uTime!.value = Math.floor(time * 24) % 1000;
     this.composer.render();
+  }
+  /** Have the graphics card get ready for these before anyone needs them, without holding up a frame. */
+  ready(things: THREE.Object3D[]): void {
+    const scene = new THREE.Scene();
+    scene.add(...things);
+    // Programs depend on where they will be drawn
+    const was = this.gl.getRenderTarget();
+    this.gl.setRenderTarget(this.composer.readBuffer);
+    void this.gl.compileAsync(scene, new THREE.PerspectiveCamera());
+    this.gl.setRenderTarget(was);
   }
 }
 

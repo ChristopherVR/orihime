@@ -5,8 +5,18 @@ const say = (who: CastId, text: string): Line => ({ who, text });
 
 /** Voiced chatter during missions. Never blocks play. */
 export const RADIO = {
+  saturnStart: [say('maro', 'Helm, the Magpie is old and so am I. Turn us gently. Main guns answer to you.'), say('kaito', 'Lead your targets. They are quicker than we are.')],
+  saturnWave: [say('juno', 'Destroyers in the ice! The Heron is burning!')],
+  saturnThin: [say('kaito', 'We have lost the Kestrel and the Dauntless. The left is wide open.')],
+  saturnSiege: [say('mira', 'Nothing we have will touch her! Do not fight her, just stay out of the red!')],
+  saturnFall: [say('kaito', 'The Linnet is gone. The Swallow is gone. They are all going.')],
+  saturnRun: [say('maro', 'Into the ring. She is too big to follow us through the ice.')],
+  saturnAim: [say('kaito', 'She is firing blind, down the whole channel! Watch the red lines!')],
+  saturnLast: [say('juno', 'Two more across the way out. After that it is only the dark.')],
+  saturnOut: [say('maro', 'That is the last of them. Take us home.')],
   harborStart: [say('maro', 'The dock is on the far side of the harbor. The Regency is between you and it.'), say('juno', 'So, the usual.')],
   harborGun: [say('kaito', 'Rifles on the ridge. Keep moving, or put something solid between you.')],
+  harborTram: [say('reyes', 'This was the tram terminus. I used to buy oranges here. Mind the mortar.')],
   harborWalker: [say('mira', 'That walker is wearing half a building. Break its balance, then hit it while it is down!')],
   harborDone: [say('maro', 'Path is clear. Get aboard. She is waiting for you.')],
   moonStart: [say('maro', 'Helm, she turns like a cathedral. Think ahead of her.'), say('kaito', 'Main guns answer to you. Lead your targets.')],
@@ -53,6 +63,12 @@ export const RADIO = {
   hubJuno: [say('juno', 'If you want to fly with me, bring a friend. The ship needs one of you at the wheel.')],
   hubPip: [say('pip', 'I have counted the stars. There are too many. I recommend fewer.')],
   hubMaro: [say('maro', 'I was younger than you when I first came out here. It has not got any smaller.')],
+  jumpSpin: [say('mira', 'Loom is turning. Three knots on the thread. Pull as each one crosses the eye.')],
+  jumpFold: [say('maro', 'Take us through.')],
+  jumpOut: [say('juno', 'Stars are where they should be. We are through!')],
+  jumpClean: [say('mira', 'Not a thread out of place. I have power to spare, so every weapon aboard is charged.')],
+  jumpFair: [say('mira', 'That will hold. I would not lean on it.')],
+  jumpRough: [say('mira', 'We are through. I would not call that sewing.')],
 } satisfies Record<string, Line[]>;
 
 export type RadioId = keyof typeof RADIO;

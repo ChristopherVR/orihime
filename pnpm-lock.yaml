@@ -11,7 +11,10 @@ importers:
       '@fontsource/barlow':
         specifier: ^5.3.1
         version: 5.3.1
-      '@fontsource/oswald':
+      '@fontsource/krona-one':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/saira-extra-condensed':
         specifier: ^5.3.1
         version: 5.3.1
       three:
@@ -54,8 +57,11 @@ packages:
   '@fontsource/barlow@5.3.1':
     resolution: {integrity: sha512-DCT5hgbBgsoRyDKOyUfEppybRNfS8VNpyUSt6VhHmkqR1ZcFu4Iq+XJmXY+tnBnnRSDuACs0makE/TT04WMoaA==}
 
-  '@fontsource/oswald@5.3.1':
-    resolution: {integrity: sha512-O361rZh0GFNCui7R9o8i2meojQS0u5INNqZdSk5hQ0lRRmoz5Ua4Q8qu2Bl2F97R7rz7oupTsQPeUW4rEwFPSw==}
+  '@fontsource/krona-one@5.3.1':
+    resolution: {integrity: sha512-naRZLv8kZ0e7kEKG9puFkUIv0wg6XvYapL6XpAUP8RdgXLG2EmFmqF99zgWnn70lENeJ/LduuQxfK7ewPg9tFA==}
+
+  '@fontsource/saira-extra-condensed@5.3.1':
+    resolution: {integrity: sha512-nm7tB5yCpHmZWGFEUWURfbeF1uW/cG8pIthktA3qxAzvqOYbSRWP3c3y/A7WZH+PnPItcdUQPW3QlaGYcp/zCg==}
 
   '@jridgewell/resolve-uri@3.1.3':
     resolution: {integrity: sha512-lhTtjtoEArWBjismtfS761S9Hlyn+nIZqOZVYoZ1Xn82PMNMVnk+jj/NhC4fAXGTs7ydONcJiR5vyQBTMDu27g==}
@@ -705,7 +711,9 @@ snapshots:
 
   '@fontsource/barlow@5.3.1': {}
 
-  '@fontsource/oswald@5.3.1': {}
+  '@fontsource/krona-one@5.3.1': {}
+
+  '@fontsource/saira-extra-condensed@5.3.1': {}
 
   '@jridgewell/resolve-uri@3.1.3': {}
 

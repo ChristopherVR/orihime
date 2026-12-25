@@ -174,6 +174,8 @@ export interface Derived {
   suit: BaseId;
   glow: number;
   perks: Perk[];
+  /** Does the ship they fly have a Dawn Cannon? The world says. */
+  cannon: boolean;
 }
 
 export interface HeroDef {
@@ -233,6 +235,7 @@ export function derive(hero: HeroId, stats: Stats, bag: Bag, craft: Craft, c: Ca
   }
   const flasks = Math.max(1, 3 + (DIFFICULTIES[c.difficulty]?.flasks ?? 0));
   const common = {
+    cannon: true,
     armor: Math.min(0.6, sum.armor), crit: Math.min(0.6, 0.04 + sum.crit), leech: Math.min(0.12, sum.leech), regen: 1 + sum.regen,
     heal: 1 + sum.heal, meter: 1 + sum.meter, luck: 1 + sum.luck, roll: Math.max(0.5, 1 - sum.roll), flasks, weapon, gunKind, suit, glow, perks,
   };

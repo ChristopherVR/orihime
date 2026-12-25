@@ -1,4 +1,4 @@
-/** Saves contact sheets of the art to ./shots: node scripts/gallery.ts people machines … */
+/** Saves contact sheets of the art to ./shots: node scripts/gallery.ts cast 'reel&id=saturn&t=0.6' 'folds&to=mars' … */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
@@ -11,9 +11,10 @@ const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d
 await Promise.all(process.argv.slice(2).map(async (sheet) => {
   const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
   page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !m.text().includes('ReadPixels') && console.error(sheet, m.text().slice(0, 900)));
-  page.on('pageerror', (e) => console.error(sheet, e.stack));
+  // A sheet that throws will never be ready, so say so at once instead of waiting out the clock.
+  const broke = new Promise<never>((_, no) => page.on('pageerror', (e) => no(new Error(`${sheet}: ${e.stack}`))));
   await page.goto(`${base}/gallery.html?sheet=${sheet}`);
-  await page.waitForFunction(() => document.title === 'ready', undefined, { timeout: 60000 });
+  await Promise.race([broke, page.waitForFunction(() => document.title === 'ready', undefined, { timeout: 45000 })]);
   await page.screenshot({ path: join(out, `sheet-${sheet.replace(/&id=/, '-').replace(/&(?!tag).*?(?=&tag|$)/, '').replace('&tag=', '-')}.png`) });
 }));
 await browser.close();

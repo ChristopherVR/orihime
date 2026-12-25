@@ -50,10 +50,11 @@ function startQueued(p: Player, input: PlayerInput, allowed: number): boolean {
     if (p.flasks <= 0 || p.hp >= p.d.maxHp) return false;
     setState(p, 'heal');
   } else if (q === Btn.Special) {
-    const need = p.craft === 'ship' ? 100 : PLAYER.special.meter;
+    const cannon = p.craft === 'ship' && p.d.cannon;
+    const need = cannon ? 100 : PLAYER.special.meter;
     if (p.meter < need) return false;
     p.meter -= need;
-    setState(p, p.craft === 'ship' ? 'charge' : 'special');
+    setState(p, cannon ? 'charge' : 'special');
   } else if (!foot && (q === Btn.Attack || q === Btn.Heavy)) {
     return false; // Craft fire from held buttons, not buffered swings.
   } else {

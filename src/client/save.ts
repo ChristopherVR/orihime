@@ -11,7 +11,11 @@ function get(k: string): unknown {
     return null;
   }
 }
-const put = (k: string, v: unknown) => localStorage.setItem(key(k), JSON.stringify(v));
+const put = (k: string, v: unknown) => {
+  try {
+    localStorage.setItem(key(k), JSON.stringify(v));
+  } catch { /* storage full or refused: play on without saving */ }
+};
 
 export const loadText = (k: string) => String(get(k) ?? '');
 export const saveText = (k: string, v: string) => put(k, v);
@@ -39,4 +43,4 @@ export function mergeCampaign(mine: Campaign | null, theirs: Campaign): Campaign
   for (const k of Object.keys(ship) as (keyof typeof ship)[]) ship[k] = Math.max(ship[k], theirs.ship[k]);
   return { ...mine, done: both(mine.done, theirs.done), found: both(mine.found, theirs.found), seen: both(mine.seen, theirs.seen), ship };
 }
-export const forgetVoyage = () => localStorage.removeItem(key('voyage'));
+export const forgetVoyage = () => put('voyage', null);

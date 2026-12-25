@@ -1,3 +1,4 @@
+import type { Stitch } from './jump.ts';
 import type { RadioId } from '../story/radio.ts';
 import type { SceneId } from '../story/scenes.ts';
 import type { Bag, Derived } from './items.ts';
@@ -240,6 +241,8 @@ export type GameEvent =
   | { e: 'parry' | 'evade' | 'dodge' | 'heal' | 'special' | 'down' | 'revived' | 'levelup' | 'held' | 'freed' | 'charge' | 'cannon' | 'jam'; x: number; y: number; who: number }
   | { e: 'shoot'; x: number; y: number; a: number; kind: ShotKind; who: number }
   | { e: 'boom'; x: number; y: number; r: number }
+  /** Automatic deck guns, from the ship to what they shot at. */
+  | { e: 'flak'; x: number; y: number; tx: number; ty: number }
   | { e: 'alarm' | 'mount' | 'poof' | 'slam' | 'bonk' | 'roar' | 'pins' | 'snare' | 'pickup' | 'break' | 'whoosh' | 'open' | 'chest' | 'ping' | 'block' | 'warp'; x: number; y: number }
   | { e: 'loot'; x: number; y: number; who: number; name: string; rarity: number }
   | { e: 'radio'; id: RadioId }
@@ -276,10 +279,14 @@ export interface World extends StageState {
   wave: number;
   /** Somebody has raised the alarm in this encounter (stealth missions). */
   alarm: boolean;
+  /** Ticks still to hold out in a fight that cannot be won, or 0. */
+  siege: number;
   /** Player at the wheel in space. */
   helm: number;
   /** Cinematic everyone is watching. The world stands still behind it. */
-  scene: { id: SceneId; t: number; ready: number[]; queue: SceneId[]; next: StageId | null } | null;
+  scene: { id: SceneId; t: number; ready: number[]; queue: SceneId[]; next: StageId | null; stitch?: Stitch } | null;
+  /** How well the last jump was sewn, until the ship arrives and spends it. */
+  sewn: number;
   /** The stage's goal is met; the exit is live. */
   complete: boolean;
   wipe: number;

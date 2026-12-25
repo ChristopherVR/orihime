@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { cleanCampaign, cleanProfile, parseClientMsg, type ServerMsg, type Snapshot } from '../src/net/protocol.ts';
+import { cleanAction, cleanCampaign, cleanProfile, parseClientMsg, type ServerMsg, type Snapshot } from '../src/net/protocol.ts';
 import { Room } from '../src/net/room.ts';
 import { stepPlayer } from '../src/sim/player.ts';
 import { Btn } from '../src/sim/types.ts';
@@ -45,7 +45,7 @@ test('saves are repaired, not trusted', () => {
   expect(bag.worn).toMatchObject({ weapon: 1, sidearm: 3, suit: 0 });
   // Nothing usable at all: back to the issued kit.
   expect(cleanProfile({ hero: 'juno', bag: 7 }).bag.items.map((i) => i.base)).toEqual(['claws', 'repeater', 'jacket']);
-  expect(cleanCampaign({ done: ['harbor', 'nowhere'], ship: { hull: 900 }, difficulty: -3 })).toMatchObject({ done: ['harbor'], ship: { hull: 5, guns: 0 }, difficulty: 0 });
+  expect(cleanCampaign({ done: ['harbor', 'nowhere'], ship: { hull: 900 }, difficulty: -3 })).toMatchObject({ done: ['saturn', 'mars', 'harbor'], ship: { hull: 5, guns: 0 }, difficulty: 0 });
   expect(parseClientMsg('{"t":"act","pid":1,"act":{"a":"travel","to":"heaven"}}')).toBeNull();
 });
 
@@ -93,4 +93,9 @@ test('leaving frees the seat', () => {
   a.leave();
   expect(room.empty).toBe(true);
   expect(room.playerCount).toBe(0);
+});
+
+test('a pull on the thread must be a whole moment within the jump', () => {
+  expect(cleanAction({ a: 'pull', t: 400, extra: 1 })).toEqual({ a: 'pull', t: 400 });
+  for (const t of [-1, 1e9, 1.5, NaN, '400', null, undefined]) expect(cleanAction({ a: 'pull', t })).toBeNull();
 });

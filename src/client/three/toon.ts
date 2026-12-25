@@ -9,6 +9,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
  */
 export type V3 = readonly [number, number, number];
 export interface Put {
+  /** Brightness of each corner, for surfaces that are not one flat colour. The geometry must not be indexed. */
+  tint?: Float32Array;
   at?: V3;
   rot?: V3;
   s?: number | V3;
@@ -25,8 +27,56 @@ export interface Put {
 const ramp = new THREE.DataTexture(new Uint8Array([0, 0, 0, 90, 255, 255, 255, 255]), 8, 1, THREE.RedFormat);
 ramp.minFilter = ramp.magFilter = THREE.NearestFilter;
 ramp.needsUpdate = true;
+/** People get two tones and nothing between, the way a cel is painted; the edge is one texel soft so it does not crawl. */
+export const cel = new THREE.DataTexture(new Uint8Array(Array.from({ length: 64 }, (_, i) => (i < 33 ? 0 : i === 33 ? 128 : 255))), 64, 1, THREE.RedFormat);
+cel.minFilter = cel.magFilter = THREE.LinearFilter;
+cel.needsUpdate = true;
+/** Added to `gloss` to say "this is hair": it takes a jagged band of shine instead of a spot, and it sways. */
+export const HAIR = 2;
+/** Colour for the shaded side of skin: warmer, never greyer. */
+export function warm(hex: string, k = 1): string {
+  const c = new THREE.Color(hex);
+  // The Regency's green skin shades cooler; browns would look like dirt on it
+  const [r, g, b] = c.g > c.r ? [0.52, 0.42, 0.34] : [0.3, 0.52, 0.5];
+  return `#${c.setRGB(c.r * (1 - r * k), c.g * (1 - g * k), c.b * (1 - b * k)).getHexString()}`;
+}
+/** Lighter or darker without going chalky, for strands of hair. */
+export function tinge(hex: string, k: number): string {
+  const c = new THREE.Color(hex).multiplyScalar(1 + k * 2.4);
+  return `#${c.getHexString()}`;
+}
 
 export const rimLight = { value: new THREE.Color('#9fc4ff').multiplyScalar(0.55) };
+
+/** Riveted plates in staggered rows, each a touch lighter or darker than the next. Seams fade out before they can shimmer. */
+const PLATES = /* glsl */ `#include <common>
+  uniform float uPlates;
+  varying vec3 vAt;
+  varying vec3 vFace;
+  float plateHash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+  float plating(vec3 at, vec3 face) {
+    vec3 n = abs(face);
+    vec2 q = (n.y > n.x && n.y > n.z ? at.xz : n.z > n.x ? at.xy : at.zy) / uPlates;
+    vec2 wide = fwidth(q) * vec2(0.24, 1.0) + 1e-5;
+    // Long strakes of uneven height, broken by a butt joint only here and there.
+    q.x *= 0.24;
+    q.y += sin(q.y * 1.9) * 0.22;
+    float row = floor(q.y);
+    q.x += plateHash(vec2(row, 3.0)) * 7.0;
+    vec2 cell = vec2(floor(q.x), row);
+    float cut = 0.2 + plateHash(cell + 9.0) * 0.6;
+    float u = fract(q.x);
+    float v = fract(q.y);
+    float butt = 1.0 - smoothstep(0.0, wide.x * 1.1 + 0.002, abs(u - cut));
+    float strake = 1.0 - smoothstep(0.0, wide.y * 1.1 + 0.008, min(v, 1.0 - v));
+    float near = 1.0 - smoothstep(0.07, 0.2, max(wide.x, wide.y));
+    float tone = (plateHash(cell + step(cut, u) * vec2(1.0, 0.0)) - 0.5) * 0.09;
+    return 1.0 + (tone - max(butt * 0.24, strake * 0.15 * step(0.35, plateHash(vec2(row, 5.0))))) * near;
+  }`;
+
+/** Loose hair: the further below the crown, the further it goes. */
+const SWAY = /* glsl */ `uniform vec2 uSway;
+  vec3 blown(vec3 p, float g) { float k = step(1.5, g) * smoothstep(2.0, -34.0, p.y); return vec3(-uSway.x * k, abs(uSway.x) * k * 0.35, uSway.y * k + uSway.y * 0.4 * k * sin(p.x * 0.5 + p.y * 0.2)); }`;
 
 /** Materials for one actor, so it can flash or fade without touching its neighbours. */
 export class Skin {
@@ -35,30 +85,45 @@ export class Skin {
   readonly light = new THREE.MeshBasicMaterial({ vertexColors: true });
   readonly ink = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide });
   readonly width = { value: 0.0014 };
+  /** Which way loose hair is blowing, in head units: back, then sideways. */
+  readonly sway = { value: new THREE.Vector2() };
 
-  constructor() {
+  /** `plates`: size of the armour plates scribed into the surface, in model units. 0 leaves it smooth. */
+  constructor(plates = 0, drawn = false) {
+    if (drawn) this.solid.gradientMap = cel;
     this.solid.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { uFlash: this.flash, uRim: rimLight });
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float gloss;\nvarying float vGloss;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGloss = gloss;');
+      Object.assign(s.uniforms, { uFlash: this.flash, uRim: rimLight, uSway: this.sway, uPlates: { value: plates } });
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute float gloss;\nvarying float vGloss;\n${SWAY}`).replace('#include <begin_vertex>', '#include <begin_vertex>\nvGloss = gloss;\ntransformed += blown(position, gloss);');
+      if (plates) {
+        s.vertexShader = s.vertexShader.replace('varying float vGloss;', 'varying float vGloss;\nvarying vec3 vAt;\nvarying vec3 vFace;').replace('vGloss = gloss;', 'vGloss = gloss;\nvAt = position;\nvFace = normal;');
+        s.fragmentShader = s.fragmentShader.replace('#include <common>', PLATES).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= plating(vAt, vFace);');
+      }
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform vec3 uFlash;\nuniform vec3 uRim;\nvarying float vGloss;')
         .replace('#include <opaque_fragment>', /* glsl */ `
           vec3 eye = normalize(vViewPosition);
           float edge = 1.0 - saturate(dot(normal, eye));
-          outgoingLight += uRim * smoothstep(0.66, 0.74, edge) * smoothstep(-0.2, 0.35, normal.y);
+          outgoingLight += uRim * smoothstep(0.66, 0.74, edge) * smoothstep(-0.2, 0.35, normal.y)${drawn ? ' * 0.3 * step(vGloss, 1.5)' : ''};
+          ${drawn ? `if (vGloss > 1.5) {
+            // Shine on hair is drawn as one broken band across the crown
+            float lean = atan(normal.x, normal.z);
+            float jag = abs(fract(lean * 4.1) - 0.5) * 0.17 + abs(fract(lean * 9.7 + 0.3) - 0.5) * 0.08;
+            float band = step(0.47 + jag, normal.y) * step(normal.y, 0.66 - jag * 0.7);
+            outgoingLight += (diffuseColor.rgb * 0.75 + vec3(0.035, 0.04, 0.06)) * band;
+          }` : ''}
           #if NUM_DIR_LIGHTS > 0
             vec3 halfway = normalize(directionalLights[0].direction + eye);
             float spec = pow(saturate(dot(normal, halfway)), 48.0);
-            outgoingLight += (diffuseColor.rgb * 0.5 + 0.35) * step(1.0 - vGloss * 0.9, spec) * step(0.02, vGloss);
+            outgoingLight += (diffuseColor.rgb * 0.5 + 0.35) * step(1.0 - vGloss * 0.9, spec) * step(0.02, vGloss) * step(vGloss, 1.5);
           #endif
           outgoingLight = outgoingLight + uFlash;
           #include <opaque_fragment>`);
     };
-    this.solid.customProgramCacheKey = () => 'toon';
+    this.solid.customProgramCacheKey = () => (plates ? 'toon-plated' : drawn ? 'toon-drawn' : 'toon');
     this.ink.onBeforeCompile = (s) => {
-      s.uniforms.uWidth = this.width;
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 onorm;\nuniform float uWidth;')
-        .replace('#include <begin_vertex>', 'vec3 transformed = position;\nfloat depth = -(modelViewMatrix * vec4(position, 1.0)).z;\ntransformed += onorm * uWidth * depth;');
+      Object.assign(s.uniforms, { uWidth: this.width, uSway: this.sway });
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec3 onorm;\nattribute float gloss;\nuniform float uWidth;\n${SWAY}`)
+        .replace('#include <begin_vertex>', 'vec3 transformed = position;\nfloat depth = -(modelViewMatrix * vec4(position, 1.0)).z;\ntransformed += onorm * uWidth * depth + blown(position, gloss);');
       // Coloured line art: every line is a very dark version of what it surrounds.
       s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = diffuseColor.rgb * 0.13 + vec3(0.008, 0.004, 0.016);');
     };
@@ -127,7 +192,7 @@ export class Kit {
     colorOf.set(color);
     const k = o.glow ?? 1;
     const col = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) col.set([colorOf.r * k, colorOf.g * k, colorOf.b * k], i * 3);
+    for (let i = 0; i < n; i++) { const q = k * (o.tint?.[i] ?? 1); col.set([colorOf.r * q, colorOf.g * q, colorOf.b * q], i * 3); }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     if (o.glow) return void this.lights.push(g);
     g.setAttribute('gloss', new THREE.BufferAttribute(new Float32Array(n).fill(o.gloss ?? 0), 1));
@@ -153,6 +218,7 @@ export class Kit {
     line.setAttribute('position', pos.clone());
     line.setAttribute('color', g.getAttribute('color').clone());
     line.setAttribute('onorm', new THREE.BufferAttribute(out, 3));
+    line.setAttribute('gloss', g.getAttribute('gloss').clone());
     this.inks.push(line);
   }
 
@@ -214,6 +280,61 @@ export class Kit {
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setIndex(idx);
     g.computeVertexNormals();
+    return this.add(g, color, o);
+  }
+  /**
+   * A flat strand with a ridge down the middle, lying over something centred on `from`: hair, feathers, grass.
+   * Broad in the first half and drawn out to a point.
+   */
+  blade(pts: V3[], w: number, color: string, o: Put & { from?: V3; thick?: number; n?: number } = {}): this {
+    const curve = new THREE.CatmullRomCurve3(pts.map(v));
+    const [rows, thick, c] = [o.n ?? 9, o.thick ?? 0.34, v(o.from ?? [0, 0, 0])];
+    const pos: number[] = [];
+    const nor: number[] = [];
+    const idx: number[] = [];
+    for (let i = 0; i <= rows; i++) {
+      const t = i / rows;
+      const p = curve.getPoint(t);
+      const along = curve.getTangent(t);
+      const out = p.clone().sub(c);
+      out.addScaledVector(along, -out.dot(along)).normalize();
+      const side = along.clone().cross(out);
+      const r = w * Math.min(1, 0.55 + t * 1.5) * Math.sqrt(Math.max(0, 1 - Math.max(0, (t - 0.3) / 0.7) ** 1.7)) + 0.03;
+      for (const [s, h, lean] of [[-1, 0, -0.75], [-0.5, 0.75, -0.3], [0, 1, 0], [0.5, 0.75, 0.3], [1, 0, 0.75], [0, -0.5, 9]] as const) {
+        const q = p.clone().addScaledVector(side, s * r).addScaledVector(out, h * r * thick);
+        const n = lean === 9 ? out.clone().negate() : out.clone().addScaledVector(side, lean).normalize();
+        pos.push(q.x, q.y, q.z);
+        nor.push(n.x, n.y, n.z);
+      }
+      if (i < rows) for (let k = 0; k < 6; k++) {
+        const [q, e] = [i * 6 + k, i * 6 + ((k + 1) % 6)];
+        idx.push(q, e, q + 6, e, e + 6, q + 6);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    g.setIndex(idx);
+    return this.add(g, color, o);
+  }
+  /** A body or a limb: rounded sections stacked upward, each [height, half-width, front, back, squareness]. */
+  stack(sections: [number, number, number, number, number?][], color: string, o: Put & { n?: number; round?: number } = {}): this {
+    const up = [...sections].sort((a, b) => a[0] - b[0]);
+    const kit = new Kit();
+    kit.loft(up.map(([y, w, f, b, sq]) => [y, w, -f, b, sq ?? 1.15]), color, { n: o.n ?? 22, rot: [0, 0, Math.PI / 2] });
+    const g = kit.solids[0]!;
+    if (o.round) {
+      // Shade it as the plain column an artist would see, so the shadow falls in one clean shape
+      const [p, q] = [g.getAttribute('position'), g.getAttribute('normal')];
+      const [a, b] = [new THREE.Vector3(), new THREE.Vector3()];
+      for (let i = 0; i < p.count; i++) {
+        b.fromBufferAttribute(q, i);
+        if (Math.abs(b.y) > 0.9) continue;
+        a.set(p.getX(i), 0, p.getZ(i)).normalize().setY(b.y * 0.5).normalize();
+        b.lerp(a, o.round).normalize();
+        q.setXYZ(i, b.x, b.y, b.z);
+      }
+    }
     return this.add(g, color, o);
   }
   /** Flat outline in the x/y plane given thickness, centred on z = 0. */
@@ -333,7 +454,7 @@ export function dice(seed: number): () => number {
 
 const sprites = new Map<string, THREE.Texture>();
 /** Painted once: a soft round glow, or an engine flame that fades along its length. */
-export function glowTexture(kind: 'dot' | 'flame' | 'ring' | 'slash' | 'beam' | 'star' | 'smoke'): THREE.Texture {
+export function glowTexture(kind: 'dot' | 'flame' | 'ring' | 'slash' | 'beam' | 'star' | 'smoke' | 'streak'): THREE.Texture {
   const had = sprites.get(kind);
   if (had) return had;
   const c = document.createElement('canvas');
@@ -347,6 +468,15 @@ export function glowTexture(kind: 'dot' | 'flame' | 'ring' | 'slash' | 'beam' | 
   };
   if (kind === 'dot') radial([[0, 1], [0.12, 0.75], [0.35, 0.26], [0.7, 0.05], [1, 0]]);
   if (kind === 'ring') radial([[0, 0], [0.7, 0.02], [0.86, 0.35], [0.93, 1], [0.97, 0.4], [1, 0]]);
+  if (kind === 'streak') {
+    // The sideways smear a bright light leaves in a wide lens.
+    const d = g.createImageData(256, 256);
+    for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
+      const [u, e] = [Math.abs(x / 127.5 - 1), Math.abs(y / 127.5 - 1)];
+      d.data.set([255, 255, 255, 255 * Math.max(0, 1 - u) ** 2 * Math.exp(-((e * 16) ** 2))], (y * 256 + x) * 4);
+    }
+    g.putImageData(d, 0, 0);
+  }
   if (kind === 'flame' || kind === 'beam' || kind === 'slash') {
     const d = g.createImageData(256, 256);
     for (let y = 0; y < 256; y++) {

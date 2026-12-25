@@ -1,6 +1,20 @@
 import { TAU, lerp } from '../../sim/math.ts';
 import type { Theme } from '../../sim/stages.ts';
 import { alpha, glow, pen, type Ctx } from './ink.ts';
+import { saturnSky } from './rings.ts';
+import { world, type World } from './worlds.ts';
+
+/** The places this story passes, as they look from space. */
+export const WORLDS = {
+  /** Home, frozen over */
+  earth: { kind: 'ice', tones: ['#2c4a70', '#5c86ae', '#a4c4dc', '#eaf4fb'], air: '#7fc0ff', seed: 9 },
+  moon: { kind: 'moon', tones: ['#4b4958', '#7a7785', '#a6a2a9', '#dcd8d4'], seed: 5 },
+  mars: { kind: 'rock', tones: ['#5c2620', '#9c4a30', '#cf7c4c', '#f0c8a0'], air: '#ff9a6a', seed: 6 },
+  jupiter: { kind: 'gas', tones: ['#7c3b30', '#bd7850', '#e2b98c', '#fbeed8'], air: '#e8a878', seed: 9 },
+  saturn: { kind: 'gas', tones: ['#94714f', '#c39e6e', '#e2c795', '#f8ebca'], air: '#d8b080', seed: 12 },
+  forge: { kind: 'rock', tones: ['#2a2040', '#4e4068', '#786892', '#b0a0c0'], air: '#7a4ac8', seed: 3 },
+  kharis: { kind: 'ice', tones: ['#a8604a', '#d69a70', '#f0cc9c', '#fff4dc'], air: '#ffc890', seed: 14 },
+} satisfies Record<string, World>;
 
 /** Airbrush: big soft clouds laid over each other, the way the old backgrounds were painted. */
 export function clouds(c: Ctx, w: number, h: number, colors: string[], n: number, seed: number, a = 0.22, flat = 0.55, y0 = 0, y1 = 1): void {
@@ -40,61 +54,6 @@ export function wash(c: Ctx, w: number, h: number, stops: string[]): void {
   c.fillRect(0, 0, w, h);
 }
 
-export function planet(c: Ctx, x: number, y: number, r: number, base: string, o: { bands?: string[]; ice?: boolean; craters?: number; light?: number; halo?: string; seed?: number } = {}): void {
-  const { light = -2.4, seed = 5 } = o;
-  const rnd = pen(seed);
-  if (o.halo) glow(c, x, y, r * 1.35, o.halo, 0.75);
-  c.save();
-  c.beginPath();
-  c.arc(x, y, r, 0, TAU);
-  c.fillStyle = base;
-  c.fill();
-  c.clip();
-  if (o.bands) {
-    let q = -r;
-    while (q < r) {
-      const h = r * (0.05 + rnd() * 0.16);
-      c.fillStyle = alpha(o.bands[Math.floor(rnd() * o.bands.length)]!, 0.75);
-      c.beginPath();
-      c.moveTo(x - r, y + q);
-      for (let i = 0; i <= 12; i++) c.lineTo(x - r + (i / 12) * r * 2, y + q + Math.sin(i * 1.3 + q) * r * 0.018 + Math.sin((i / 12) * Math.PI) * r * 0.05);
-      for (let i = 12; i >= 0; i--) c.lineTo(x - r + (i / 12) * r * 2, y + q + h + Math.sin(i * 1.7 + q) * r * 0.018 + Math.sin((i / 12) * Math.PI) * r * 0.05);
-      c.fill();
-      q += h * (1 + rnd() * 0.7);
-    }
-  }
-  if (o.ice) {
-    for (let i = 0; i < 26; i++) {
-      const [px, py, q] = [x + (rnd() - 0.5) * r * 2, y + (rnd() - 0.5) * r * 2, r * (0.08 + rnd() * 0.3)];
-      c.fillStyle = `rgba(${rnd() < 0.5 ? '255,255,255' : '120,150,190'},.3)`;
-      c.beginPath();
-      c.ellipse(px, py, q, q * 0.45, rnd(), 0, TAU);
-      c.fill();
-    }
-  }
-  for (let i = 0; i < (o.craters ?? 0); i++) {
-    const [px, py, q] = [x + (rnd() - 0.5) * r * 1.8, y + (rnd() - 0.5) * r * 1.8, r * (0.03 + rnd() ** 3 * 0.18)];
-    c.beginPath();
-    c.arc(px, py, q, 0, TAU);
-    c.fillStyle = 'rgba(20,14,50,.24)';
-    c.fill();
-    c.beginPath();
-    c.arc(px, py, q, light + 1.8, light + 4.4);
-    c.lineWidth = Math.max(1, q * 0.14);
-    c.strokeStyle = 'rgba(255,250,235,.45)';
-    c.stroke();
-  }
-  // Night side
-  const g = c.createRadialGradient(x + Math.cos(light) * r * 0.55, y + Math.sin(light) * r * 0.55, r * 0.15, x + Math.cos(light) * r * 0.3, y + Math.sin(light) * r * 0.3, r * 1.45);
-  g.addColorStop(0, 'rgba(255,248,225,.35)');
-  g.addColorStop(0.38, 'rgba(255,248,225,0)');
-  g.addColorStop(0.62, 'rgba(12,6,40,.5)');
-  g.addColorStop(1, 'rgba(6,3,22,.94)');
-  c.fillStyle = g;
-  c.fillRect(x - r, y - r, r * 2, r * 2);
-  c.restore();
-}
-
 /** Spiral galaxy, seen at a slant. */
 export function galaxy(c: Ctx, x: number, y: number, r: number, tilt: number, colors: [string, string], seed = 3): void {
   const rnd = pen(seed);
@@ -122,24 +81,20 @@ export function drawSky(c: Ctx, w: number, h: number, theme: Theme): void {
     case 'luna':
       wash(c, w, h, ['#060716', '#0d1030', '#1a1740']);
       stars(c, w, h, 520, 4);
-      planet(c, w * 0.8, h * 0.26, h * 0.13, '#a9bfd4', { ice: true, halo: '#7fb0ff' });
-      planet(c, w * 0.3, h * 1.5, h * 0.92, '#b9b2b8', { craters: 60, light: -1.2 });
+      glow(c, w * 0.8, h * 0.26, h * 0.26, '#4a80d8', 0.35);
+      world(c, w * 0.8, h * 0.26, h * 0.14, { ...WORLDS.earth, light: -2.5, full: 0.35, dim: 0.74 });
+      world(c, w * 0.3, h * 1.5, h * 0.92, { ...WORLDS.moon, light: -2.2, full: 0.3, detail: 1.7, dim: 0.58 });
+      break;
+    case 'rings':
+      saturnSky(c, w, h, { x: w * 0.7, y: h * 0.2, r: h * 0.3, tilt: -0.3, open: 0.24, dim: 0.8 });
       break;
     case 'storm':
-      wash(c, w, h, ['#1a0f2c', '#6a2f3c', '#c8763e', '#7a3440']);
-      clouds(c, w, h, ['#ffcf8a', '#e08a4e', '#8a3a4a', '#ffe8c0'], 80, 8, 0.3, 0.16);
-      clouds(c, w, h, ['#3a1a3a', '#5a2438'], 30, 12, 0.4, 0.14);
-      c.save();
-      c.translate(w * 0.72, h * 0.6);
-      c.scale(1, 0.42);
-      for (let i = 9; i > 0; i--) {
-        c.beginPath();
-        c.arc(0, 0, i * w * 0.022, i, i + 5.2);
-        c.lineWidth = w * 0.013;
-        c.strokeStyle = alpha(i % 2 ? '#d8543a' : '#ffc08a', 0.5);
-        c.stroke();
-      }
-      c.restore();
+      // Low over the cloud tops, with the curve of the planet and two of its moons above
+      wash(c, w, h, ['#07050f', '#1a0f24', '#2a1626']);
+      stars(c, w, h, 300, 8);
+      world(c, w * 0.42, h * 1.62, h * 1.42, { ...WORLDS.jupiter, tones: ['#5c2a2a', '#9a5a40', '#c4926a', '#e8d0ac'], light: -2.2, full: 0.55, detail: 1.5, dim: 0.66 });
+      world(c, w * 0.83, h * 0.15, h * 0.055, { ...WORLDS.kharis, air: undefined, light: -2.2, seed: 21 });
+      world(c, w * 0.13, h * 0.1, h * 0.022, { ...WORLDS.moon, light: -2.2, seed: 8 });
       break;
     case 'nebula':
       wash(c, w, h, ['#0c0828', '#2a1250', '#160a38']);

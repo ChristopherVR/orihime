@@ -41,7 +41,9 @@ test('bosses are beatable but not free, alone and together', () => {
     const cadet = rate(f, SOLO, 0.6, 0);
     const legend = rate(f, SOLO, 0.92, 3);
     rows.push(`${f[2].padEnd(10)} solo88 ${show(good)} | solo60 ${show(mid)} | duo75 ${show(duo)} | cadet60 ${show(cadet)} | legend92 ${show(legend)}`);
-    if (cadet.win < 0.5 || duo.win < 0.12 || (mid.win > 0.95 && good.win > 0.95) || legend.win > 0.6) bad.push(f[2]);
+    // At Saturn nobody can win; what is measured is whether they last.
+    const last = !!STAGES[f[0]].rooms[f[1]]!.siege;
+    if (last ? cadet.win < 0.8 || mid.win < 0.4 : cadet.win < 0.5 || duo.win < 0.12 || (mid.win > 0.95 && good.win > 0.95) || legend.win > 0.6) bad.push(f[2]);
   }
   console.log(rows.join('\n'));
   expect(bad).toEqual([]);

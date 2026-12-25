@@ -17,7 +17,7 @@ export class Studio {
     const { gl } = this;
     const scene = new THREE.Scene();
     const lights = new Lights(260);
-    lights.set('#fff2dc', 1.9, '#a8b8ff', '#6a4a7a', 1.25, [-0.35, 0.8, 0.9]);
+    lights.set('#fff2dc', 1.9, '#c8bfe8', '#96606e', 1.25, [-0.75, 0.7, 0.8]);
     // A photographer's flash: hair must not throw bars across the face.
     lights.sun.castShadow = false;
     scene.add(lights.root, what);
@@ -68,12 +68,29 @@ export class Studio {
     const f = person(id);
     this.settle(f);
     f.setMood(mood);
-    f.root.rotation.y = -1.12;
-    const low = id === 'pip' ? 0.72 : 1;
-    const lift = castOf(id).look.style === 'curls' ? 3 : 0;
-    c = this.shoot(f.root, 300, 300, [0, 116 * low + lift, 260], [0, 108 * low + lift, 0], id === 'pip' ? 15 : 17.5);
+    f.root.rotation.y = -1.24;
+    const pip = id === 'pip';
+    c = this.shoot(f.root, 420, 420, [0, pip ? 88 : 115, 300], [0, pip ? 80 : 110.8, 0], pip ? 12 : 8.3);
     f.dispose();
     this.shots.set(key, c);
+    return c;
+  }
+  /** A pilot's eyes under a raised visor, lit from below by the panel: a wide strip for the battle cut-ins. */
+  pilot(id: CastId, w: number, h: number): HTMLCanvasElement {
+    const f = person(id, { outfit: 'void', helmet: true, cape: undefined });
+    this.settle(f);
+    f.setMood('angry');
+    f.root.rotation.y = -1.22;
+    const c = this.shoot(f.root, w, h, [0, 114.6, 300], [4, 114.4, 0], 3.7);
+    f.dispose();
+    const g = c.getContext('2d')!;
+    g.globalCompositeOperation = 'source-atop';
+    const light = g.createLinearGradient(0, 0, w * 0.2, h);
+    light.addColorStop(0, 'rgba(8,16,70,.5)');
+    light.addColorStop(0.55, 'rgba(10,50,110,.12)');
+    light.addColorStop(1, 'rgba(60,230,190,.2)');
+    g.fillStyle = light;
+    g.fillRect(0, 0, w, h);
     return c;
   }
   full(f: Figure3, w: number, h: number, turn = -1): HTMLCanvasElement {

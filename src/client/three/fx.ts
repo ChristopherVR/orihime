@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { glowTexture } from './toon.ts';
 
-const KIND = { fan: 0, ring: 1, pool: 2, lane: 3, marker: 4, slash: 5, dial: 6 } as const;
+const KIND = { fan: 0, ring: 1, pool: 2, lane: 3, marker: 4, slash: 5, dial: 6, bracket: 7, corners: 8 } as const;
 export type DecalKind = keyof typeof KIND;
 export interface DecalOpts {
   x: number;
@@ -62,6 +62,14 @@ const FRAG = /* glsl */ `
       float tear = 0.5 + 0.5 * sin(r * 0.21 + u * 4.0);
       alpha = on * step(inner, r) * step(r, uR) * step(tear * 0.5 * (1.0 - u) + uK * 0.35, u + 0.08);
       col = mix(uColor, vec3(2.2), smoothstep(0.35, 0.95, (r - inner) / max(1.0, uR - inner)));
+    } else if (uKind == 7) {
+      // Gunsight arcs to either side, and a tick where the guns point
+      float s = abs(sin(a));
+      alpha = band(r - uR, 1.3) * step(0.72, s) + 0.55 * band(r - uR + 9.0, 0.6) * step(0.84, s);
+      alpha = max(alpha, step(uR + 4.0, vP.x) * step(abs(vP.y) * 1.7, uR + 21.0 - vP.x));
+    } else if (uKind == 8) {
+      vec2 q = abs(vP);
+      alpha = band(max(q.x, q.y) - uR, 1.6) * step(uR * 0.52, min(q.x, q.y));
     } else {
       float turn = fract(0.25 - a / 6.2831853);
       alpha = max(0.25, step(turn, uK)) * band(r - uR, 6.0);
@@ -175,7 +183,7 @@ export class Effects {
 
   decal(kind: DecalKind, o: DecalOpts): THREE.Mesh {
     const m = this.decals.next();
-    const size = kind === 'lane' ? (o.len ?? 0) * 2 : (o.r + (kind === 'marker' ? 30 : kind === 'ring' || kind === 'dial' ? 12 : o.r * 0.12)) * 2;
+    const size = kind === 'lane' ? (o.len ?? 0) * 2 : (o.r + (kind === 'marker' || kind === 'bracket' ? 30 : kind === 'ring' || kind === 'dial' ? 12 : o.r * 0.12)) * 2;
     m.position.set(o.x, o.y ?? 1.5, o.z);
     m.rotation.set(0, -(o.a ?? 0), 0);
     m.scale.set(size, 1, kind === 'lane' ? o.r * 2.1 : size);
@@ -239,7 +247,7 @@ export class Effects {
     }
     const c = document.createElement('canvas');
     const g = c.getContext('2d')!;
-    const font = '700 72px Oswald, sans-serif';
+    const font = "700 80px 'Saira Extra Condensed', sans-serif";
     g.font = font;
     c.width = Math.ceil(g.measureText(text).width) + 32;
     c.height = 104;
@@ -288,13 +296,13 @@ export class Effects {
     this.flash.color.set(color);
     this.flash.intensity = k * 900;
   }
-  spark(kind: 'dot' | 'star' | 'smoke' | 'streak' | 'ring', x: number, y: number, z: number, o: SparkOpts = {}): void {
+  spark(kind: 'dot' | 'star' | 'smoke' | 'streak' | 'ring' | 'lens', x: number, y: number, z: number, o: SparkOpts = {}): void {
     const n = o.n ?? 1;
     for (let i = 0; i < n; i++) {
       if (this.sparks.length > 420) return;
       const add = kind !== 'smoke';
       const sprite = this.idle.get(kind)?.pop() ?? new THREE.Sprite(new THREE.SpriteMaterial({
-        map: glowTexture(kind === 'streak' ? 'beam' : kind), transparent: true, depthWrite: false, fog: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending,
+        map: glowTexture(kind === 'streak' ? 'beam' : kind === 'lens' ? 'streak' : kind), transparent: true, depthWrite: false, fog: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending,
       }));
       sprite.userData.kind = kind;
       const m = sprite.material as THREE.SpriteMaterial;
@@ -310,7 +318,7 @@ export class Effects {
       sprite.visible = false;
       this.root.add(sprite);
       const from = (o.size ?? 20) * (n > 1 ? 0.6 + Math.random() * 0.7 : 1);
-      this.sparks.push({ sprite, v, t: 0, life: (o.life ?? 0.3) * (n > 1 ? 0.7 + Math.random() * 0.6 : 1), from, to: from * (o.to ?? 0.2), wide: kind === 'streak' ? 0.1 : 1, pull: o.pull ?? 0, drag: o.drag ?? 3, alpha: o.alpha ?? 1, delay: (o.delay ?? 0) * Math.random() });
+      this.sparks.push({ sprite, v, t: 0, life: (o.life ?? 0.3) * (n > 1 ? 0.7 + Math.random() * 0.6 : 1), from, to: from * (o.to ?? 0.2), wide: kind === 'streak' ? 0.1 : kind === 'lens' ? 0.2 : 1, pull: o.pull ?? 0, drag: o.drag ?? 3, alpha: o.alpha ?? 1, delay: (o.delay ?? 0) * Math.random() });
     }
   }
 

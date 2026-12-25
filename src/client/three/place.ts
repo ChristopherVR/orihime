@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { STAGES, type Theme } from '../../sim/stages.ts';
+import { STONE, iceField, type Stone } from './stone.ts';
+import { ground, hasLand, landmarks, landscape } from './land.ts';
+import { STAGES, type StageId, type Theme } from '../../sim/stages.ts';
 import type { StageState } from '../../sim/types.ts';
 import { envOf, inside, type Shape } from '../../sim/zone.ts';
 import { floorTexture, styleOf } from '../art/floors.ts';
@@ -28,8 +30,8 @@ interface Mood {
   base?: { color: string; glow?: number; y: number };
 }
 const MOODS: Record<Theme, Mood> = {
-  ice: { sun: ['#ffe6d0', 1.75], sky: '#8fb4ff', ground: '#3a4a8a', fill: 1.25, dir: [-0.8, 0.95, 0.35], fog: ['#6f8fc4', 1900, 4300], rim: '#bfe0ff', shade: '#1a3a8a', warm: '#ffd8b8', wall: 96, ragged: 0.7, base: { color: '#5f86b8', y: -130 } },
-  mars: { sun: ['#ffd0a0', 2], sky: '#d08aa8', ground: '#5a2450', fill: 1.1, dir: [-0.9, 0.8, 0.3], fog: ['#b85a4a', 1900, 4300], rim: '#ffb88a', shade: '#5a1a5a', warm: '#ffc890', wall: 110, ragged: 0.8, base: { color: '#8a3a38', y: -150 } },
+  ice: { sun: ['#ffe6d0', 1.75], sky: '#8fb4ff', ground: '#3a4a8a', fill: 1.25, dir: [-0.8, 0.95, 0.35], fog: ['#6f8fc4', 1900, 4300], rim: '#bfe0ff', shade: '#1a3a8a', warm: '#ffd8b8', wall: 60, ragged: 0.8, base: { color: '#5f86b8', y: -130 } },
+  mars: { sun: ['#ffd0a0', 2], sky: '#d08aa8', ground: '#5a2450', fill: 1.1, dir: [-0.9, 0.8, 0.3], fog: ['#b85a4a', 1900, 4300], rim: '#ffb88a', shade: '#5a1a5a', warm: '#ffc890', wall: 74, ragged: 0.85, base: { color: '#8a3a38', y: -150 } },
   forge: { sun: ['#c8a8ff', 1.35], sky: '#7a5ac8', ground: '#6a2438', fill: 1.15, dir: [-0.5, 1, 0.45], fog: ['#2a1048', 1500, 3600], rim: '#ff8a4a', shade: '#3a0a6a', warm: '#ff9a5a', wall: 150, ragged: 0.16, base: { color: '#ff5a1e', glow: 0.85, y: -260 } },
   glass: { sun: ['#fff0c8', 1.95], sky: '#b8a0f0', ground: '#7a4a8a', fill: 1.25, dir: [-0.7, 0.9, 0.5], fog: ['#c890b8', 1900, 4500], rim: '#fff0c0', shade: '#5a2a8a', warm: '#ffe0b0', wall: 90, ragged: 0.9, base: { color: '#d8b0a8', y: -120 } },
   box: { sun: ['#ffe0a0', 1.9], sky: '#c87a8a', ground: '#5a1a3a', fill: 1.05, dir: [-0.5, 1, 0.6], fog: ['#4a1a28', 1600, 3800], rim: '#ffd890', shade: '#5a0a3a', warm: '#ffd890', wall: 190, ragged: 0.04, base: { color: '#5a2432', y: -200 } },
@@ -40,8 +42,10 @@ const MOODS: Record<Theme, Mood> = {
   nebula: { sun: ['#ffd0f8', 1.9], sky: '#a07aff', ground: '#2a1a8a', fill: 1.3, dir: [-0.5, 0.9, 0.6], fog: ['#2a1250', 9000, 9900], rim: '#ff9ae8', shade: '#3a0a8a', warm: '#ffc8f0', wall: 0, ragged: 0 },
   rim: { sun: ['#dce4ff', 2], sky: '#6a7ac8', ground: '#2a1a4a', fill: 1, dir: [-0.6, 0.8, 0.6], fog: ['#02020a', 9000, 9900], rim: '#ffd8a0', shade: '#0a0a4a', warm: '#ffe0b0', wall: 0, ragged: 0 },
   reef: { sun: ['#d8ffe0', 1.8], sky: '#6ac8b8', ground: '#0a3a4a', fill: 1.1, dir: [0.5, 0.8, 0.4], fog: ['#0a2a34', 9000, 9900], rim: '#a8ffd8', shade: '#04304a', warm: '#e0ffd0', wall: 0, ragged: 0 },
+  rings: { sun: ['#ffe4b8', 2.1], sky: '#8a96d8', ground: '#3a2446', fill: 1.05, dir: [-0.6, 0.8, 0.55], fog: ['#0b0f22', 9000, 9900], rim: '#ffd8a0', shade: '#14124a', warm: '#ffd8a0', wall: 0, ragged: 0 },
   comet: { sun: ['#fff4d0', 2], sky: '#8fd8ff', ground: '#2a5a9a', fill: 1.3, dir: [-0.4, 0.9, 0.6], fog: ['#1c3a66', 9000, 9900], rim: '#fff0b0', shade: '#0a3a7a', warm: '#fff0c0', wall: 0, ragged: 0 },
 };
+const ROCKS: Partial<Record<Theme, Stone>> = { rings: STONE.ice, storm: STONE.storm, rim: STONE.rim, reef: STONE.reef };
 export const moodOf = (t: Theme) => MOODS[t];
 
 const skies = new Map<Theme, THREE.CanvasTexture>();
@@ -90,6 +94,7 @@ export class Place {
   private fixed = new THREE.Group();
   private pieces: Piece[] = [];
   private key = '';
+  private land: { stage: StageId; mesh: THREE.Mesh; marks: THREE.Group; at: (x: number, y: number) => number } | null = null;
   private readonly stars: THREE.Points[] = [];
   private readonly motes: THREE.Points;
   private sky: THREE.CanvasTexture | null = null;
@@ -151,16 +156,28 @@ export class Place {
     stage.props.forEach((p, i) => {
       // Furniture waits for its floor.
       if (!space && !env.floor.some((f) => inside(f, p.x, p.y, 0))) return;
-      const q = prop(p.kind, p.r || 26, i);
+      const q = prop(p.kind, p.r || 26, i, ROCKS[stage.theme]);
       q.root.position.set(p.x, 0, p.y);
       this.fixed.add(q.root);
       this.pieces.push(q);
     });
+    if (stage.theme === 'rings') this.ice(stage.floor.map((f) => f.shape));
     if (space) return this.buoys(env.floor);
     this.floor(stage.theme, env.floor);
     this.walls(stage.theme, env.floor, m);
-    this.outskirts(stage.theme, stage.floor.map((f) => f.shape), m);
+    this.outskirts(stage.theme, stage.floor.map((f) => f.shape), m, s.stage);
     if (stage.mode === 'hub') this.dressShip();
+  }
+
+  /** The ring itself: a drift of ice under the whole mission, crowding in past the marker lights. */
+  private ice(all: Shape[]): void {
+    const over = (x: number, z: number, gap: number) => all.some((s) => inside(s, x, z, -gap));
+    const deep = iceField(6500, [15600, 720, 4600], [-2100, -500, -100], 11, { seed: 4, big: 0.03, far: [1300, 2300] });
+    const banks = iceField(1100, [15600, 240, 4200], [-2100, -70, -100], 20, { seed: 9, big: 0.06, far: [1500, 2600], keep: (x, _y, z, r) => !over(x, z, 90 + r) });
+    for (const f of [deep, banks]) {
+      this.fixed.add(f.root);
+      this.pieces.push({ root: f.root, tick: f.tick });
+    }
   }
 
   /** In space the edge of the map is a line of marker lights. */
@@ -213,7 +230,13 @@ export class Place {
       const thick = rough ? 50 + d() * 44 : 26;
       const turn = -Math.atan2(e.ny, e.nx) + PI / 2 + (rough ? (d() - 0.5) * 0.5 : 0);
       const at: [number, number, number] = [e.x + e.nx * thick * 0.42, (h - deep) / 2, e.y + e.ny * thick * 0.42];
-      if (rough) kit.add(chipped(Math.floor(d() * 6)), shade(st.wall, (d() - 0.5) * 0.16), { at, rot: [0, turn, 0], s: [step * 1.34, h + deep, thick] });
+      if (rough && hasLand(theme)) {
+        // The land does the enclosing here; boulders have only come to rest along its foot
+        if (d() < (front ? 0.7 : 0.42)) return;
+        const big = d() ** 2;
+        const [w, up] = [34 + big * 120, front ? 18 + big * 34 : 30 + big * m.wall * 2.2];
+        kit.add(chipped(Math.floor(d() * 6)), shade(st.wall, (d() - 0.4) * 0.2), { at: [e.x + e.nx * (w * 0.4 + d() * 20), up * 0.3, e.y + e.ny * (w * 0.4 + d() * 20)], rot: [(d() - 0.5) * 0.5, d() * 6, (d() - 0.5) * 0.5], s: [w, up * 1.5, w * (0.6 + d() * 0.4)] });
+      } else if (rough) kit.add(chipped(Math.floor(d() * 6)), shade(st.wall, (d() - 0.5) * 0.16), { at, rot: [0, turn, 0], s: [step * 1.34, h + deep, thick] });
       else {
         kit.box(step * 1.02, h + deep, thick, i % 2 ? st.wall : shade(st.wall, -0.1), { at, rot: [0, turn, 0], r: 0 });
         // A lip along the top, so machine-made walls read as built.
@@ -263,13 +286,25 @@ export class Place {
   }
 
   /** The world beyond the edge, so the path feels like a place and not a tray. */
-  private outskirts(theme: Theme, all: Shape[], m: Mood): void {
+  private outskirts(theme: Theme, all: Shape[], m: Mood, stage: StageId): void {
+    if (hasLand(theme)) {
+      // The country itself never changes while a mission lasts; only the first build of it is slow.
+      if (this.land?.stage !== stage) {
+        this.land?.mesh.geometry.dispose();
+        const at = landscape(theme, all);
+        const mesh = ground(theme, all, at);
+        mesh.userData.own = false;
+        this.land = { stage, mesh, marks: landmarks(stage, at), at };
+      }
+      this.fixed.add(this.land.mesh, this.land.marks);
+    }
     const box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
     for (const s of all) {
       const [x0, y0, x1, y1] = s.kind === 'rect' ? [s.x0, s.y0, s.x1, s.y1] : [s.x - s.r, s.y - s.r, s.x + s.r, s.y + s.r];
       Object.assign(box, { x0: Math.min(box.x0, x0), y0: Math.min(box.y0, y0), x1: Math.max(box.x1, x1), y1: Math.max(box.y1, y1) });
     }
-    if (m.base) {
+    const land = hasLand(theme) ? this.land : null;
+    if (m.base && !land) {
       const g = new THREE.PlaneGeometry(box.x1 - box.x0 + 7000, box.y1 - box.y0 + 7000, 60, 60).rotateX(-PI / 2);
       const p = g.getAttribute('position');
       const d = dice(6);
@@ -299,11 +334,11 @@ export class Place {
         if (gap < 760 && y > py && abs(x - px) < 200) south = true;
         near = Math.min(near, gap);
       }
-      if (near < 130) continue;
+      if (near < (land ? 420 : 130) || (land && south)) continue;
       const i = Math.floor(d() * kinds.length);
       const g = part(skin, `beyond:${theme}:${i}`, kinds[i]!);
       const size = 0.7 + d() * 0.9;
-      g.position.set(x, south ? -190 - 130 * size : (m.base?.y ?? -200) + 10, y);
+      g.position.set(x, land ? land.at(x, y) - 24 : south ? -190 - 130 * size : (m.base?.y ?? -200) + 10, y);
       g.scale.setScalar(size);
       g.rotation.y = d() * PI * 2;
       this.fixed.add(g);

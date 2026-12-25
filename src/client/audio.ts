@@ -42,7 +42,9 @@ export function startAudio(): void {
 }
 export function setVolumes(v: Partial<Volumes>): void {
   Object.assign(volumes, v);
-  localStorage.setItem(KEY, JSON.stringify(volumes));
+  try {
+    localStorage.setItem(KEY, JSON.stringify(volumes));
+  } catch { /* no storage here: the setting lasts until the page closes */ }
   if (ctx) for (const k of Object.keys(bus) as (keyof Volumes)[]) bus[k].gain.setTargetAtTime(volumes[k] ** 1.5, ctx.currentTime, 0.05);
 }
 let quiet = false;
@@ -52,10 +54,30 @@ export function toggleMute(): boolean {
   return quiet;
 }
 
+const file = (name: string): Promise<ArrayBuffer> => fetch(`${import.meta.env.BASE_URL}audio/${name}`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(name))));
+/** The phone build keeps its sounds in a few big files: path to [file, from, to]. See `scripts/phone.ts`. */
+type Packs = Record<string, [string, number, number]>;
+let index: Promise<Packs> | null = null;
+const packs = new Map<string, Promise<ArrayBuffer>>();
+async function packed(path: string): Promise<ArrayBuffer> {
+  const at = (await (index ??= file('index.json').then((d) => JSON.parse(new TextDecoder().decode(d)) as Packs)))[path];
+  if (!at) throw new Error(path);
+  const [name, from, to] = at;
+  // Songs are big and decoded once, so only the packs of short sounds are held on to.
+  let pack = packs.get(name);
+  if (!pack) {
+    pack = file(name);
+    if (!path.startsWith('music/')) packs.set(name, pack);
+    pack.catch(() => packs.delete(name));
+  }
+  return (await pack).slice(from, to);
+}
+const bytes = import.meta.env.MODE === 'phone' ? packed : (path: string) => file(`${path}.ogg`);
+
 function load(path: string): Promise<AudioBuffer | null> {
   let b = buffers.get(path);
   if (!b) {
-    b = fetch(`/audio/${path}.ogg`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(path)))).then((d) => ctx!.decodeAudioData(d)).catch(() => null);
+    b = bytes(path).then((d) => ctx!.decodeAudioData(d)).catch(() => null);
     buffers.set(path, b);
   }
   return b;
@@ -96,7 +118,8 @@ export function music(id: TrackId | null): void {
 
 let speech: AudioBufferSourceNode | null = null;
 export function hush(): void {
-  speech?.stop();
+  // A line that is still loading has no recording yet, and stopping it would throw.
+  if (speech?.buffer) speech.stop();
   speech = null;
   if (ctx) duck.gain.setTargetAtTime(1, ctx.currentTime, 0.3);
 }
@@ -133,6 +156,27 @@ export function sfx(name: string, gain = 1, pan = 0, gap = 45): void {
     src.start();
   });
 }
+/** One long effect at its true pitch. Returns what fades it out, for when the moment is cut short. */
+export function cue(name: string, gain = 1): () => void {
+  if (!ctx) return () => {};
+  const level = new GainNode(ctx, { gain });
+  const src = new AudioBufferSourceNode(ctx);
+  const asked = ctx.currentTime;
+  let over = false;
+  src.connect(level).connect(bus.effects);
+  void load(`sfx/${name}`).then((buffer) => {
+    if (!buffer || over) return;
+    src.buffer = buffer;
+    // If it had to be fetched, come in where it should be by now.
+    src.start(0, Math.min(buffer.duration, ctx!.currentTime - asked));
+  });
+  return () => {
+    if (over) return;
+    over = true;
+    level.gain.setTargetAtTime(0, ctx!.currentTime, 0.12);
+    if (src.buffer) src.stop(ctx!.currentTime + 0.8);
+  };
+}
 /** Looping bed such as wind or engines; call every frame with the level wanted. */
 export function bed(name: string, level: number): void {
   if (!ctx) return;
@@ -162,6 +206,7 @@ export function playEvent(e: GameEvent, where: (x: number) => number, gunOf: (wh
       if (!e.who) return sfx(e.kind === 'shell' || e.kind === 'torpedo' ? 'missile' : 'enemy_bolt', 0.35, at, 70);
       return sfx(e.kind === 'shell' ? 'shell' : e.kind === 'missile' ? 'missile' : `shoot_${gunOf(e.who)}`, 0.5, at);
     case 'boom': return sfx(e.r > 130 ? 'boom_big' : 'boom_small', 0.85, at, 90);
+    case 'flak': return sfx('shoot_pistol', 0.16, at, 90);
     case 'parry': return sfx('parry', 1, at);
     case 'evade': case 'dodge': return sfx('dodge', 0.5, at);
     case 'heal': return sfx('heal', 0.8, at);

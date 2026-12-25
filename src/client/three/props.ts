@@ -1,9 +1,11 @@
+import { STONE, type Stone } from './stone.ts';
 import * as THREE from 'three';
 import type { ShotKind } from '../../sim/types.ts';
+import { tracer } from './blasts.ts';
 import { rock, wreck } from './ships.ts';
-import { Plume, Skin, dice, glowSprite, part, shade, type Kit } from './toon.ts';
+import { Plume, Skin, dice, glowSprite, glowTexture, part, shade, type Kit } from './toon.ts';
 
-const { PI, sin, cos, abs } = Math;
+const { PI, sin, cos, abs, max } = Math;
 const shared = new Skin();
 const still = (key: string, build: (k: Kit) => void) => part(shared, key, build);
 
@@ -14,7 +16,7 @@ export interface Piece {
 }
 
 /** Furniture. `r` is its solid radius, so what you see is what you bump into. */
-export function prop(kind: string, r: number, seed: number): Piece {
+export function prop(kind: string, r: number, seed: number, stone: Stone = STONE.luna): Piece {
   const root = new THREE.Group();
   const key = `${kind}:${r}:${seed % 3}`;
   const make = (b: (k: Kit) => void) => root.add(still(key, b));
@@ -103,14 +105,14 @@ export function prop(kind: string, r: number, seed: number): Piece {
     case 'button':
       make((k) => { const col = seed % 2 ? '#e8c04a' : '#4a9ac8'; k.lathe([[0, 0], [r, 0], [r * 1.05, 10], [r, 22], [r * 0.76, 26], [r * 0.7, 18], [0, 18]], col, { n: 36, gloss: 0.8 }); for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) k.tube(r * 0.12, r * 0.12, 3, '#2a1a28', { at: [x * r * 0.24, 19, z * r * 0.24], bare: true }); });
       break;
-    case 'rock': root.add(rock(seed, r)); break;
+    case 'rock': root.add(rock(seed, r, false, { stone })); break;
     case 'wreck': root.add(wreck(seed)); break;
     default: make((k) => k.ball(r, r * 0.8, r, '#6a6078', { at: [0, r * 0.5, 0] }));
   }
   return { root };
 }
 
-export type Thing = 'beacon' | 'chest' | 'chestOpen' | 'grave' | 'heal' | 'exit' | 'secretExit' | 'crackWall' | 'bench' | 'helm' | 'dj' | 'signal' | 'trials';
+export type Thing = 'beacon' | 'chest' | 'chestOpen' | 'grave' | 'heal' | 'exit' | 'secretExit' | 'crackWall' | 'bench' | 'helm' | 'dj' | 'signal' | 'trials' | 'buoy';
 /** Things you use. All of them move or glow, so they read as useful from across the room. */
 export function thing(kind: Thing, tier = 0): Piece {
   const root = new THREE.Group();
@@ -127,6 +129,26 @@ export function thing(kind: Thing, tier = 0): Piece {
       const halo = glowSprite('#ffb84a', 300, 0.75).translateY(122);
       root.add(halo);
       return { root, tick: (t) => { flame.rotation.y = t * 3; flame.scale.set(1, 1 + sin(t * 9) * 0.05, 1); halo.scale.setScalar(280 + sin(t * 3) * 36); } };
+    }
+    case 'buoy': {
+      // Navigation buoy: a lamp in a gold cage, a spindle hung below it, solar wings and a slow gyro ring
+      add('buoy', (k) => {
+        k.lathe([[0, -74], [3, -70], [5, -40], [13, -30], [17, -14], [17, 8], [11, 16], [0, 17]], '#8b96ab', { gloss: 0.5, n: 20 });
+        k.lathe([[17.6, -9], [17.6, -4]], '#e8b84a', { n: 20 }).lathe([[17.6, 1], [17.6, 3]], '#e8b84a', { n: 20 });
+        for (const a of [0, 1, 2, 3, 4]) k.limb([cos(a * 1.257) * 11, 15, sin(a * 1.257) * 11], [cos(a * 1.257) * 7, 48, sin(a * 1.257) * 7], 1.1, 0.9, '#e8b84a');
+        k.lathe([[9, 47], [8, 51], [2, 55], [0.6, 82], [0, 82]], '#e8b84a', { gloss: 0.8, n: 16 });
+        for (const z of [-1, 1]) {
+          k.limb([0, -8, z * 16], [0, -8, z * 30], 1.6, 1.6, '#4a5268');
+          k.box(27, 1.4, 52, '#22386e', { at: [0, -8, z * 57], gloss: 0.9, r: 0.4 });
+          for (let i = 0; i < 5; i++) k.box(27.6, 1.8, 1, '#c8d0de', { at: [0, -8, z * (32 + i * 12.5)], r: 0 });
+        }
+      });
+      const ring = add('buoyring', (k) => { k.torus(46, 1.8, '#c8d0de', { gloss: 0.7, n: 60 }); for (let i = 0; i < 12; i++) k.box(3, 3, 3, '#ffc86a', { at: [cos(i * PI / 6) * 46, sin(i * PI / 6) * 46, 0], glow: 1.6, r: 0 }); });
+      const lamp = add('buoylamp', (k) => k.ball(7, 11, 7, '#ffd890', { at: [0, 31, 0], glow: 2.2 }));
+      const halo = glowSprite('#ffb84a', 120, 0.7).translateY(31);
+      root.add(halo);
+      root.rotation.set(0.35, 0.5, 0.12);
+      return { root, tick: (t) => { ring.rotation.set(PI / 2 + sin(t * 0.7) * 0.35, 0, t * 0.5); lamp.scale.setScalar(1 + sin(t * 3) * 0.07); halo.scale.setScalar(110 + max(0, sin(t * 2.4)) ** 6 * 110); } };
     }
     case 'chest': case 'chestOpen': {
       const col = ['#5a6aa0', '#5a6aa0', '#7a4ab8', '#c8842a'][tier] ?? '#5a6aa0';
@@ -201,6 +223,27 @@ export function thing(kind: Thing, tier = 0): Piece {
 }
 
 /** Projectiles point along +x. */
+/** Gunfire between ships: long straight threads of light. `grow` lets them pay out of the muzzle. */
+export function shipShot(kind: ShotKind, pink: boolean, friendly: boolean): (Piece & { grow?: THREE.Object3D; len?: number }) | null {
+  const flame = glowTexture('flame');
+  const make = (len: number, w: number, color: string, head: number, n = 1) => {
+    const root = new THREE.Group();
+    const grow = tracer(len, w, color, flame, n);
+    root.add(grow, glowSprite(color, head, 1.1));
+    return { root, grow, len };
+  };
+  if (pink) {
+    const m = shotModel(kind, pink, friendly);
+    m.root.add(tracer(120, 5, '#ff4aa8', flame));
+    return m;
+  }
+  if (kind === 'shell') return make(300, 1.9, '#3aa8ff', 62, 3);
+  if (kind === 'slug') return friendly ? make(120, 1.7, '#4ac8ff', 34) : make(110, 2.6, '#ff7a3a', 50);
+  if (kind === 'lance') return make(300, 4.6, '#8fe6ff', 150);
+  if (kind === 'bolt') return make(170, 3.4, '#ff4a26', 66);
+  return null;
+}
+
 export function shotModel(kind: ShotKind, pink: boolean, friendly: boolean): Piece {
   const root = new THREE.Group();
   if (pink) {

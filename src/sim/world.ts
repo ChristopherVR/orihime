@@ -1,5 +1,5 @@
-import { alarm, damageEnemy, emit, free, radio, random, resolvePlayer, scale, setEnemy, stepHazard, stepPending, stepShot, isTargetable } from './combat.ts';
-import { ENEMIES, PLAYER, STEALTH, isBoss, onGround } from './data.ts';
+import { addHazard, alarm, between, damageEnemy, emit, free, radio, random, resolvePlayer, scale, setEnemy, stepHazard, stepPending, stepShot, isTargetable } from './combat.ts';
+import { BARRAGE, SHIP, SIEGE, ENEMIES, PLAYER, STEALTH, isBoss, onGround } from './data.ts';
 import { DIFFICULTIES } from './difficulty.ts';
 import { stepBoss, snareBoss } from './enemies/bosses.ts';
 import { stepGrunt } from './enemies/grunts.ts';
@@ -10,7 +10,8 @@ import {
 } from './items.ts';
 import { dist, segmentDistance } from './math.ts';
 import { createPlayer, isStanding, setState, stepPlayer } from './player.ts';
-import { ACT_END, STAGES, lightAt, unlocked, type StageId } from './stages.ts';
+import { CLEAN, FAIR, JUMP, newStitch, pull, stitchScore } from './jump.ts';
+import { ACT_END, FIRST, STAGES, lightAt, unlocked, type StageId } from './stages.ts';
 import type { SceneId } from '../story/scenes.ts';
 import { Btn, MAX_PLAYERS, type BossKind, type Campaign, type Craft, type Enemy, type EnemyKind, type Player, type PlayerInput, type Profile, type ShipPart, type Stat, type World } from './types.ts';
 import { confine, envOf, inside, type Env } from './zone.ts';
@@ -29,7 +30,7 @@ export const newCampaign = (): Campaign => ({
 
 // ---------------------------------------------------------------- setting the stage
 
-function spawnEnemy(w: World, kind: EnemyKind, x: number, y: number, room: number, elite = false): Enemy {
+export function spawnEnemy(w: World, kind: EnemyKind, x: number, y: number, room: number, elite = false): Enemy {
   const def = ENEMIES[kind];
   const s = scale(w);
   const hp = Math.round(def.hp * (def.boss || kind === 'turret' ? s.bossHp : s.hp) * (elite ? 2.2 : 1));
@@ -56,13 +57,16 @@ function spawnGroup(w: World, list: (typeof STAGES)[StageId]['roam'], room: numb
     for (let i = 0; i < n; i++) {
       const a = i * 2.4;
       const gap = ENEMIES[g.k].radius * 1.5 * Math.sqrt(i);
-      const e = spawnEnemy(w, g.k, g.x + Math.cos(a) * gap, g.y + Math.sin(a) * gap, room, !!g.elite);
+      // Fighters arrive as a flight: a V, leader first. Everything else arrives as a crowd.
+      const wingman = Math.ceil(i / 2);
+      const [ox, oy] = g.k === 'fighter' ? [wingman * 62, wingman * (i % 2 ? 74 : -74)] : [Math.cos(a) * gap, Math.sin(a) * gap];
+      const e = spawnEnemy(w, g.k, g.x + ox, g.y + oy, room, !!g.elite);
       if (STAGES[w.stage].rule === 'stealth') e.pause = 0;
       if (room < 0 || quiet) continue;
       if (boss) {
         setEnemy(e, 'wake');
         emit(w, { e: 'boss', kind: g.k as BossKind });
-        if (g.k === 'carrion') {
+        if (g.k === 'carrion' && !STAGES[w.stage].rooms[room]!.siege) {
           for (const [ox, oy] of [[-150, -52], [-40, -66], [70, -60], [-90, 56]] as const) Object.assign(spawnEnemy(w, 'turret', e.x + ox, e.y + oy, room), { parent: e.id, ox, oy });
         }
       } else {
@@ -83,6 +87,7 @@ function craftFor(w: World, p: Player): Craft {
 /** Recalculate a player's numbers after gear, stats or craft change. */
 export function refit(w: World, p: Player, heal = false): void {
   p.d = derive(p.hero, p.stats, w.bags.get(p.id)!, p.craft, w.campaign);
+  p.d.cannon = !STAGES[w.stage].vessel;
   p.hp = heal ? p.d.maxHp : Math.min(p.hp, p.d.maxHp);
   p.stamina = heal ? p.d.maxStamina : Math.min(p.stamina, p.d.maxStamina);
   if (heal) p.flasks = p.d.flasks;
@@ -124,13 +129,16 @@ function settle(w: World, p: Player): void {
 }
 
 export function loadStage(w: World, id: StageId): void {
-  Object.assign(w, { stage: id, alarm: false, done: 0, open: 0, active: -1, wave: 0, chests: 0, lamp: -1, complete: false, wipe: 0, said: [], pickups: [] });
+  Object.assign(w, { stage: id, alarm: false, siege: 0, done: 0, open: 0, active: -1, wave: 0, chests: 0, lamp: -1, complete: false, wipe: 0, said: [], pickups: [] });
   takeHelm(w);
   populate(w);
   for (const p of w.players) {
     settle(w, p);
     if (p.craft !== 'ship') p.meter = Math.min(p.meter, 50);
   }
+  // A clean stitch leaves power to spare; a sound one, half as much.
+  if (w.sewn >= FAIR) for (const p of w.players) p.meter = Math.max(p.meter, (p.craft === 'ship' ? 100 : 50) * (w.sewn >= CLEAN ? 1 : 0.5));
+  w.sewn = 0;
   const hello = STAGES[id].hello;
   if (hello) radio(w, hello);
 }
@@ -138,7 +146,7 @@ export function loadStage(w: World, id: StageId): void {
 /** Queue cinematics, then move to `next` (or carry on here if null). */
 export function playScenes(w: World, scenes: (SceneId | undefined)[], next: StageId | null): void {
   const queue = scenes.filter((s) => !!s);
-  if (queue.length) w.scene = { id: queue[0]!, t: 0, ready: [], queue: queue.slice(1), next };
+  if (queue.length) w.scene = { id: queue[0]!, t: 0, ready: [], queue: queue.slice(1), next, ...(queue[0] === 'jump' ? { stitch: newStitch() } : {}) };
   else if (next) loadStage(w, next);
 }
 
@@ -146,21 +154,26 @@ function stepScene(w: World): void {
   const s = w.scene!;
   s.t++;
   const everyone = w.players.every((p) => s.ready.includes(p.id));
-  if (!everyone && s.t < SCENE_LIMIT) return;
+  if (!everyone && s.t < (s.stitch ? JUMP.end : SCENE_LIMIT)) return;
+  if (s.stitch) w.sewn = stitchScore(s.stitch);
   if (!w.campaign.seen.includes(s.id)) w.campaign.seen.push(s.id);
   w.scene = null;
   if (s.queue.length) playScenes(w, s.queue, s.next);
   else if (s.next) loadStage(w, s.next);
 }
 
+/** Where a finished mission leads: to the next one until there is a ship, and back aboard after that. */
+const onward = (c: Campaign): StageId => (unlocked(c, 'orihime') ? 'orihime' : FIRST.find((id) => !c.done.includes(id))!);
+
 export function createWorld(seed: number, campaign: Campaign): World {
   const w: World = {
     tick: 0, rng: seed | 0, nextId: 1, campaign: clone(campaign), stage: 'harbor', done: 0, open: 0, active: -1,
-    players: [], enemies: [], shots: [], hazards: [], pickups: [], chests: 0, lamp: -1, wave: 0, alarm: false, helm: 0,
-    scene: null, complete: false, wipe: 0, said: [], bags: new Map(), dirty: new Set(), events: [],
+    players: [], enemies: [], shots: [], hazards: [], pickups: [], chests: 0, lamp: -1, wave: 0, alarm: false, siege: 0, helm: 0,
+    scene: null, complete: false, wipe: 0, sewn: 0, said: [], bags: new Map(), dirty: new Set(), events: [],
   };
-  if (unlocked(w.campaign, 'orihime')) loadStage(w, 'orihime');
-  else playScenes(w, [STAGES.harbor.intro], 'harbor');
+  const on = onward(w.campaign);
+  if (on === 'orihime') loadStage(w, on);
+  else playScenes(w, [STAGES[on].opening, STAGES[on].intro], on);
   return w;
 }
 
@@ -230,7 +243,8 @@ export type Action =
   | { a: 'helm' }
   | { a: 'home' }
   | { a: 'again' }
-  | { a: 'ready'; scene: SceneId };
+  | { a: 'ready'; scene: SceneId }
+  | { a: 'pull'; t: number };
 
 /** Returns why not, or null if it was done. The client never decides any of this. */
 export function act(w: World, pid: number, m: Action): string | null {
@@ -239,6 +253,10 @@ export function act(w: World, pid: number, m: Action): string | null {
   if (!p || !bag) return 'No such player.';
   if (m.a === 'ready') {
     if (w.scene?.id === m.scene && !w.scene.ready.includes(pid)) w.scene.ready.push(pid);
+    return null;
+  }
+  if (m.a === 'pull') {
+    pull(w, pid, m.t);
     return null;
   }
   if (w.scene) return 'Not during a scene.';
@@ -296,7 +314,7 @@ export function act(w: World, pid: number, m: Action): string | null {
     case 'travel':
       if (!hub) return 'Return to the ship first.';
       if (STAGES[m.to].mode === 'hub' || !unlocked(w.campaign, m.to)) return 'No course to there yet.';
-      playScenes(w, [STAGES[m.to].intro], m.to);
+      playScenes(w, STAGES[m.to].near ? [STAGES[m.to].intro] : [w.campaign.seen.includes('firstJump') ? undefined : 'firstJump', 'jump', STAGES[m.to].intro], m.to);
       return null;
     case 'difficulty':
       if (!hub && w.campaign.done.length) return 'Change this aboard ship.';
@@ -318,7 +336,7 @@ export function act(w: World, pid: number, m: Action): string | null {
     case 'again':
       if (!hub || !w.campaign.done.includes(ACT_END)) return 'Finish the act first.';
       w.campaign.loop++;
-      w.campaign.done = ['harbor'];
+      w.campaign.done = [...FIRST];
       emit(w, { e: 'note', text: 'The voyage begins again. It remembers you.', who: 0 });
       return null;
   }
@@ -444,9 +462,42 @@ function raise(w: World, p: Player, k: number): void {
 function startWave(w: World): void {
   const room = STAGES[w.stage].rooms[w.active]!;
   spawnGroup(w, room.waves[w.wave]!, w.active, w.wave === 0 && !!room.quiet);
+  const call = room.calls?.[w.wave];
+  if (call) radio(w, call);
+}
+
+/** Fire down the channel, and a red line to say where. */
+function stepBarrage(w: World): void {
+  const b = STAGES[w.stage].barrage;
+  if (!b || w.complete || !(w.done & (1 << b.after)) || w.tick % BARRAGE.every) return;
+  radio(w, 'saturnRun');
+  const up = w.players.filter(isStanding);
+  const p = up[Math.floor(random(w) * up.length)];
+  if (!p) return;
+  const ahead = p.y + p.vy * 0.8 + between(w, -40, 40);
+  addHazard(w, { kind: 'beam', x: Math.min(b.x, p.x + BARRAGE.back), y: ahead, a: Math.PI, r: BARRAGE.width, len: BARRAGE.len, damage: BARRAGE.damage * scale(w).damage, delay: BARRAGE.delay, life: BARRAGE.life });
 }
 
 /** Searchlights, and climbing in or out of whatever this mission is fought in. */
+function stepFlak(w: World): void {
+  const { cool, range, damage, torpedo, biggest } = SHIP.flak;
+  if (w.tick % cool) return;
+  for (const p of w.players) {
+    if (p.craft !== 'ship' || !isStanding(p) || p.state === 'charge' || p.state === 'beam') continue;
+    const near = <T extends { x: number; y: number }>(all: T[]) => all.map((o) => [o, dist(o.x, o.y, p.x, p.y)] as const).filter(([, d]) => d < range).sort((a, b) => a[1] - b[1])[0]?.[0];
+    const fish = near(w.shots.filter((b) => !b.owner && b.kind === 'torpedo' && b.life > 0));
+    const foe = fish ? undefined : near(w.enemies.filter((e) => isTargetable(e) && e.hp > 0 && !e.parent && !ENEMIES[e.kind].half && !isBoss(e.kind) && ENEMIES[e.kind].radius <= biggest));
+    const to = fish ?? foe;
+    if (!to) continue;
+    emit(w, { e: 'flak', x: p.x, y: p.y, tx: to.x, ty: to.y });
+    if (foe) foe.hp = Math.max(0, foe.hp - damage * p.d.gun);
+    else if (fish && random(w) < torpedo) {
+      fish.life = 0;
+      emit(w, { e: 'boom', x: fish.x, y: fish.y, r: 40 });
+    }
+  }
+}
+
 function stepRules(w: World): void {
   const st = STAGES[w.stage];
   for (const l of st.lights ?? []) {
@@ -476,13 +527,23 @@ function stepRooms(w: World): void {
     // Wanderers inside join the fight, so none are left behind to pester a healer afterwards.
     for (const e of w.enemies) if (e.room < 0 && inside(rooms[i]!.area, e.x, e.y, 0)) e.room = i;
     if (rooms[i]!.radio) radio(w, rooms[i]!.radio!);
+    w.siege = (rooms[i]!.siege ?? 0) * 60;
     startWave(w);
     const scene = rooms[i]!.scene;
     if (scene) playScenes(w, [scene], null);
     return;
   }
-  if (w.enemies.some((e) => e.room === w.active && e.state !== 'dead')) return;
   const room = rooms[w.active]!;
+  if (w.siege) {
+    const left = --w.siege;
+    const gone = room.siege! * 60 - left;
+    if (gone % SIEGE.every === 0 && left > SIEGE.every / 2) spawnGroup(w, [{ k: 'fighter', x: 3300, y: between(w, -600, 600), n: SIEGE.fighters }], w.active);
+    if (left === room.siege! * 30 && room.calls?.[1]) radio(w, room.calls[1]);
+    if (left) return;
+    // She has other ships to kill. This one gets away.
+    w.enemies = w.enemies.filter((e) => e.room !== w.active);
+  }
+  if (w.enemies.some((e) => e.room === w.active && e.state !== 'dead')) return;
   if (room.quiet && !w.alarm && w.wave === 0) {
     // Nobody ever knew you were there, so nobody called for help.
     w.wave = room.waves.length;
@@ -502,6 +563,7 @@ function stepRooms(w: World): void {
     const bye = STAGES[w.stage].bye;
     if (bye) radio(w, bye);
   }
+  if (room.after) playScenes(w, [room.after], null);
 }
 
 function reap(w: World): void {
@@ -558,6 +620,7 @@ function stepWipe(w: World): void {
   if (w.wipe++ === 0) emit(w, { e: 'wipe' });
   if (w.wipe < WIPE_TICKS) return;
   w.wipe = 0;
+  w.siege = 0;
   w.active = -1;
   w.wave = 0;
   // Souls tax: drop your scrap where you fell. Fall again before fetching it and the old pile is gone.
@@ -588,7 +651,8 @@ function stepExits(w: World, env: Env): void {
     const first = !c.done.includes(w.stage);
     if (first) c.done.push(w.stage);
     const last = w.stage === ACT_END;
-    return playScenes(w, [stage.outro, last ? 'crossing' : undefined], 'orihime');
+    const next = onward(c);
+    return playScenes(w, [stage.outro, last ? 'crossing' : undefined, next === 'orihime' ? undefined : STAGES[next].intro], next);
   }
 }
 
@@ -616,9 +680,11 @@ export function stepWorld(w: World, inputs: Map<number, PlayerInput[]>): void {
     stepPending(w, p);
   }
   stepRules(w);
+  stepBarrage(w);
   stepThreads(w);
+  if (env.stage.mode === 'space') stepFlak(w);
   for (const e of [...w.enemies]) if (e.state !== 'dead') (isBoss(e.kind) ? stepBoss : stepGrunt)(w, e, env);
-  w.shots = w.shots.filter((b) => stepShot(w, b));
+  w.shots = w.shots.filter((b) => b.life > 0 && stepShot(w, b));
   w.hazards = w.hazards.filter((h) => stepHazard(w, h));
   stepPickups(w);
   stepFallen(w);

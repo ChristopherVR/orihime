@@ -9,11 +9,13 @@ import { button, el } from './dom.ts';
 import { focusFirst, moveFocus, pressFocused } from './focus.ts';
 import type { Icons } from './icons.ts';
 import { padEdges, pads } from './input.ts';
-import { controlsTable, volumeSliders } from './panels.ts';
+import { controlsTable, glyph, GLYPHS, tiers, volumeSliders } from './panels.ts';
 import { forgetVoyage, loadCampaign, loadText, saveCampaign, saveText } from './save.ts';
 
 export type Mode = { online: false } | { online: true; code: string };
 
+/** The build that runs as one page with no server behind it (`scripts/phone.ts`): nothing online to offer. */
+const SOLO = import.meta.env.MODE === 'phone';
 const ARROWS: Partial<Record<string, 'up' | 'down' | 'left' | 'right'>> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 
 /** Title screen: who you are, how hard, and with whom. */
@@ -102,51 +104,59 @@ export class Menu {
     this.root.replaceChildren(...pages[this.page](), this.note);
   }
   private sub(title: string, what: HTMLElement): Node[] {
-    return [el('div', 'sheet', '', el('h2', '', title), what, button('Back', 'main', () => this.go('main')))];
+    const back = button('Back', 'main', () => this.go('main'));
+    return [el('div', 'sheet', '', el('h2', '', title), what, back)];
   }
   /** A new voyage asks how hard, and warns if one is already under way. */
   private fresh(): Node[] {
     const old = loadCampaign();
-    return [el('div', 'sheet', '', el('h2', '', 'A new voyage'), el('p', '', old ? 'This replaces your current voyage: missions, ship upgrades and scenes start over. Your crew keep their gear and levels.' : 'How hard should it be? You can change this aboard ship.'),
-      el('div', 'tiers', '', ...DIFFICULTIES.map((d, n) => {
-        const b = el('button', 'tier', '', el('b', '', d.name), el('p', '', d.blurb));
-        b.type = 'button';
-        if (n === 1) b.dataset.first = '';
-        b.onclick = () => {
-          forgetVoyage();
-          saveCampaign({ ...newCampaign(), difficulty: n });
-          this.page = 'main';
-          this.render();
-          this.begin({ online: false });
-        };
-        return b;
-      })), button('Back', '', () => this.go('main')))];
+    const pick = tiers(this.icons, (n) => {
+      forgetVoyage();
+      saveCampaign({ ...newCampaign(), difficulty: n });
+      this.page = 'main';
+      this.render();
+      this.begin({ online: false });
+    }, 1);
+    // Nothing is chosen yet; the usual one is only where you start from
+    pick.querySelectorAll('[aria-pressed]').forEach((b) => b.removeAttribute('aria-pressed'));
+    return [el('header', 'ask', '', el('h2', '', 'A new voyage'), el('p', old ? 'warn' : '', old ? 'This replaces your current voyage: missions, ship upgrades and scenes start over. Your crew keep their gear and levels.' : 'How hard should it be? You can change this aboard ship.')),
+      pick, button('Back', '', () => this.go('main'))];
   }
 
   private main(c: Campaign | null): Node[] {
+    const card = el('div', 'dossier');
+    const about = (id: HeroId) => {
+      const h = HEROES[id];
+      card.style.setProperty('--me', slotColor(HERO_IDS.indexOf(id)));
+      card.replaceChildren(el('b', '', h.name), el('span', '', h.title), el('p', '', h.blurb), el('p', '', h.passive), el('p', '', `Special: ${h.special.toLowerCase()}.`));
+    };
     const heroes = HERO_IDS.map((id, i) => {
-      const b = el('button', 'hero', '', this.icons.hero(id, null, slotColor(i)), el('b', '', HEROES[id].name), el('small', '', HEROES[id].blurb));
+      const b = el('button', 'hero', '', this.icons.hero(id, null, slotColor(i), 480, 675), el('b', '', HEROES[id].name));
       b.type = 'button';
+      b.style.setProperty('--me', slotColor(i));
       b.setAttribute('aria-pressed', String(id === this.hero));
       b.onclick = () => {
         this.hero = id;
+        about(id);
         sfx('ui_ok', 0.5);
         b.parentElement!.querySelectorAll('.hero').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
       };
       return b;
     });
+    about(this.hero);
     const next = c && MISSIONS.find((id) => !STAGES[id].hidden && unlocked(c, id) && !c.done.includes(id));
     const where = c && (c.done.includes(ACT_END) ? 'Act One complete' : next ? `Next: ${STAGES[next].title}` : '');
     const go = button(c ? 'Continue voyage' : 'Begin voyage', 'main big', () => (c ? this.begin({ online: false }) : this.go('fresh')));
     go.dataset.first = '';
+    const small = (text: string, icon: string, run: () => void) => { const b = button('', 'quiet', run); b.append(glyph(icon), el('span', '', text)); return b; };
     return [
       el('header', 'logo', '', el('small', '', 'The voyage of the'), el('h1', '', 'Orihime'), el('em', '', 'Act One: The First Stitch')),
-      el('div', 'crew', '', ...heroes),
       el('div', 'deck', '',
-        el('div', 'line', '', this.name, go, ...(c ? [button('New voyage', '', () => this.go('fresh'))] : [])),
-        el('p', 'where', c ? `${where}. ${DIFFICULTIES[c.difficulty]!.name}${c.loop ? `, voyage ${c.loop + 1}` : ''}.` : 'One to four players, on this screen, online, or both.'),
-        el('div', 'line', '', button('Host online', '', () => (this.tell('Opening a channel…'), this.begin({ online: true, code: '' }))), this.code, button('Join', '', () => this.join()),
-          button('Controls', 'quiet', () => this.go('controls')), button('Settings', 'quiet', () => this.go('settings')))),
+        go, el('p', 'where', c ? `${where}. ${DIFFICULTIES[c.difficulty]!.name}${c.loop ? `, voyage ${c.loop + 1}` : ''}.` : SOLO ? 'The whole of Act One, saved in this browser.' : 'One to four players, on this screen, online, or both.'),
+        ...(c ? [button('New voyage', '', () => this.go('fresh'))] : []),
+        ...(SOLO ? [] : [el('div', 'line', '', button('Host online', '', () => (this.tell('Opening a channel…'), this.begin({ online: true, code: '' }))), this.code, button('Join', '', () => this.join()))]),
+        el('div', 'line small', '', small('Controls', GLYPHS.controls, () => this.go('controls')), small('Settings', GLYPHS.settings, () => this.go('settings')))),
+      el('section', 'muster', '', el('label', 'callsign', '', el('span', '', 'You sail as'), this.name), el('div', 'crew', '', ...heroes), card),
     ];
   }
 }

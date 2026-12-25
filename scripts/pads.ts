@@ -32,9 +32,11 @@ await tap(0, 0);
 await page.waitForFunction(() => (window as any).orihime.view()?.scene);
 expect(true, 'A on a difficulty starts the prologue');
 await page.waitForTimeout(700);
-await tap(0, 0);
-await page.waitForFunction(() => !(window as any).orihime.view()?.scene);
-expect(true, 'A skips the scene');
+for (let i = 0; i < 6 && (await view())?.scene; i++) {
+  await tap(0, 0);
+  await page.waitForTimeout(600);
+}
+expect(!(await view())?.scene, 'A skips the scenes');
 for (const p of [1, 2, 3]) {
   await tap(p, 9);
   await page.waitForTimeout(300);
@@ -42,9 +44,11 @@ for (const p of [1, 2, 3]) {
 expect((await view())!.n === 4, 'Start on three more pads makes four players');
 const before = (await view())!.at;
 await page.evaluate(() => (window as any).pads.forEach((p: any, i: number) => (p.axes[0] = i % 2 ? 1 : -1)));
-await page.waitForTimeout(500);
+// The voyage opens in space now, and a cruiser takes a moment to get going
+await page.waitForTimeout(1000);
 await page.evaluate(() => (window as any).pads.forEach((p: any) => (p.axes[0] = 0)));
 const after = (await view())!.at;
+console.log('moved', JSON.stringify(after.map((a: number[], i: number) => a[0]! - before[i]![0]!)));
 expect(after.every((a: number[], i: number) => Math.abs(a[0]! - before[i]![0]!) > 40), 'every stick moves its own player');
 await tap(2, 8);
 expect(await page.locator('.panel .purse b').textContent() === (await page.evaluate(() => (window as any).orihime.view().players[2].name)), 'Back opens that player\'s own loadout');
@@ -56,7 +60,7 @@ expect(!(await page.locator('.panel').isVisible()), 'B closes it');
 // Everyone in the middle of the last battle.
 await page.evaluate(() => {
   const w = (window as any).orihime.session().debugWorld;
-  Object.assign(w.campaign, { done: ['harbor'] });
+  Object.assign(w.campaign, { done: ['saturn', 'mars', 'harbor'] });
   w.scene = { id: 'gateIn', t: 0, ready: w.players.map((p: any) => p.id), queue: [], next: 'gate' };
 });
 await page.waitForFunction(() => (window as any).orihime.view()?.stage === 'gate' && !(window as any).orihime.view().scene);

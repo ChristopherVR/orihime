@@ -148,6 +148,30 @@ def warp():
     a = osc(f) + .6 * osc(f * 1.503) + .35 * saw(f * .5, 7)
     a = a * (.75 + .25 * np.sin(TAU * np.cumsum(line(s, (0, 5), (1.5, 26), (s, 4))) / SR)) * line(s, (0, 0), (.3, .4), (1.5, 1), (1.7, .7), (s, 0))
     return room(a + add((1.5, rumble(.9, .3) * 1.4)) [:len(a)], .6, .5, 6000)
+@fx(.7)
+def knot():
+    pluck = add(*[(i * .018, bell(f, .9, .3)) for i, f in enumerate((587, 880, 1174.7))])
+    return room(pluck + osc(glide(.94, 240, 95, .04))[:len(pluck)] * decay(.94, .09)[:len(pluck)] * 1.3, .9, .35, 7000)
+@fx(.8)
+def loom():
+    s = 13.4
+    spin = line(s, (0, 1.2), (s, 17))
+    hum = saw(line(s, (0, 46), (s, 185)), 8) * .5 + osc(line(s, (0, 92.5), (s, 371))) * .4
+    clack = np.maximum(0, np.sin(TAU * np.cumsum(spin) / SR)) ** 24 * band(noise(s), 500, 4200) * 1.3
+    return (hum * (.7 + .3 * osc(spin)) + clack + band(noise(s), 90, 900) * line(s, (0, 0), (s, .7))) * line(s, (0, 0), (1.5, .3), (s - .5, 1), (s, .2))
+@fx(.95)
+def fold():
+    s = 4.2
+    rip = sweep(noise(s), line(s, (0, 5000), (.5, 300), (s, 700)), line(s, (0, 14000), (.5, 1600), (s, 3800))) * line(s, (0, 1.5), (.4, .8), (3.6, .5), (s, 0))
+    tone = sum(osc(np.full(len(T(s)), f) * (1 + .012 * np.sin(TAU * 3 * T(s) + f))) for f in (146.8, 220, 329.6, 493.9)) * line(s, (0, 0), (.5, .22), (3.4, .3), (s, 0))
+    return room(rip + tone + osc(glide(s, 190, 24, .35)) * decay(s, 1.1) * 1.6, 1.2, .45, 7000)
+@fx(.95)
+def unfold():
+    s = 2.6
+    suck = sweep(noise(s), line(s, (0, 300), (.35, 3000), (s, 200)), line(s, (0, 900), (.35, 9000), (s, 900))) * line(s, (0, .2), (.33, 1.4), (.42, .5), (s, 0))
+    n = int(s * SR)
+    out = add((0, suck), (.34, rumble(2.2, .7) * 1.7), (.36, notes((1174.7, 880, 587.3, 440), .07, 1.4, .5) * .4))
+    return room(out[:n], 1.4, .45, 6000)
 @fx(.6)
 def door():
     s = .75

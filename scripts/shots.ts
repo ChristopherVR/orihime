@@ -1,11 +1,11 @@
 /**
  * Plays the real game in headless Chrome and saves screenshots to ./shots.
  * Needs the dev build running (pnpm dev:up). Exits non-zero on any page error.
- *   node scripts/shots.ts [solo] [ship] [online] [voyage]
+ *   node scripts/shots.ts [solo] [ship] [online] [crew] [battle] [phone] [voyage | opening near far last]
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { chromium, type Page } from 'playwright-core';
+import { chromium, type BrowserContextOptions, type Page } from 'playwright-core';
 import pkg from '../package.json' with { type: 'json' };
 
 const out = join(import.meta.dirname, '../shots');
@@ -15,7 +15,7 @@ const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d
 const errors: string[] = [];
 
 /** A save part-way through the act, so the ship and its menus have something in them. */
-const VOYAGE = { done: ['harbor', 'moon', 'mars', 'jupiter'], found: ['box'], seen: [], ship: { hull: 1, guns: 2, missiles: 1, engine: 0, cannon: 1 }, difficulty: 1, loop: 0 };
+const VOYAGE = { done: ['saturn', 'mars', 'harbor', 'moon', 'jupiter'], found: ['box'], seen: [], ship: { hull: 1, guns: 2, missiles: 1, engine: 0, cannon: 1 }, difficulty: 1, loop: 0 };
 const CREW = {
   stats: { vigor: 6, grit: 3, edge: 5, aim: 4 }, scrap: 2400, cores: 6,
   bag: {
@@ -27,12 +27,13 @@ const CREW = {
   },
 };
 
-async function open(url = URL_, save = false): Promise<Page> {
-  const context = await browser.newContext({ viewport: { width: 1600, height: 900 } });
+async function open(url = URL_, save = false, at?: object, like: BrowserContextOptions = { viewport: { width: 1600, height: 900 } }): Promise<Page> {
+  const context = await browser.newContext(like);
   if (save) await context.addInitScript(([v, c]) => {
     localStorage.setItem('orihime:voyage', v!);
     for (const h of ['kaito', 'mira', 'juno', 'reyes']) for (const s of [0, 1, 2, 3]) localStorage.setItem(`orihime:crew:${s}:${h}`, c!);
   }, [JSON.stringify(VOYAGE), JSON.stringify(CREW)]);
+  if (at) await context.addInitScript((v) => localStorage.setItem('orihime:voyage', v), JSON.stringify(at));
   const page = await context.newPage();
   page.setDefaultTimeout(20000);
   page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
@@ -53,7 +54,7 @@ const skip = async (p: Page) => {
   // Scenes can follow one another.
   while (await p.evaluate(() => !!(window as any).orihime.view()?.scene)) {
     await p.waitForTimeout(600);
-    await p.keyboard.press('Space');
+    await p.keyboard.press('Enter');
     await p.waitForTimeout(250);
   }
 };
@@ -70,7 +71,7 @@ const pace = (p: Page) => p.evaluate(() => new Promise<string>((done) => {
   requestAnimationFrame(tick);
 }));
 
-/** First launch: title, new voyage, prologue, the harbor, a second player on the same keyboard, saving. */
+/** First launch: title, new voyage, the opening, the battle at Saturn, a second player on the same keyboard, saving. */
 async function solo(): Promise<void> {
   const a = await open();
   await a.waitForTimeout(1500);
@@ -85,21 +86,48 @@ async function solo(): Promise<void> {
   await a.waitForTimeout(1600);
   await a.keyboard.press('NumpadEnter');
   await a.waitForTimeout(700);
-  await shot(a, '04-harbor');
-  await a.mouse.move(800, 200);
-  await a.keyboard.down('w');
-  await a.keyboard.down('ArrowUp');
+  await shot(a, '04-saturn');
+  await a.mouse.move(1400, 450);
+  await a.keyboard.down('d');
+  await a.keyboard.down('ArrowRight');
   await a.waitForTimeout(3300);
   await a.mouse.down();
   await a.waitForTimeout(160);
-  await shot(a, '05-harbor-fight');
+  await shot(a, '05-saturn-fight');
   await a.mouse.up();
-  await a.keyboard.up('w');
-  await a.keyboard.up('ArrowUp');
+  await a.keyboard.up('d');
+  await a.keyboard.up('ArrowRight');
   console.log('solo', JSON.stringify(await state(a)), await pace(a));
   await a.keyboard.press('Escape');
   await a.getByRole('button', { name: 'Save and leave' }).click();
   await a.getByRole('button', { name: 'Continue voyage' }).waitFor();
+}
+
+const pullAt = (p: Page, knot: number) => p.evaluate((n) => new Promise<void>((done) => {
+  const o = (window as any).orihime;
+  const wait = () => (o.jump.t >= n ? (dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' })), done()) : requestAnimationFrame(wait));
+  wait();
+}), knot);
+/** Fly a whole jump: pull every knot from the page's own clock, as a good player would, and picture each part of it. */
+async function jump(p: Page): Promise<void> {
+  const at = (t: number) => p.waitForFunction((n) => { const s = (window as any).orihime.view()?.scene; return s?.id === 'jump' && s.t >= n; }, t, { polling: 'raf' });
+  const best = () => p.evaluate(() => (window as any).orihime.view().scene?.stitch?.best);
+  await at(200);
+  await shot(p, '15-jump-1');
+  for (const knot of [400, 590, 760]) {
+    await pullAt(p, knot);
+    if (knot !== 760) await shot(p, `15-jump-${knot === 400 ? 2 : 3}`);
+  }
+  await at(840);
+  console.log('jump', JSON.stringify(await best()));
+  if (JSON.stringify(await best()) !== '[2,2,2]') errors.push(`pulls on the knot were not clean: ${JSON.stringify(await best())}`);
+  await at(960);
+  await shot(p, '15-jump-4');
+  await at(1250);
+  await shot(p, '15-jump-5');
+  await at(1460);
+  await shot(p, '15-jump-6');
+  await p.waitForFunction(() => (window as any).orihime.view()?.scene?.id !== 'jump');
 }
 
 /** Aboard ship: every menu, then out to a mission. */
@@ -131,6 +159,8 @@ async function ship(): Promise<void> {
   await inScene(a, true);
   await a.waitForTimeout(2600);
   await shot(a, '15-course');
+  await a.keyboard.press('Enter');
+  await jump(a);
   await skip(a);
   await a.waitForTimeout(3200);
   await shot(a, '16-nightforge');
@@ -164,16 +194,160 @@ async function online(): Promise<void> {
   console.log('online', JSON.stringify(await state(guest)), await pace(guest));
 }
 
+/** A jump shared over the real server: the host pulls the first knot, the guest the other two, and both see the same stitch. */
+async function crew(): Promise<void> {
+  const host = await open(URL_, true);
+  await host.getByRole('button', { name: 'Host online' }).click();
+  await host.waitForFunction(() => location.search.includes('room='));
+  const guest = await open(host.url());
+  await guest.setViewportSize({ width: 1180, height: 680 });
+  await guest.getByRole('button', { name: /Juno/ }).click();
+  await guest.getByRole('button', { name: 'Join', exact: true }).click();
+  await guest.waitForFunction(() => (window as any).orihime.view()?.players.length === 2);
+  await host.keyboard.press('Escape');
+  await host.getByRole('button', { name: 'Star chart', exact: true }).click();
+  await host.getByRole('button', { name: /Nightforge/ }).click();
+  await host.getByRole('button', { name: 'Set course' }).click();
+  // The scene that explains the loom comes first; it ends once both have skipped it.
+  await Promise.all([host, guest].map((p) => p.waitForFunction(() => (window as any).orihime.cinema.playing === 'firstJump')));
+  await host.waitForTimeout(700);
+  for (const p of [host, guest]) await p.keyboard.press('Enter');
+  await Promise.all([host, guest].map((p) => p.waitForFunction(() => (window as any).orihime.jump.playing)));
+  await Promise.all([pullAt(host, 400), pullAt(guest, 590).then(() => shot(guest, '22-crew-jump')), pullAt(guest, 760)]);
+  await guest.waitForTimeout(600);
+  const seen = await Promise.all([host, guest].map((p) => p.evaluate(() => JSON.stringify((window as any).orihime.view().scene?.stitch?.best))));
+  console.log('crew', seen.join(' '));
+  if (seen.some((b) => b !== '[2,2,2]')) errors.push(`the crew's pulls did not all land: ${seen.join(' ')}`);
+}
+
+/** A space battle up close: the cannon with its cut-in, then a capital ship going down. */
+async function battle(): Promise<void> {
+  const page = await open(URL_, true);
+  await page.getByRole('button', { name: /Continue/ }).click();
+  await page.keyboard.press('NumpadEnter');
+  await page.waitForFunction(() => (window as any).orihime.view()?.players.length > 0);
+  await page.evaluate(() => { const s = (window as any).orihime.session(); s.act(s.locals[0].pid, { a: 'travel', to: 'moon' }); });
+  for (let i = 0; i < 30 && !(await page.evaluate(() => { const v = (window as any).orihime.view(); return v?.stage === 'moon' && !v.scene; })); i++) { await page.keyboard.press('Enter'); await page.waitForTimeout(250); }
+  // Straight to the last room, where the big ship waits
+  await page.evaluate(async () => {
+    const { STAGES } = await import('/src/sim/stages.ts' as string);
+    const w = (window as any).orihime.session().debugWorld;
+    const rooms = STAGES.moon.rooms;
+    const n = rooms.findIndex((r: any) => r.waves.flat().some((q: any) => q.k === 'picket'));
+    w.done = (1 << n) - 1;
+    const r = rooms[n].area;
+    w.players.forEach((p: any, k: number) => Object.assign(p, { x: r.kind === 'circle' ? r.x - 260 : r.x0 + 300, y: (r.kind === 'circle' ? r.y : (r.y0 + r.y1) / 2) + k * 160, vx: 0, vy: 0 }));
+  });
+  await page.waitForFunction(() => (window as any).orihime.session().debugWorld.enemies.some((e: any) => e.kind === 'picket' && !['sleep', 'wake'].includes(e.state)));
+  const boss = (f: string) => page.evaluate((k) => {
+    const w = (window as any).orihime.session().debugWorld;
+    const e = w.enemies.find((o: any) => o.kind === 'picket');
+    for (const p of w.players) Object.assign(p, { hp: p.d.maxHp, meter: 100, iframes: 400 });
+    if (k === 'weak' && e) e.hp = 1;
+    return !e || e.state === 'dead';
+  }, f);
+  await boss('');
+  await page.mouse.move(1300, 450);
+  await page.waitForTimeout(1200);
+  await shot(page, '50-battle');
+  await page.keyboard.press('f');
+  await page.waitForSelector('.cutin.on', { timeout: 4000 });
+  await page.waitForTimeout(500);
+  await shot(page, '51-cutin');
+  await page.waitForTimeout(1500);
+  await shot(page, '52-cannon');
+  await page.waitForTimeout(1800);
+  await boss('weak');
+  await page.mouse.down();
+  for (let i = 0; i < 60 && !(await page.evaluate(async () => { const { damageEnemy } = await import('/src/sim/combat.ts' as string); const w = (window as any).orihime.session().debugWorld; const e = w.enemies.find((o: any) => o.kind === 'picket'); if (e && e.state !== 'dead') damageEnemy(w, e, 1e6, 0, w.players[0], e); return !e || e.state === 'dead'; })); i++) await page.waitForTimeout(100);
+  await page.mouse.up();
+  await page.waitForTimeout(900);
+  await shot(page, '53-sinking');
+  await page.waitForTimeout(1300);
+  await shot(page, '54-lost');
+  console.log('battle', await pace(page));
+}
+
 /** The whole act in the real client, with a heavy thumb on the scale: every room, boss, scene, secret level and the ending. */
-async function voyage(): Promise<void> {
-  const a = await open();
-  await a.getByRole('button', { name: 'Begin voyage' }).click();
-  await a.getByRole('button', { name: /Cadet/ }).click();
-  await skip(a);
+/** A phone, upright and on its side, played with thumbs. */
+async function phone(): Promise<void> {
+  const hold = async (page: Page) => {
+    const cdp = await page.context().newCDPSession(page);
+    const pts = new Map<number, { x: number; y: number }>();
+    const send = (type: string) => cdp.send('Input.dispatchTouchEvent', { type: type as 'touchStart', touchPoints: [...pts].map(([id, p]) => ({ id, ...p })) });
+    return {
+      down: (id: number, x: number, y: number) => (pts.set(id, { x, y }), send('touchStart')),
+      move: (id: number, x: number, y: number) => (pts.set(id, { x, y }), send('touchMove')),
+      up: (id: number) => (pts.delete(id), send('touchEnd')),
+    };
+  };
+  await Promise.all(([['up', 390, 760], ['side', 800, 380]] as const).map(async ([name, width, height]) => {
+    const page = await open(URL_, true, undefined, { viewport: { width, height }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    const go = async (to: string) => {
+      await page.evaluate((id) => { const s = (window as any).orihime.session(); s.act(s.locals[0].pid, { a: 'travel', to: id }); }, to);
+      for (let i = 0; i < 60 && !(await page.evaluate((id) => { const v = (window as any).orihime.view(); return v?.stage === id && !v.scene; }, to)); i++) {
+        if (i === 4) await shot(page, `60-${name}-${to}-scene`);
+        const skip = page.locator('.cinema:not([hidden]) .skip, .jump:not([hidden]) .skip').first();
+        if (i > 4 && (await skip.isVisible())) await skip.tap({ timeout: 1000 }).catch(() => {});
+        await page.waitForTimeout(250);
+      }
+    };
+    await page.waitForTimeout(900);
+    await shot(page, `60-${name}-title`);
+    await page.getByRole('button', { name: 'Continue voyage' }).tap();
+    await page.waitForFunction(() => (window as any).orihime.view()?.players.length > 0 && !(window as any).orihime.view().scene);
+    await page.waitForTimeout(800);
+    await shot(page, `60-${name}-ship`);
+    await page.getByRole('button', { name: 'Gear', exact: true }).tap();
+    await page.waitForTimeout(400);
+    await shot(page, `60-${name}-gear`);
+    await page.getByRole('button', { name: 'Star chart', exact: true }).tap();
+    await page.waitForTimeout(400);
+    await shot(page, `60-${name}-chart`);
+    await page.getByRole('button', { name: 'Close' }).tap();
+    for (const to of ['moon', 'mars']) {
+      if (to === 'mars') await page.evaluate(() => { const s = (window as any).orihime.session(); s.act(s.locals[0].pid, { a: 'home' }); });
+      if (to === 'mars') await page.waitForFunction(() => (window as any).orihime.view().stage === 'orihime');
+      await go(to);
+      const at = () => page.evaluate(() => { const v = (window as any).orihime.view(); return { x: v.players[0].x, y: v.players[0].y, shots: v.shots.filter((s: any) => s.owner).length }; });
+      const a = await at();
+      const t = await hold(page);
+      await t.down(1, width * 0.2, height * 0.75);
+      await t.move(1, width * 0.2 + 50, height * 0.75);
+      const guns = (await page.locator('.touch .attack').boundingBox())!;
+      await t.down(2, guns.x + 40, guns.y + 40);
+      let shots = 0;
+      for (let i = 0; i < 12; i++) { await page.waitForTimeout(150); shots = Math.max(shots, (await at()).shots); }
+      const b = await at();
+      await shot(page, `60-${name}-${to}`);
+      await t.up(2);
+      await t.up(1);
+      if (Math.hypot(b.x - a.x, b.y - a.y) < 60) errors.push(`${name}, ${to}: the left thumb did not move the player: ${JSON.stringify([a, b])}`);
+      if (!shots) errors.push(`${name}, ${to}: Guns did not fire`);
+    }
+    console.log('phone', name, await pace(page));
+  }));
+}
+
+/** The first three follow one another with no ship to go home to. */
+const CHAIN = ['saturn', 'mars', 'harbor'];
+const FIRST = [...CHAIN, 'moon', 'box', 'jupiter', 'penelope'];
+const SECOND = ['nightforge', 'reef', 'kharis', 'choir', 'vault', 'gate'];
+/** The voyage in four parts that do not depend on each other. */
+const LEGS: Record<string, string[]> = { opening: CHAIN, near: FIRST.slice(3), far: SECOND.slice(0, 3), last: SECOND.slice(3) };
+/** Every mission in order. Run whole, or as `opening`, `near`, `far` and `last` side by side: each starts from a save with everything before it done. */
+async function voyage(route = [...FIRST, ...SECOND]): Promise<void> {
+  const later = !route.includes('saturn');
+  const a = await open(URL_, false, later ? { ...VOYAGE, done: [...FIRST, ...SECOND].slice(0, [...FIRST, ...SECOND].indexOf(route[0]!)), found: ['box', 'penelope'], ship: { hull: 0, guns: 0, missiles: 0, engine: 0, cannon: 0 }, difficulty: 0 } : undefined);
+  await a.getByRole('button', { name: later ? 'Continue voyage' : 'Begin voyage' }).click();
+  if (!later) {
+    await a.getByRole('button', { name: /Cadet/ }).click();
+    await skip(a);
+  }
   await a.keyboard.press('NumpadEnter');
   await a.waitForFunction(() => (window as any).orihime.view()?.players.length === 2);
-  for (const id of ['harbor', 'moon', 'mars', 'box', 'jupiter', 'penelope', 'nightforge', 'reef', 'kharis', 'choir', 'vault', 'gate']) {
-    if (id !== 'harbor') {
+  for (const id of route) {
+    if (!CHAIN.includes(id)) {
       await a.evaluate((to) => {
         const { session } = (window as any).orihime;
         const w = session().debugWorld;
@@ -183,7 +357,7 @@ async function voyage(): Promise<void> {
       }, id);
     }
     const there = () => a.waitForFunction((s) => (window as any).orihime.view()?.stage === s && !(window as any).orihime.view().scene, id, { timeout: 800 }).then(() => true, () => false);
-    for (let i = 0; i < 20 && !(await there()); i++) await a.keyboard.press('Space');
+    for (let i = 0; i < 20 && !(await there()); i++) await a.keyboard.press('Enter');
     const done = await a.evaluate(async (want) => {
       const { STAGES } = await import('/src/sim/stages.ts' as string);
       const { damageEnemy } = await import('/src/sim/combat.ts' as string);
@@ -199,6 +373,8 @@ async function voyage(): Promise<void> {
           // Bosses go down in steps, so every phase gets its turn on screen.
           for (const e of [...w.enemies]) if (e.room === w.active && !['dead', 'sleep', 'wake'].includes(e.state)) damageEnemy(w, e, e.maxHp > 900 ? e.maxHp * 0.22 : 1e6, 0, w.players[0], e);
         }
+        // Outlasting the Carrion takes most of a minute; two seconds of it will do here.
+        if (w.siege > 120) w.siege = 120;
         for (const p of w.players) Object.assign(p, { hp: p.d.maxHp, iframes: 5, stamina: 100, meter: 100 });
         await wait(110);
         if (w.scene) (window as any).orihime.cinema.skip();
@@ -213,12 +389,14 @@ async function voyage(): Promise<void> {
       const out = STAGES[want].exits.find((x: any) => x.secret === undefined);
       for (const p of w.players) Object.assign(p, { x: out.x, y: out.y, state: 'free', t: 0 });
     }, id);
-    const home = () => a.waitForFunction(() => (window as any).orihime.view()?.stage === 'orihime' && !(window as any).orihime.view().scene, undefined, { timeout: 800 }).then(() => true, () => false);
+    const next = CHAIN[CHAIN.indexOf(id) + 1] ?? 'orihime';
+    const home = () => a.waitForFunction((to) => (window as any).orihime.view()?.stage === to && !(window as any).orihime.view().scene, CHAIN.includes(id) ? next : 'orihime', { timeout: 800 }).then(() => true, () => false);
     let back = false;
-    for (let i = 0; i < 25 && !(back = await home()); i++) await a.keyboard.press('Space');
-    if (!back) errors.push(`${id} did not lead home: ${JSON.stringify(await state(a))}`);
+    for (let i = 0; i < 25 && !(back = await home()); i++) await a.keyboard.press('Enter');
+    if (!back) errors.push(`${id} did not lead on: ${JSON.stringify(await state(a))}`);
     console.log('voyage', id, JSON.stringify(done));
   }
+  if (!route.includes('gate')) return;
   await a.keyboard.press('Tab');
   await a.getByRole('button', { name: 'Star chart', exact: true }).click();
   await shot(a, '41-act-complete');
@@ -226,10 +404,11 @@ async function voyage(): Promise<void> {
   await a.waitForFunction(() => (window as any).orihime.view().campaign.loop === 1);
 }
 
-const runs = { solo, ship, online, voyage };
+const runs: Record<string, () => Promise<void>> = { solo, ship, online, crew, battle, phone, voyage, ...Object.fromEntries(Object.entries(LEGS).map(([k, v]) => [k, () => voyage(v)])) };
 const want = process.argv.slice(2);
 for (const [name, r] of Object.entries(runs)) {
-  if (want.length && !want.includes(name)) continue;
+  // With no names given, `voyage` already covers its four parts.
+  if (want.length ? !want.includes(name) : name in LEGS) continue;
   try {
     await r();
   } catch (e) {

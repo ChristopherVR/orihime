@@ -1,6 +1,6 @@
 import { Btn, type PlayerInput } from '../sim/types.ts';
 
-export type Device = 'keys' | 'keys2' | `pad${0 | 1 | 2 | 3}`;
+export type Device = 'touch' | 'keys' | 'keys2' | `pad${0 | 1 | 2 | 3}`;
 
 type Raw = Omit<PlayerInput, 'seq'>;
 
@@ -19,17 +19,18 @@ const PAD: Record<number, number> = {
 };
 
 type Prompt = 'interact' | 'thread' | 'bag' | 'menu' | 'special' | 'parry';
-export const PROMPTS: Record<'keys' | 'keys2' | 'pad', Record<Prompt, string>> = {
+export const PROMPTS: Record<'touch' | 'keys' | 'keys2' | 'pad', Record<Prompt, string>> = {
+  touch: { interact: 'Use', thread: 'Thread', bag: 'Gear', menu: 'Menu', special: 'Cannon', parry: 'Parry' },
   keys: { interact: 'E', thread: 'Shift', bag: 'Tab', menu: 'Esc', special: 'F', parry: 'Q' },
   keys2: { interact: 'Num 5', thread: 'Num .', bag: 'Num /', menu: 'Esc', special: 'Num 6', parry: 'Num 3' },
   pad: { interact: 'D-pad ↑', thread: 'LB', bag: 'Back', menu: 'Start', special: 'Y', parry: 'RB' },
 };
-export const promptsFor = (d: Device) => PROMPTS[d === 'keys' || d === 'keys2' ? d : 'pad'];
+export const promptsFor = (d: Device) => PROMPTS[d === 'touch' || d === 'keys' || d === 'keys2' ? d : 'pad'];
 
 /** Everything a player can do, for the help screen: [what, keyboard, gamepad]. */
 export const CONTROLS: [string, string, string][] = [
   ['Move', 'W A S D', 'Left stick'], ['Aim', 'Mouse', 'Right stick'], ['Attack / main guns', 'Left click', 'X'], ['Shoot sidearm', 'Right click', 'RT'],
-  ['Heavy attack / missiles', 'C or middle click', 'LT'], ['Roll / burn', 'Space', 'A'], ['Parry magenta / screen', 'Q', 'RB'], ['Special / Dawn Cannon', 'F', 'Y'],
+  ['Heavy attack / missiles', 'C or middle click', 'LT'], ['Roll / burn', 'Space', 'A'], ['Parry magenta / screen', 'Q', 'RB'], ['Special / salvo / Dawn Cannon', 'F', 'Y'],
   ['Repair', 'R', 'B'], ['Use, rest, revive (hold)', 'E', 'D-pad up'], ['Thread, with a friend', 'Shift (hold)', 'LB (hold)'], ['Loadout', 'Tab', 'Back'], ['Menu', 'Esc', 'Start'],
 ];
 
@@ -71,7 +72,15 @@ const held = (code: string) => down.has(code) || tapped.has(code);
 const axis = (neg: string, pos: string) => (held(pos) ? 1 : 0) - (held(neg) ? 1 : 0);
 const bits = (map: Record<string, number>) => Object.entries(map).reduce((b, [k, v]) => (held(k) ? b | v : b), 0);
 
-export const pads = () => [...navigator.getGamepads()].filter((p): p is Gamepad => !!p?.connected && p.index < 4);
+/** Pages shown inside another page may be refused gamepads, by an error rather than an empty list. */
+const allPads = (): (Gamepad | null)[] => {
+  try {
+    return [...navigator.getGamepads()];
+  } catch {
+    return [];
+  }
+};
+export const pads = () => allPads().filter((p): p is Gamepad => !!p?.connected && p.index < 4);
 
 /** Read a device. `from` is where that player stands and `ground` finds the world point under the mouse. */
 export function read(device: Device, from: { x: number; y: number }, ground: (px: number, py: number) => { x: number; y: number }): Raw {
@@ -86,7 +95,7 @@ export function read(device: Device, from: { x: number; y: number }, ground: (px
   if (device === 'keys2') {
     return { mx: axis('ArrowLeft', 'ArrowRight'), my: axis('ArrowUp', 'ArrowDown'), ax: 0, ay: 0, buttons: bits(KEYS2) };
   }
-  const pad = navigator.getGamepads()[Number(device.slice(3))];
+  const pad = allPads()[Number(device.slice(3))];
   if (!pad) return { mx: 0, my: 0, ax: 0, ay: 0, buttons: 0 };
   const stick = (i: number): [number, number] => {
     const x = pad.axes[i] ?? 0;
@@ -118,7 +127,7 @@ export function joiners(used: Device[]): Device[] {
 /** Pad buttons and stick pushes that went down since last asked: how menus are driven from the couch. */
 const padWas = new Map<string, boolean>();
 export function padEdges(index: number): { up: boolean; down: boolean; left: boolean; right: boolean; ok: boolean; back: boolean; menu: boolean; bag: boolean; next: boolean; prev: boolean; alt: boolean } {
-  const pad = navigator.getGamepads()[index];
+  const pad = allPads()[index];
   const edge = (name: string, on: boolean) => {
     const key = `${index}:${name}`;
     const was = padWas.get(key) ?? false;

@@ -1,4 +1,4 @@
-import { ENEMIES, GUNS, LAMP, PLAYER, SHIP, SKIFF, STEALTH, STRIDER, WING, onGround, swingOf } from './data.ts';
+import { ENEMIES, GUNS, LAMP, PLAYER, SHIP, SKIFF, STEALTH, STRIDER, WING, isBoss, onGround, swingOf } from './data.ts';
 import { scaleOf, type Scale } from './difficulty.ts';
 import { angleDiff, clamp, dist, inArc, normalize, segmentDistance } from './math.ts';
 import { isInvulnerable, isParrying, isStanding, setState } from './player.ts';
@@ -60,6 +60,11 @@ export function alarm(w: World, x: number, y: number, range: number): void {
 }
 
 export function damageEnemy(w: World, e: Enemy, damage: number, poise: number, by: Player | null, from: { x: number; y: number }): void {
+  if (w.siege && isBoss(e.kind)) {
+    // Nothing anybody has will mark her.
+    if (by) by.meter = Math.min(100, by.meter + damage * 0.02);
+    return emit(w, { e: 'block', x: (e.x + from.x) / 2, y: (e.y + from.y) / 2 });
+  }
   const rule = STAGES[w.stage].rule;
   const knife = rule === 'stealth' && e.state === 'sleep';
   const block = !knife && (guarded(w, e, from.x, from.y) || (rule === 'dark' && e.kind === 'wraith' && !isLit(w.players, e)));
@@ -200,6 +205,15 @@ function fire(w: World, p: Player, a: number): void {
 
 function special(w: World, p: Player, a: number): void {
   const power = Math.max(p.d.melee, p.d.gun);
+  if (p.craft === 'ship') {
+    const { count, damage, speed, life } = SHIP.salvo;
+    emit(w, { e: 'special', x: p.x, y: p.y, who: p.id });
+    for (let i = 0; i < count; i++) {
+      const b = a + (i - (count - 1) / 2) * 0.17;
+      shot(w, { kind: 'missile', x: p.x + (i - count / 2) * 14, y: p.y + (i % 2 ? 24 : -24), vx: Math.cos(b) * speed, vy: Math.sin(b) * speed, r: 13, damage: damage * p.d.gun, poise: 9, owner: p.id, life, homing: 0.08 });
+    }
+    return;
+  }
   emit(w, { e: 'special', x: p.x, y: p.y, who: p.id });
   switch (p.hero) {
     case 'kaito':

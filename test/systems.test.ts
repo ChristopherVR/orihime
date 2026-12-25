@@ -1,10 +1,12 @@
 import { expect, test } from 'vitest';
-import { hitPlayer } from '../src/sim/combat.ts';
+import { damageEnemy, hitPlayer } from '../src/sim/combat.ts';
+import { SHIP } from '../src/sim/data.ts';
 import { derive, rollItem } from '../src/sim/items.ts';
-import { STAGES } from '../src/sim/stages.ts';
+import { FIRST, STAGES, fleetLeft } from '../src/sim/stages.ts';
+import { JUMP } from '../src/sim/jump.ts';
 import { setState } from '../src/sim/player.ts';
 import { Btn, type Player, type World } from '../src/sim/types.ts';
-import { act, addPlayer, loadStage, newCampaign, createWorld, removePlayer } from '../src/sim/world.ts';
+import { act, addPlayer, loadStage, newCampaign, createWorld, removePlayer, spawnEnemy } from '../src/sim/world.ts';
 import { cleanProfile } from '../src/net/protocol.ts';
 import { enter, party, run, seeded } from './helpers.ts';
 
@@ -15,18 +17,67 @@ const fell = (w: World, p: Player) => {
 };
 const hit = (damage: number, parryable = false) => ({ damage, knock: 100, x: 0, y: 0, parryable, enemy: 0 });
 
-test('a new game opens on the prologue and waits for everyone', () => {
+test('a new game opens on the battle at Saturn and waits for everyone', () => {
   const w = createWorld(1, newCampaign());
   const a = addPlayer(w, cleanProfile({ name: 'A' }))!;
   const b = addPlayer(w, cleanProfile({ name: 'B' }))!;
-  expect(w.scene?.id).toBe('prologue');
-  act(w, a.id, { a: 'ready', scene: 'prologue' });
+  expect(w.scene?.id).toBe('saturn');
+  act(w, a.id, { a: 'ready', scene: 'saturn' });
   run(w, 30);
   expect(w.scene).not.toBeNull();
-  act(w, b.id, { a: 'ready', scene: 'prologue' });
+  act(w, b.id, { a: 'ready', scene: 'saturn' });
   run(w, 1);
   expect(w.scene).toBeNull();
+  expect(w.stage).toBe('saturn');
+});
+
+test('until there is a ship, each mission leads straight to the next', () => {
+  const { w, ps } = party('saturn', ['kaito', 'mira'], { done: [] });
+  const watch = () => { while (w.scene) { for (const p of ps) w.scene?.ready.push(p.id); run(w, 1); } };
+  const leave = (id: 'saturn' | 'mars' | 'harbor') => {
+    const out = STAGES[id].exits[0]!;
+    w.complete = true;
+    for (const p of ps) Object.assign(p, { x: out.x, y: out.y });
+    run(w, 1);
+    const seen = [w.scene!.id, ...w.scene!.queue];
+    watch();
+    return seen;
+  };
+  w.done = 0b1111;
+  expect(leave('saturn')).toEqual(['alone', 'prologue']);
+  expect(w.stage).toBe('mars');
+  w.done = 0b111;
+  expect(leave('mars')).toEqual(['message', 'homecoming']);
   expect(w.stage).toBe('harbor');
+  w.done = 0b111;
+  expect(leave('harbor')).toEqual(['launch']);
+  expect(w.stage).toBe('orihime');
+});
+
+test('at Saturn the Carrion cannot be hurt, only outlasted, and then she shoots at your back', () => {
+  const { w, ps } = party('saturn', ['kaito']);
+  const p = ps[0]!;
+  // The old cruiser has no Dawn Cannon: half a bar buys a full salvo.
+  expect(p.d.cannon).toBe(false);
+  expect(fleetLeft(w)).toBe(31);
+  enter(w, 1);
+  run(w, 1);
+  Object.assign(w, { scene: null });
+  const c = w.enemies.find((e) => e.kind === 'carrion')!;
+  Object.assign(c, { state: 'stalk' });
+  damageEnemy(w, c, 5000, 100, p, p);
+  expect(c.hp).toBe(c.maxHp);
+  const tick = (n: number) => { for (let i = 0; i < n; i++) { p.hp = p.d.maxHp; run(w, 1); } };
+  const before = fleetLeft(w)!;
+  tick(STAGES.saturn.rooms[1]!.siege! * 30);
+  expect(fleetLeft(w)).toBeLessThan(before);
+  tick(STAGES.saturn.rooms[1]!.siege! * 30);
+  expect(w.scene?.id).toBe('rearguard');
+  expect(w.enemies.some((e) => e.kind === 'carrion')).toBe(false);
+  expect(fleetLeft(w)).toBe(1);
+  w.scene = null;
+  run(w, 201);
+  expect(w.hazards.some((h) => h.kind === 'beam' && h.delay > 0)).toBe(true);
 });
 
 test('gear changes your numbers, and the bench and scrap pay for upgrades', () => {
@@ -60,7 +111,55 @@ test('courses open one at a time, and secrets only once found', () => {
   expect(act(w, id, { a: 'travel', to: 'box' })).toBeTruthy();
   w.campaign.found.push('box');
   expect(act(w, id, { a: 'travel', to: 'box' })).toBeNull();
-  expect(w.scene).toMatchObject({ id: 'secretBox', next: 'box' });
+  // The first course that needs the loom explains it; then the jump, then the place itself.
+  expect(w.scene).toMatchObject({ id: 'firstJump', queue: ['jump', 'secretBox'], next: 'box' });
+});
+
+/** Set off for Jupiter and wait until the jump has begun. */
+const jumping = (heroes: Parameters<typeof party>[1]) => {
+  const { w, ps } = party('orihime', heroes);
+  Object.assign(w.campaign, { done: ['harbor', 'moon'], seen: ['firstJump'] });
+  expect(act(w, ps[0]!.id, { a: 'travel', to: 'jupiter' })).toBeNull();
+  expect(w.scene).toMatchObject({ id: 'jump', next: 'jupiter' });
+  return { w, ps };
+};
+
+test('short hops run on engines, and everything further takes a jump', () => {
+  const { w, ps } = party('orihime', ['kaito']);
+  w.campaign.done = ['harbor'];
+  expect(act(w, ps[0]!.id, { a: 'travel', to: 'moon' })).toBeNull();
+  expect(w.stage).toBe('moon');
+});
+
+test('a clean stitch, pulled by different hands, charges everyone', () => {
+  const { w, ps } = jumping(['kaito', 'mira']);
+  JUMP.pulls.forEach((at, i) => {
+    run(w, at - w.scene!.t);
+    act(w, ps[i % 2]!.id, { a: 'pull', t: at + 3 });
+    act(w, ps[(i + 1) % 2]!.id, { a: 'pull', t: at + 30 });
+  });
+  expect(w.scene!.stitch!.best).toEqual([2, 2, 2]);
+  run(w, JUMP.end - w.scene!.t);
+  expect(w.stage).toBe('jupiter');
+  expect(ps.every((p) => p.meter >= 50)).toBe(true);
+});
+
+test('each hand gets one pull a knot, judged at a moment the jump has really reached', () => {
+  const { w, ps } = jumping(['kaito']);
+  const id = ps[0]!.id;
+  const at = JUMP.pulls[0];
+  act(w, id, { a: 'pull', t: at });
+  expect(w.scene!.stitch!.best[0]).toBe(0);
+  run(w, at - w.scene!.t);
+  act(w, id, { a: 'pull', t: at - 12 });
+  act(w, id, { a: 'pull', t: at });
+  expect(w.scene!.stitch!.best[0]).toBe(1);
+  run(w, JUMP.lag + 5);
+  act(w, id, { a: 'pull', t: at });
+  expect(w.scene!.stitch!.best).toEqual([1, 0, 0]);
+  // Nobody is stranded by a jump they do not touch.
+  run(w, JUMP.end);
+  expect(w.stage).toBe('jupiter');
 });
 
 test('striking the wall on Mars opens the way to the Sewing Box', () => {
@@ -181,8 +280,26 @@ test('finishing the act offers a harder voyage that keeps your gear', () => {
   const p = ps[0]!;
   p.stats.edge = 9;
   expect(act(w, p.id, { a: 'again' })).toBeNull();
-  expect(w.campaign).toMatchObject({ loop: 1, done: ['harbor'] });
+  expect(w.campaign).toMatchObject({ loop: 1, done: [...FIRST] });
   expect(p.stats.edge).toBe(9);
   loadStage(w, 'moon');
   expect(w.complete).toBe(false);
+});
+
+test('deck guns shoot at small craft up close, never at bosses, and not while the cannon charges', () => {
+  const { w, ps } = party('moon', ['kaito']);
+  const p = ps[0]!;
+  const foe = spawnEnemy(w, 'fighter', p.x + 150, p.y, 0, false);
+  const boss = spawnEnemy(w, 'picket', p.x + 200, p.y, 0, false);
+  const near = () => { Object.assign(foe, { x: p.x + 150, y: p.y, hp: foe.maxHp }); w.shots = []; w.events = []; };
+  const flak = () => { let n = 0; for (let i = 0; i < SHIP.flak.cool; i++) { run(w, 1); n += w.events.filter((e) => e.e === 'flak').length; } return n; };
+  near();
+  expect(flak()).toBeGreaterThan(0);
+  expect(foe.hp).toBeLessThan(foe.maxHp);
+  expect(boss.hp).toBe(boss.maxHp);
+  near();
+  setState(p, 'charge');
+  p.iframes = 999;
+  const quiet = w.tick - (w.tick % SHIP.flak.cool) + SHIP.flak.cool;
+  while (w.tick < quiet) { setState(p, 'charge'); run(w, 1); expect(w.events.some((e) => e.e === 'flak')).toBe(false); }
 });

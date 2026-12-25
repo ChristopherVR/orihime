@@ -1,3 +1,4 @@
+import { JUMP } from '../sim/jump.ts';
 import { SCENES, type SceneId } from '../story/scenes.ts';
 import { DIFFICULTIES } from '../sim/difficulty.ts';
 import {
@@ -5,7 +6,7 @@ import {
   type Bag, type Item, type WornSlot,
 } from '../sim/items.ts';
 import { clamp } from '../sim/math.ts';
-import { STAGE_IDS, type StageId } from '../sim/stages.ts';
+import { FIRST, STAGE_IDS, type StageId } from '../sim/stages.ts';
 import {
   ALL_BUTTONS, type Campaign, type Enemy, type GameEvent, type HeroId, type Pickup, type Player, type PlayerInput, type Profile, type Projectile, type Hazard,
   type ShipPart, type StageState, type Stats, type World,
@@ -13,7 +14,7 @@ import {
 import type { Action } from '../sim/world.ts';
 
 /** Bump whenever message shapes or sim behaviour change: mismatched clients are turned away. */
-export const PROTOCOL = 3;
+export const PROTOCOL = 6;
 
 export type EnemyView = Omit<Enemy, 'mem'>;
 
@@ -29,6 +30,7 @@ export interface Snapshot extends StageState {
   lamp: number;
   wave: number;
   alarm: boolean;
+  siege: number;
   helm: number;
   scene: World['scene'];
   complete: boolean;
@@ -115,8 +117,10 @@ export function cleanProfile(raw: unknown): Profile {
 export function cleanCampaign(raw: unknown): Campaign {
   const c = obj(raw);
   const ship = obj(c.ship);
+  const done = picks(STAGE_IDS, c.done);
   return {
-    done: picks(STAGE_IDS, c.done),
+    // Voyages saved before Saturn and Mars came first: whoever has the ship has been there.
+    done: done.includes('harbor') ? [...new Set([...FIRST, ...done])] : done,
     found: picks(STAGE_IDS, c.found),
     seen: picks(SCENE_IDS, c.seen),
     ship: Object.fromEntries(PARTS.map((k) => [k, int(ship[k], 0, MAX_PART)])) as Campaign['ship'],
@@ -143,6 +147,7 @@ export function cleanAction(raw: unknown): Action | null {
     case 'travel': return to ? { a: 'travel', to } : null;
     case 'difficulty': return { a: 'difficulty', n: int(a.n, 0, DIFFICULTIES.length - 1) };
     case 'ready': return scene ? { a: 'ready', scene } : null;
+    case 'pull': return Number.isInteger(a.t) && (a.t as number) >= 0 && (a.t as number) <= JUMP.end ? { a: 'pull', t: a.t as number } : null;
     case 'helm': case 'home': case 'again': return { a: a.a };
     default: return null;
   }

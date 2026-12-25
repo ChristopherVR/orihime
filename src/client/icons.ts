@@ -4,6 +4,7 @@ import type { HeroId } from '../sim/types.ts';
 import { CAST } from '../story/cast.ts';
 import { RARITY_COLORS } from './colors.ts';
 import { Figure3, gun, isSoft, weapon, type Outfit } from './three/people.ts';
+import { VESSELS, orihime } from './three/ships.ts';
 import type { Studio } from './three/studio.ts';
 import { Skin, part, type Kit } from './three/toon.ts';
 
@@ -38,19 +39,19 @@ export class Icons {
     return out;
   }
 
-  item(i: Item): HTMLCanvasElement {
-    const key = `${i.base}:${i.rarity}`;
+  item(i: Item, size = 128): HTMLCanvasElement {
+    const key = `${i.base}:${i.rarity}:${size}`;
     let c = this.made.get(key);
-    if (!c) this.made.set(key, (c = this.photograph(i)));
+    if (!c) this.made.set(key, (c = this.photograph(i, size)));
     return this.copy(c);
   }
-  private photograph(i: Item): HTMLCanvasElement {
+  private photograph(i: Item, px: number): HTMLCanvasElement {
     const b = baseOf(i.base);
     if (b.slot === 'suit') {
       const f = new Figure3({ look: { ...CAST.kaito.look, coat: '#e9e2d0', trim: RARITY_COLORS[i.rarity] ?? '#c8d0e4' }, outfit: OUTFIT[i.base] ?? 'uniform', arm: 'none' });
       for (let n = 0; n < 20; n++) f.play('idle', 0, 1.2, 0.05, 0);
       f.root.rotation.y = -1.2;
-      const c = this.studio.shoot(f.root, 128, 128, [0, 78, 300], [0, 62, 0], 14);
+      const c = this.studio.shoot(f.root, px, px, [0, 78, 300], [0, 62, 0], 14);
       f.dispose();
       return c;
     }
@@ -65,7 +66,7 @@ export class Icons {
     const box = new THREE.Box3().setFromObject(tilt);
     const [mid, size] = [box.getCenter(new THREE.Vector3()), box.getSize(new THREE.Vector3())];
     const far = Math.max(size.x, size.y) * 0.56 / Math.tan(0.1745) + size.z / 2;
-    const c = this.studio.shoot(tilt, 128, 128, [mid.x, mid.y, mid.z + far], [mid.x, mid.y, mid.z], 20);
+    const c = this.studio.shoot(tilt, px, px, [mid.x, mid.y, mid.z + far], [mid.x, mid.y, mid.z], 20);
     skin.dispose();
     return c;
   }
@@ -83,6 +84,30 @@ export class Icons {
         glow: arm?.rarity ?? 0, scarf: color, soft: isSoft(id),
       }), w, h);
       this.made.set(key, c);
+    }
+    return this.copy(c);
+  }
+  /** The ship, side on and a little above, for the workshop. */
+  ship(w = 1500, h = 560): HTMLCanvasElement {
+    let c = this.made.get('ship');
+    if (!c) {
+      const s = orihime();
+      s.pose(1, { thrust: 0.6, power: 0, aim: 0, limp: false, loom: 0.3 });
+      this.made.set('ship', (c = this.studio.shoot(s.root, w, h, [150, 150, 640], [0, 12, 0], 17)));
+    }
+    return this.copy(c);
+  }
+  /** What you are up against, for the difficulty cards. */
+  foe(n: number): HTMLCanvasElement {
+    const key = `foe:${n}`;
+    let c = this.made.get(key);
+    if (!c) {
+      const s = VESSELS[(['fighter', 'destroyer', 'carrion', 'noctuary'] as const)[n]!]!();
+      s.pose(1, { thrust: 0.7, power: 0.5, aim: 0, limp: false });
+      s.root.rotation.y = -0.55;
+      const size = new THREE.Box3().setFromObject(s.root).getSize(new THREE.Vector3());
+      const far = (Math.max(size.x, size.z) * 0.4) / Math.tan(0.157);
+      this.made.set(key, (c = this.studio.shoot(s.root, 760, 460, [far * 0.12, far * 0.36, far], [0, 0, 0], 18)));
     }
     return this.copy(c);
   }

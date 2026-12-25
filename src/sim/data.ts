@@ -82,6 +82,10 @@ export const SHIP = {
   missiles: { cool: 190, count: 4, damage: 22, speed: 420, life: 170 },
   burn: { ticks: 30, iframes: 18, speed: 620, stamina: 34 },
   screen: { ticks: 34, from: 1, to: 22, stamina: 26, radius: 175 },
+  /** The deck guns look after themselves: small stuff that comes close gets shot at, unless every light is feeding the cannon. */
+  flak: { cool: 13, range: 360, damage: 3, torpedo: 0.14, biggest: 30 },
+  /** What the old cruiser has in place of a Dawn Cannon: every tube at once. */
+  salvo: { count: 12, damage: 20, speed: 470, life: 170 },
   /** Ticks to charge the Dawn Cannon, then to fire it. */
   charge: 150, beam: 50, beamDamage: 34, beamWidth: 46, beamLen: 2600,
 } as const;
@@ -115,6 +119,10 @@ export const onGround = (c: Craft) => c !== 'ship' && c !== 'wing';
 /** Stealth missions: how long being looked at takes to become being seen, and what a knife in the back is worth. */
 export const STEALTH = { notice: 42, cone: 0.6, close: 110, tiptoe: 46, knife: 6, shout: 620 } as const;
 /** Where it is dark, the hollow crew can only be hurt while somebody's lamp is on them. */
+/** Fire from something enormous and out of sight, straight down the way out. */
+export const BARRAGE = { every: 200, delay: 85, life: 24, width: 58, back: 2300, len: 4600, damage: 21 } as const;
+/** A fight that can only be outlasted: fresh fighters this often, this many at a time. */
+export const SIEGE = { every: 13 * 60, fighters: 3 } as const;
 export const LAMP = { reach: 470, half: 0.5, close: 85 } as const;
 
 export const weaponOf = (p: Player) => WEAPONS[p.d.weapon];
@@ -170,7 +178,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   tessaly: foe('Commander Tessaly Vane', 2660, 90, 28, 170, 1200, 35, 220, { boss: 'boss', title: 'Warden of the Nightforge' }),
   sovereign: foe('The Glass Sovereign', 2180, 110, 76, 90, 1200, 29, 260, { boss: 'boss', heavy: true, title: 'Mother of the pale sands' }),
   baron: foe('Baron Pincushion', 3020, 100, 78, 135, 1200, 31, 300, { boss: 'boss', heavy: true, title: 'Somebody\'s old enemy' }),
-  picket: foe('Picket Cruiser Harrow', 5850, 120, 40, 95, 2200, 43, 110, { half: 125, boss: 'mini', heavy: true, title: 'First of the line' }),
+  picket: foe('Picket Cruiser Harrow', 6500, 120, 40, 95, 2200, 43, 110, { half: 125, boss: 'mini', heavy: true, title: 'First of the line' }),
   mirage: foe('Hunter Mirage', 6400, 150, 38, 130, 2600, 52, 170, { half: 120, boss: 'mini', heavy: true, title: 'You have been in its sights for an hour' }),
   carrion: foe('Dreadnought Carrion', 2510, 200, 64, 55, 3000, 24, 320, { half: 210, boss: 'boss', heavy: true, title: 'She broke the fleet at Saturn' }),
   leviathan: foe('The Choir', 6050, 180, 95, 95, 3000, 43, 320, { boss: 'boss', heavy: true, title: 'It thought there might be another' }),

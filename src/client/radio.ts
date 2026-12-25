@@ -65,7 +65,7 @@ export class Radio {
     const step = Math.floor(this.t * FPS);
     if (step !== this.step) {
       this.step = step;
-      const mood = flap(this.t, now.len) > 0.35 ? 'talk' : blinkAt(this.t, now.line.text.length) ? 'shut' : 'open';
+      const mood = flap(this.t, now.len) > 0.62 ? 'talk' : flap(this.t, now.len) > 0.25 ? 'oh' : blinkAt(this.t, now.line.text.length) ? 'shut' : 'open';
       this.studio.caller(this.face.getContext('2d')!, 220, now.line.who, mood, this.t);
     }
     if (this.t < now.len + 0.35) return;
