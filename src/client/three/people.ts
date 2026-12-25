@@ -1,17 +1,21 @@
 import * as THREE from 'three';
 import type { GunKind, WeaponKind } from '../../sim/items.ts';
-import type { CastId, Look } from '../../story/cast.ts';
+import type { CastId } from '../../story/cast.ts';
 import { castOf } from '../../story/cast.ts';
+import { faceMesh, faceTexture, head, hollowHead, type HeadLook, type Mood } from './heads.ts';
+import { Ribbon, type RibbonCut } from './sculpt.ts';
 import { Kit, Skin, glowSprite, part, shade } from './toon.ts';
+import { SHIN, THIGH, dress, foreArm, hips as hipsOf, shin, thigh, torso as torsoOf, upperArm, type Outfit } from './wardrobe.ts';
+
+export type { Mood } from './heads.ts';
+export type { Outfit } from './wardrobe.ts';
 
 const { PI, sin, cos, abs, max, min } = Math;
-
-export type Outfit = 'uniform' | 'plate' | 'coat' | 'void' | 'regency' | 'hollow';
 export type Arm = WeaponKind | 'rifle' | 'lance' | 'shield' | 'twin' | 'none';
 export type Anim =
   | 'idle' | 'run' | 'wind' | 'cut' | 'back' | 'finish' | 'heavyWind' | 'heavy' | 'dodge' | 'parry' | 'heal' | 'special' | 'thread' | 'hurt' | 'held' | 'down' | 'aim' | 'dead' | 'talk' | 'cheer' | 'command' | 'sit';
 export interface FigureLook {
-  look: Pick<Look, 'skin' | 'hair' | 'style' | 'coat' | 'trim' | 'extra' | 'eyes'>;
+  look: HeadLook;
   outfit: Outfit;
   arm: Arm;
   gun?: GunKind | 'none';
@@ -24,215 +28,6 @@ export interface FigureLook {
   soft?: boolean;
 }
 export const BLADES = ['#8fdcff', '#7dffae', '#6aa4ff', '#ffb03a', '#e58aff'];
-
-// ---------------------------------------------------------------- faces, painted on a curved decal
-
-const faces = new Map<string, THREE.Texture>();
-export type Mood = 'open' | 'shut' | 'angry' | 'talk';
-function faceTexture(l: FigureLook['look'], soft: boolean, mood: Mood): THREE.Texture {
-  const key = `${l.skin}${l.eyes}${l.hair}${l.extra}${soft}${mood}`;
-  const had = faces.get(key);
-  if (had) return had;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 512;
-  const c = canvas.getContext('2d')!;
-  c.lineCap = c.lineJoin = 'round';
-  const ink = shade(l.hair, -0.72);
-  for (const s of [-1, 1]) {
-    c.save();
-    c.translate(256 + s * 98, 262);
-    c.scale(s, 1);
-    const h = mood === 'angry' ? 0.8 : 1;
-    if (mood === 'shut') {
-      c.lineWidth = 15;
-      c.strokeStyle = ink;
-      c.beginPath();
-      c.moveTo(-46, -4);
-      c.quadraticCurveTo(4, 34, 52, -8);
-      c.stroke();
-    } else {
-      // White, iris, pupil, two lights: tall eyes with a heavy upper lid.
-      c.beginPath();
-      c.moveTo(-46, 8);
-      c.bezierCurveTo(-40, -70 * h, 34, -84 * h, 52, -22);
-      c.bezierCurveTo(56, 40, 30, 66, -4, 64);
-      c.bezierCurveTo(-34, 62, -46, 40, -46, 8);
-      c.fillStyle = '#ffffff';
-      c.fill();
-      c.save();
-      c.clip();
-      const g = c.createLinearGradient(0, -62, 0, 62);
-      g.addColorStop(0, shade(l.eyes, -0.7));
-      g.addColorStop(0.5, l.eyes);
-      g.addColorStop(1, shade(l.eyes, 0.6));
-      c.fillStyle = g;
-      c.beginPath();
-      c.ellipse(2, 2, 35, 56, 0, 0, PI * 2);
-      c.fill();
-      c.fillStyle = shade(l.eyes, -0.85);
-      c.beginPath();
-      c.ellipse(2, 0, 15, 26, 0, 0, PI * 2);
-      c.fill();
-      c.fillStyle = 'rgba(20,10,50,.35)';
-      c.fillRect(-60, -90, 130, 48);
-      c.fillStyle = '#fff';
-      c.beginPath();
-      c.ellipse(-12 * s, -24, 13, 17, 0, 0, PI * 2);
-      c.ellipse(15 * s, 30, 7, 9, 0, 0, PI * 2);
-      c.fill();
-      c.restore();
-      c.strokeStyle = ink;
-      c.lineWidth = 17;
-      c.beginPath();
-      c.moveTo(-48, 0);
-      c.bezierCurveTo(-38, -72 * h, 34, -84 * h, 58, -20);
-      c.stroke();
-      if (soft) {
-        c.lineWidth = 11;
-        c.beginPath();
-        c.moveTo(50, -34);
-        c.lineTo(74, -52);
-        c.moveTo(56, -18);
-        c.lineTo(78, -26);
-        c.stroke();
-      }
-      c.lineWidth = 6;
-      c.beginPath();
-      c.moveTo(-14, 68);
-      c.lineTo(28, 62);
-      c.stroke();
-    }
-    c.strokeStyle = shade(l.hair, -0.4);
-    c.lineWidth = soft ? 10 : 15;
-    c.beginPath();
-    c.moveTo(-50, mood === 'angry' ? -76 : -100);
-    c.quadraticCurveTo(4, -124, 58, mood === 'angry' ? -122 : -98);
-    c.stroke();
-    c.restore();
-  }
-  c.strokeStyle = shade(l.skin, -0.5);
-  c.lineWidth = 7;
-  c.beginPath();
-  c.moveTo(258, 322);
-  c.lineTo(266, 336);
-  c.stroke();
-  if (mood === 'talk') {
-    c.fillStyle = '#8a2438';
-    c.beginPath();
-    c.ellipse(256, 398, 26, 22, 0, 0, PI * 2);
-    c.fill();
-    c.stroke();
-  } else {
-    c.strokeStyle = shade(l.skin, -0.62);
-    c.lineWidth = 8;
-    c.beginPath();
-    c.moveTo(232, 396);
-    c.quadraticCurveTo(256, mood === 'angry' ? 388 : 406, 282, 394);
-    c.stroke();
-  }
-  if (soft) {
-    c.fillStyle = 'rgba(255,110,110,.22)';
-    for (const x of [120, 392]) { c.beginPath(); c.ellipse(x, 346, 34, 17, 0, 0, PI * 2); c.fill(); }
-  }
-  if (l.extra === 'scar') { c.strokeStyle = '#c05a50'; c.lineWidth = 9; c.beginPath(); c.moveTo(392, 150); c.lineTo(372, 350); c.stroke(); }
-  if (l.extra === 'patch') { c.fillStyle = '#221a2c'; c.strokeStyle = '#221a2c'; c.lineWidth = 14; c.beginPath(); c.ellipse(354, 262, 64, 70, 0, 0, PI * 2); c.fill(); c.beginPath(); c.moveTo(0, 130); c.lineTo(512, 226); c.stroke(); }
-  const t = new THREE.CanvasTexture(canvas);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  faces.set(key, t);
-  return t;
-}
-const FACE = new THREE.SphereGeometry(1, 20, 16, PI * 0.72, PI * 0.56, PI * 0.26, PI * 0.5);
-
-// ---------------------------------------------------------------- heads
-
-function head(k: Kit, l: FigureLook['look'], soft: boolean): void {
-  const hair = (pts: [number, number, number][], r: number, tint = 0) => k.lock(pts, r, tint ? shade(l.hair, tint) : l.hair, { gloss: 0.5, flat: 0.62 });
-  if (l.style === 'robot') {
-    k.ball(17, 14.5, 17, '#e0503c', { gloss: 0.8 });
-    k.box(8, 13, 24, '#141c2c', { at: [12.5, 0.5, 0], r: 4, gloss: 1 });
-    for (const z of [-6, 6]) k.ball(1.4, 4, 3, '#8ff8e0', { at: [16.6, 1, z], glow: 2 });
-    k.tube(3, 3, 3.5, '#ffc84a', { at: [0, 0, 17], rot: [PI / 2, 0, 0], mirror: true });
-    k.limb([0, 13, 0], [-3, 25, 0], 0.9, 0.7, '#5a5a70');
-    k.ball(2.8, 2.8, 2.8, '#ffc84a', { at: [-3, 27, 0], glow: 1.4 });
-    return;
-  }
-  if (l.style === 'helm') {
-    // Regency soldiers never show a face: a beetle's brow over one burning slit.
-    k.ball(16, 17, 15, shade(l.coat, -0.1), { gloss: 0.6 });
-    k.box(9, 3.6, 19, l.eyes, { at: [11.5, 0, 0], glow: 2.2, r: 1 });
-    k.slab([[-10, 3], [17, 3], [13, 13], [-4, 17], [-15, 11]], 25, shade(l.coat, 0.1), { bevel: 5, gloss: 0.5 });
-    k.slab([[2, -4], [17, -4], [11, -16], [1, -15]], 14, l.trim, { bevel: 3, gloss: 0.7 });
-    k.lock([[3, 14, 0], [-10, 25, 0], [-30, 25, 0]], 4.6, l.trim, { flat: 0.5, gloss: 0.8 });
-    k.lock([[2, 6, 14], [-10, 16, 18], [-24, 14, 20]], 3, l.trim, { mirror: true, gloss: 0.8 });
-    return;
-  }
-  // Tapered anime skull: round crown, pointed chin
-  const g = new THREE.SphereGeometry(1, 26, 20);
-  const p = g.getAttribute('position');
-  for (let i = 0; i < p.count; i++) {
-    let [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
-    const low = max(0, -y);
-    z *= 1 - low * low * 0.42;
-    x *= 1 - low * low * (x > 0 ? 0.1 : 0.42);
-    y = y < 0 ? y * 1.08 : y;
-    p.setXYZ(i, x * 15.5, y * 16.5, z * 14.5);
-  }
-  g.computeVertexNormals();
-  k.add(g, l.skin);
-  k.ball(2, 3.6, 2.6, l.skin, { at: [-1, -1, 14.4], mirror: true, n: 10 });
-  if (l.extra === 'beard') for (const [z, x] of [[0, 14], [5, 12.5], [-5, 12.5], [10, 7], [-10, 7]] as const) hair([[x - 3, -7, z], [x, -14, z * 0.9], [x - 2, -22 + abs(z) * 0.5, z * 0.6]], 5);
-  if (l.extra === 'glasses') for (const z of [-6.3, 6.3]) k.torus(4.6, 0.55, '#d8dcec', { at: [15.4, -0.5, z], rot: [0, PI / 2 - z * 0.05, 0], gloss: 1, n: 20 });
-  if (l.style !== 'bald') k.ball(16.6, 17.6, 15.8, l.hair, { at: [-2.6, 2.6, 0], n: 26 });
-  switch (l.style) {
-    case 'swept':
-      for (const [z, bz, len] of [[-11, -14, 3], [-6, -11, 0], [-1, -4.5, -3.5], [4, 3, -1.5], [9, 11.5, 1]] as const) hair([[0, 18, z * 0.6], [13, 16, z], [17.5, 5 + len, bz], [15.5, -2 + len, bz * 1.12]], 5.4, z === -1 ? 0.05 : 0);
-      for (const [z, y] of [[-10, 12], [0, 20], [10, 13]] as const) hair([[4, y, z * 0.7], [-9, y + 9, z], [-25, y + 6, z * 1.3]], 6.4);
-      for (const [z, y] of [[-12, 0], [-5, -4], [5, -4], [12, 0], [0, 6]] as const) hair([[-6, y + 5, z], [-18, y - 1, z * 1.15], [-26, y - 9, z * 1.2]], 6);
-      hair([[4, 8, 13], [6, -2, 16], [4, -11, 15]], 3.4); hair([[4, 8, -13], [6, -2, -16], [4, -11, -15]], 3.4);
-      break;
-    case 'crop':
-      for (const [z, len] of [[-9, 2], [-4, 0], [1, 1], [6, -1], [10, 2]] as const) hair([[0, 18, z * 0.6], [12, 16, z], [16.6, 8 + len, z * 1.08]], 5);
-      for (const z of [-10, -3, 4, 11]) hair([[-8, 6, z], [-17, -4, z], [-18, -13, z * 0.9]], 5.4);
-      hair([[3, 8, 13], [4, 0, 15.4], [3, -7, 14.5]], 3); hair([[3, 8, -13], [4, 0, -15.4], [3, -7, -14.5]], 3);
-      break;
-    case 'bun':
-      for (const [z, bz] of [[-8, -13], [-3, -9], [3, 9], [8, 13]] as const) hair([[0, 18, z * 0.6], [13, 15, z], [16, 5, bz], [11, -5, bz * 1.15]], 5);
-      k.ball(9.5, 9, 9.5, l.hair, { at: [-17, 13, 0], gloss: 0.6 });
-      k.torus(6, 1.3, '#e0b04a', { at: [-12, 10, 0], rot: [0, PI / 2, 0.6], gloss: 1, n: 20 });
-      break;
-    case 'braid':
-      for (const [z, bz, len] of [[-9, -13, 2], [-3, -8, 0], [3, 2, -2], [9, 11.5, 1]] as const) hair([[0, 18, z * 0.6], [13, 16, z], [17.3, 5 + len, bz], [14.5, -4 + len, bz * 1.15]], 5.6);
-      for (const s of [-1, 1]) hair([[5, 9, 13 * s], [8, -4, 16 * s], [5, -20, 14.5 * s]], 3.8);
-      break;
-    case 'curls': {
-      const n = 34;
-      for (let i = 0; i < n; i++) {
-        // Even scatter over the scalp, skipping the face
-        const y = 1 - (i / (n - 1)) * 1.35;
-        const r = Math.sqrt(max(0, 1 - y * y));
-        const a = i * 2.39996;
-        const [x, z] = [cos(a) * r, sin(a) * r];
-        if (x > 0.35 && y < 0.45) continue;
-        k.ball(7, 7, 7, i % 4 ? l.hair : shade(l.hair, 0.04), { at: [x * 17 - 2.5, y * 18 + 3.5, z * 18], n: 10 });
-      }
-      break;
-    }
-    case 'long':
-      for (const [z, bz, len] of [[-9, -14, 0], [-4, -10, 3], [3, 8, 3], [9, 14, 0]] as const) hair([[0, 18, z * 0.6], [13, 16, z], [17, 4 + len, bz], [14, -8 + len, bz * 1.1]], 5.4);
-      for (let i = 0; i < 9; i++) { const z = (i - 4) * 3.9; hair([[-7, 9, z], [-19, -8, z * 1.15], [-20, -34, z * 1.3], [-24 - (i % 3) * 3, -62 - (i % 2) * 8, z * 1.35]], 6.6, i % 2 ? 0.1 : 0); }
-      for (const s of [-1, 1]) hair([[4, 9, 13 * s], [7, -8, 17 * s], [6, -26, 16 * s], [3, -44, 15 * s]], 4.6);
-      break;
-    default: break;
-  }
-  if (l.extra === 'goggles') {
-    k.torus(17.2, 1.5, '#7a4a34', { at: [-2, 7, 0], rot: [PI / 2, -0.36, 0], n: 30 });
-    k.tube(5, 4.4, 5, '#e4e6f0', { at: [15, 13.5, 5.6], rot: [0, 0, -1.25], mirror: true, gloss: 0.8 });
-    k.tube(3.7, 3.7, 0.8, '#5fe0d0', { at: [17.6, 14.4, 5.6], rot: [0, 0, -1.25], mirror: true, glow: 1.1 });
-  }
-  if (l.extra === 'circlet') { k.torus(16.8, 0.8, '#ffe08a', { at: [-0.5, 7, 0], rot: [PI / 2, -0.2, 0], gloss: 1, n: 36 }); k.ball(1.6, 2.6, 1.6, '#9fecff', { at: [16.8, 9.5, 0], glow: 2.6 }); }
-  void soft;
-}
 
 // ---------------------------------------------------------------- weapons: along +x from the grip
 
@@ -309,6 +104,8 @@ interface Pose {
   w: number; wy: number;
 }
 const REST: Pose = { x: 0, y: 0, roll: 0, lean: 0.06, twist: 0, tip: 0, head: 0.22, look: 0, aR: 0.12, aRx: 0.22, eR: 0.45, aL: -0.05, aLx: 0.24, eL: 0.4, lR: 0.16, kR: -0.14, lL: -0.16, kL: -0.14, wide: 0.1, w: 0.2, wy: 0 };
+/** Height of the hips when standing straight. */
+const HIP = THIGH + SHIN + 2;
 const KEYS = Object.keys(REST) as (keyof Pose)[];
 
 function target(anim: Anim, k: number, t: number, run: number, arm: Arm): Pose {
@@ -363,25 +160,24 @@ export class Figure3 {
   private readonly torso = new THREE.Group();
   private readonly headJ = new THREE.Group();
   private readonly j: Record<'aR' | 'eR' | 'aL' | 'eL' | 'lR' | 'kR' | 'lL' | 'kL' | 'wrist', THREE.Group>;
-  private readonly cloth: { joints: THREE.Group[]; rest: number; k: number }[] = [];
-  private readonly face: THREE.MeshBasicMaterial | null = null;
+  private readonly cloth: { sheet: Ribbon; rest: number; k: number; kick: number }[] = [];
+  private readonly plait: THREE.Group[] = [];
+  private readonly face: THREE.MeshToonMaterial | null = null;
   private readonly def: FigureLook;
   private readonly side: THREE.Group | null = null;
   private readonly fist: THREE.Group;
   private mood: Mood = 'open';
   private last = new THREE.Vector3();
   private drag = 0;
+  private beat = 1;
 
   constructor(f: FigureLook) {
     this.def = f;
     const { look: l, outfit } = f;
     const soft = !!f.soft;
-    const key = `${l.skin}${l.hair}${l.style}${l.coat}${l.trim}${outfit}`;
+    const d = dress(l, outfit, soft, f.arm !== 'none' || (!!f.gun && f.gun !== 'none'));
+    const key = `${l.skin}${l.hair}${l.style}${l.coat}${l.trim}${l.gear}${l.extra}${outfit}${soft}${d.grip}`;
     const regency = outfit === 'regency';
-    const suit = outfit === 'void' ? '#26305a' : outfit === 'hollow' ? '#7f8898' : l.coat;
-    const sleeve = suit;
-    const legs = regency ? shade(l.coat, -0.35) : outfit === 'hollow' ? '#626a7c' : outfit === 'void' ? '#1c2448' : outfit === 'plate' ? '#4a5272' : '#2b3358';
-    const boot = regency ? '#2c2236' : outfit === 'hollow' ? '#4a5060' : l.trim;
     const group = () => new THREE.Group();
     this.j = { aR: group(), eR: group(), aL: group(), eL: group(), lR: group(), kR: group(), lL: group(), kL: group(), wrist: group() };
     const { hips, torso, headJ, j } = this;
@@ -391,95 +187,41 @@ export class Figure3 {
     torso.add(headJ);
     this.root.scale.setScalar(f.size ?? 1);
 
-    hips.add(part(this.skin, `hips:${key}`, (k) => {
-      k.ball(9.6, 7.5, 11, legs, { at: [0, -1, 0] });
-      k.tube(10.2, 9.8, 4.4, regency ? l.trim : '#3a2c3c', { at: [0, 5, 0], s: [0.86, 1, 1.06] });
-      k.box(3, 5, 7, '#f0c050', { at: [8.8, 5, 0], gloss: 1, r: 1 });
-    }));
+    hips.add(part(this.skin, `hips:${key}`, (k) => hipsOf(k, d)));
     torso.position.y = 5;
-    torso.add(part(this.skin, `torso:${key}`, (k) => {
-      const wide = outfit === 'plate' ? 1.22 : regency ? 1.14 : soft ? 0.92 : 1.05;
-      k.lathe([[8.6, -1], [8, 7], [10.4, 19], [11.6, 27], [9.4, 34], [4.4, 38], [0, 38.6]], suit, { s: [0.82, 1, wide], gloss: outfit === 'void' ? 0.6 : 0 });
-      k.tube(4.1, 3.8, 9, l.style === 'robot' ? '#4a4a60' : regency || outfit === 'hollow' ? '#2c2236' : l.skin, { at: [0.6, 40, 0], n: 12 });
-      if (outfit === 'uniform' || outfit === 'coat') {
-        // Crew jacket: a broad coloured yoke that sweeps to a point, high collar, gold piping
-        k.slab([[-13, 35], [13, 35], [15.5, 28], [0, 9], [-15.5, 28]], 3, l.trim, { at: [8.4, 0, 0], rot: [0, PI / 2, -0.1], bevel: 1 });
-        k.slab([[-13, 35], [13, 35], [14.5, 25], [-14.5, 25]], 3, l.trim, { at: [-8.6, 0, 0], rot: [0, PI / 2, 0.08], bevel: 1 });
-        k.torus(5.8, 2.3, l.trim, { at: [0, 38.4, 0], rot: [PI / 2, 0.12, 0], n: 22 });
-        k.box(2, 3, 5, '#f4d060', { at: [10.8, 29, -7], gloss: 1 });
-      }
-      if (outfit === 'plate') {
-        k.slab([[-14, 33], [14, 33], [15, 20], [9, 7], [-9, 7], [-15, 20]], 9, '#aab4d4', { at: [6.5, 0, 0], rot: [0, PI / 2, 0], bevel: 2.6, gloss: 0.7 });
-        k.slab([[-13, 34], [13, 34], [12, 10], [-12, 10]], 8, '#aab4d4', { at: [-6.5, 0, 0], rot: [0, PI / 2, 0], bevel: 2.4, gloss: 0.5 });
-        k.box(3, 7, 7, l.trim, { at: [12, 23, 0], glow: 1.3 });
-        k.torus(7, 2.8, l.trim, { at: [0, 37, 0], rot: [PI / 2, 0, 0], n: 20 });
-      }
-      if (outfit === 'void') {
-        for (const z of [-5.5, 5.5]) k.box(1.4, 24, 1.8, l.trim, { at: [9.8, 19, z], rot: [z * 0.02, 0, 0.04], glow: 1.8, r: 0 });
-        k.ball(3.4, 3.4, 3.4, '#a8f0ff', { at: [9, 27, 0], glow: 1.8, n: 12 });
-        k.torus(6.2, 2, l.trim, { at: [0, 38, 0], rot: [PI / 2, 0, 0], gloss: 0.8, n: 20 });
-        k.box(8, 18, 16, '#3a4880', { at: [-10, 24, 0], r: 2.5, gloss: 0.5 });
-      }
-      if (regency) {
-        k.slab([[-13, 34], [13, 34], [16, 24], [0, 5], [-16, 24]], 6, shade(l.coat, 0.14), { at: [7.4, 0, 0], rot: [0, PI / 2, 0], bevel: 2, gloss: 0.5 });
-        k.slab([[-2.5, 32], [2.5, 32], [0, 8]], 8, l.trim, { at: [8.6, 0, 0], rot: [0, PI / 2, 0], bevel: 0.8, gloss: 0.9 });
-        k.torus(8, 3, l.trim, { at: [-1, 37, 0], rot: [PI / 2, 0, 0], gloss: 0.8, n: 20 });
-      }
-      if (outfit === 'hollow') {
-        k.torus(9, 3.4, '#aab2c0', { at: [0, 36, 0], rot: [PI / 2, 0, 0], n: 22 });
-        k.box(11, 24, 21, '#5a6274', { at: [-11, 21, 0], r: 3 });
-        for (const [y, z] of [[22, 3], [16, -4], [27, -2]] as const) k.box(1.6, 6, 1.4, l.trim, { at: [9.6, y, z], rot: [0.7 + z, 0, 0], glow: 2, r: 0 });
-      }
-    }));
-    headJ.position.set(1.5, 54, 0);
-    if (outfit === 'hollow') {
-      headJ.add(part(this.skin, `hollowhead:${l.trim}`, (k) => {
-        k.ball(16, 16.5, 16, '#8a94a4', { gloss: 0.4 });
-        k.ball(12, 12, 13, '#0a0f1c', { at: [5, 0, 0], gloss: 1 });
-        for (const z of [-5, 5]) k.ball(1.6, 2.6, 2.4, l.trim, { at: [16.4, 1, z], glow: 2.8, n: 10 });
-        k.lock([[14, 10, -3], [17, 3, 0], [15, -8, 5]], 0.9, l.trim, { glow: 1.6 });
-      }));
-    } else {
-      headJ.add(part(this.skin, `head:${key}${l.extra}${soft}`, (k) => head(k, l, soft)));
+    torso.add(part(this.skin, `torso:${key}`, (k) => torsoOf(k, d)));
+    // Children keep a child's proportions.
+    headJ.scale.setScalar((f.size ?? 1) < 0.8 ? 1.04 : d.robot ? 0.94 : 0.85);
+    headJ.position.set(1.2, 52.6, 0);
+    if (outfit === 'hollow') headJ.add(part(this.skin, `hollowhead:${l.trim}`, (k) => hollowHead(k, l.trim)));
+    else {
+      headJ.add(part(this.skin, `head:${key}${l.age}${JSON.stringify(l.face)}`, (k) => head(k, l, soft)));
       if (l.style !== 'helm' && l.style !== 'robot') {
-        this.face = new THREE.MeshBasicMaterial({ map: faceTexture(l, soft, 'open'), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-        const m = new THREE.Mesh(FACE, this.face);
-        m.scale.set(15.9, 17.3, 14.9);
+        const m = faceMesh(this.skin, l, soft);
+        this.face = m.material;
         headJ.add(m);
+        // Loose hair would throw bars across the face; its shadow is painted on instead.
+        headJ.traverse((o) => void (o.receiveShadow = false));
       }
     }
 
     const armOf = (z: number, shoulder: THREE.Group, elbow: THREE.Group) => {
-      shoulder.position.set(0, 32, z * (outfit === 'plate' ? 15.5 : regency ? 14.6 : soft ? 11.6 : 13.4));
+      shoulder.position.set(-0.4, 30.5, z * (outfit === 'plate' || regency ? 14.6 : d.robot ? 16 : soft ? 11.8 : 13.8));
       elbow.position.y = -20;
       torso.add(shoulder);
       shoulder.add(elbow);
-      shoulder.add(part(this.skin, `arm:${key}${z}`, (k) => {
-        k.limb([0, 0, 0], [0, -20, 0], 4.9, 4, sleeve);
-        if (outfit === 'plate') k.ball(9, 8.4, 8.6, '#aab4d4', { at: [0, 1.5, z * 2], gloss: 0.7 }).torus(7.6, 1.4, l.trim, { at: [0, -2.5, z * 2], rot: [PI / 2, 0, 0], n: 20 });
-        else if (regency) k.slab([[-9, 0], [-5, 9], [6, 9], [10, 0], [0, -5]], 11, l.trim, { at: [0, 1, z * 3], rot: [z * 0.2, 0, 0], bevel: 3, gloss: 0.8 });
-        else k.ball(5.9, 5.4, 5.7, l.trim, { at: [0, 0.5, z * 0.6] });
-      }));
-      elbow.add(part(this.skin, `fore:${key}`, (k) => {
-        k.limb([0, 0, 0], [0, -14, 0], 4.1, 3.6, sleeve);
-        k.tube(4.8, 5.4, 8, regency ? l.trim : outfit === 'plate' ? '#aab4d4' : l.trim, { at: [0, -13, 0], n: 12, gloss: 0.3 });
-        k.ball(4.1, 4.6, 4, regency || outfit === 'hollow' ? '#2c2236' : '#f6f2ea', { at: [0.4, -19.5, 0], n: 12 });
-      }));
+      shoulder.add(part(this.skin, `arm:${key}${z}`, (k) => upperArm(k, z, d)));
+      elbow.add(part(this.skin, `fore:${key}${z}`, (k) => foreArm(k, z, d)));
     };
     armOf(1, j.aR, j.eR);
     armOf(-1, j.aL, j.eL);
     const legOf = (z: number, hip: THREE.Group, knee: THREE.Group) => {
-      hip.position.set(0, -2, z * 5.6);
-      knee.position.y = -27;
+      hip.position.set(0, -2, z * 5.4);
+      knee.position.y = -THIGH;
       hips.add(hip);
       hip.add(knee);
-      hip.add(part(this.skin, `thigh:${key}`, (k) => k.limb([0, 0, 0], [0, -27, 0], 6.4, 4.7, legs)));
-      knee.add(part(this.skin, `shin:${key}`, (k) => {
-        k.limb([0, 0, 0], [0, -22, 0], 4.8, 3.8, legs);
-        k.lathe([[4.6, -26], [5, -18], [6, -8], [6.4, -5], [5.4, -5]], boot, { gloss: 0.4 });
-        k.slab([[-5.4, -5], [-5.6, 3], [2, 4], [9, -0.5], [11.4, -5]], 9, boot, { at: [0.6, -23.5, 0], bevel: 2, gloss: 0.4 });
-        if (regency || outfit === 'plate') k.ball(5.2, 5.4, 5, regency ? l.trim : '#aab4d4', { at: [1.8, -1, 0], n: 12, gloss: 0.7 });
-      }));
+      hip.add(part(this.skin, `thigh:${key}${z}`, (k) => thigh(k, z, d)));
+      knee.add(part(this.skin, `shin:${key}${z}`, (k) => shin(k, z, d)));
     };
     legOf(1, j.lR, j.kR);
     legOf(-1, j.lL, j.kL);
@@ -512,45 +254,52 @@ export class Figure3 {
       this.fist.add(g);
     }
 
-    // Cloth: chains of flat links that trail behind movement.
-    const strip = (from: THREE.Object3D, at: [number, number, number], n: number, len: number, w: [number, number], color: string, rest: number, k: number) => {
-      const joints: THREE.Group[] = [];
-      let on = from;
-      for (let i = 0; i < n; i++) {
-        const g = group();
-        if (i) g.position.y = -len;
-        else g.position.set(...at);
-        const [a, b] = [w[0] + ((w[1] - w[0]) * i) / n, w[0] + ((w[1] - w[0]) * (i + 1)) / n];
-        g.add(part(this.skin, `cloth:${color}:${len}:${a}:${b}`, (q) => q.slab([[-a / 2, 0.6], [a / 2, 0.6], [b / 2, -len - 0.6], [-b / 2, -len - 0.6]], 1.6, i % 2 ? shade(color, -0.06) : color, { rot: [0, PI / 2, 0], bevel: 0.3 })));
-        on.add(g);
-        joints.push(g);
-        on = g;
-      }
-      this.cloth.push({ joints, rest, k });
+    // Cloth and loose hair: sheets that trail behind movement.
+    const strip = (from: THREE.Object3D, at: [number, number, number], cut: RibbonCut, rest: number, k: number, kick = 0) => {
+      const sheet = new Ribbon(this.skin, cut);
+      sheet.root.position.set(...at);
+      from.add(sheet.root);
+      this.cloth.push({ sheet, rest, k, kick });
     };
-    if (f.cape) strip(torso, [-9, 35, 0], 5, 13, [24, 40], f.cape, 0.1, 0.8);
+    const { suit } = d;
+    if (f.cape) strip(torso, [-8.5, 34, 0], { n: 6, len: 12, wide: (t) => 13 + t * 12, fold: 1.7, folds: 4, wrap: 17, thick: 1.4, color: f.cape, tip: shade(f.cape, -0.3), hem: -3 }, 0.1, 0.8);
     if (f.scarf) {
-      torso.add(part(this.skin, `scarf:${f.scarf}`, (k) => k.torus(6.8, 3.2, f.scarf!, { at: [0, 39.5, 0], rot: [PI / 2, 0.14, 0], n: 20 })));
-      strip(torso, [-7, 39, 3.5], 6, 9.5, [7.5, 10], f.scarf, 0.55, 1.5);
-      strip(torso, [-7, 38, -3.5], 5, 9, [7, 9], shade(f.scarf, -0.12), 0.4, 1.35);
+      const low = shade(f.scarf, -0.22);
+      torso.add(part(this.skin, `scarf:${f.scarf}`, (k) => {
+        k.torus(7.2, 2.7, f.scarf!, { at: [0, 37.4, 0], rot: [PI / 2, 0.2, 0], n: 24 });
+        k.torus(6.6, 2.3, f.scarf!, { at: [0.4, 40, 0], rot: [PI / 2, 0.06, 0.4], n: 24 });
+        k.ball(3.2, 3, 3.4, f.scarf!, { at: [-7.4, 37.5, 2.5], n: 12 });
+      }));
+      strip(torso, [-7.6, 37.6, 4], { n: 7, len: 8.6, wide: (t) => 2.8 + sin(min(1, t * 1.3) * PI * 0.5) * 3, fold: 0.7, folds: 2, thick: 1.2, color: f.scarf, tip: low, hem: 5 }, 0.55, 1.5);
+      strip(torso, [-7.6, 36.8, -2.6], { n: 6, len: 8.2, wide: (t) => 2.6 + sin(min(1, t * 1.3) * PI * 0.5) * 2.6, fold: 0.7, folds: 2, thick: 1.2, color: low, tip: shade(f.scarf, -0.4), hem: 5 }, 0.4, 1.35);
     }
-    if (outfit === 'coat' || l.style === 'long') for (const z of [-6.5, 0, 6.5]) strip(hips, [-6 + abs(z) * 0.2, 5, z], 3, 13, [8, 12], suit, 0.06, 0.45);
-    else if (outfit === 'uniform') for (const z of [-5, 5]) strip(hips, [-7, 5, z], 2, 11, [9.5, 9], suit, 0.05, 0.35);
-    if (regency) for (const z of [-7, 7]) strip(hips, [2, 4, z], 2, 11, [10, 8], shade(l.coat, 0.1), 0, 0.25);
+    if (outfit === 'coat' && !d.robot) {
+      // Skirts of the coat, split up the back and open over the legs.
+      for (const z of [-1, 1]) {
+        strip(hips, [-7.4, 5, z * 4.6], { n: 4, len: 10.5, wide: (t) => 5.2 + t * 2.6, fold: 0.9, folds: 2, wrap: 11, thick: 1.4, color: suit, tip: shade(suit, -0.28), hem: -2 }, 0.1, 0.45, z);
+        strip(hips, [1.2, 5, z * 10.8], { n: 4, len: 11, wide: (t) => 0.8 + t * 0.5, thick: 13, color: suit, tip: shade(suit, -0.28) }, 0.03, 0.3, z);
+      }
+    }
+    if (regency) for (const z of [-1, 1]) strip(hips, [4.6, 3, z * 5.6], { n: 3, len: 8, wide: (t) => 4.6 - t * 1.4, wrap: 0, thick: 2, color: shade(l.coat, 0.1), tip: shade(l.coat, -0.2), hem: 4 }, -0.12, 0.2, z);
+    if (l.style === 'long') {
+      const tip = shade(l.hair, -0.25);
+      for (const [z, w, n] of [[0, 9, 7], [-8, 6, 6], [8, 6, 6]] as const) strip(headJ, [-14.6 + abs(z) * 0.45, -4, z], { n, len: 11, wide: (t) => max(0.4, w * (0.8 + sin(t * PI) * 0.4) * (1 - t ** 4)), fold: 0.9, folds: 2, wrap: 15, thick: 3.4, color: l.hair, tip, gloss: 0.35 }, 0.1, 0.7);
+    }
     if (l.style === 'braid') {
-      const joints: THREE.Group[] = [];
       let on: THREE.Object3D = headJ;
-      for (let i = 0; i < 7; i++) {
+      for (let i = 0; i < 8; i++) {
         const g = group();
-        if (i) g.position.y = -8;
-        else g.position.set(-16, -3, 0);
-        const r = 5.8 - i * 0.45;
-        g.add(part(this.skin, `braid:${l.hair}${i}`, (k) => (i < 6 ? k.ball(r, 5.6, r, l.hair, { at: [0, -4, 0], gloss: 0.5, n: 12 }) : k.lock([[0, 1, 0], [0, -6, 0], [-2, -15, 0]], 4.4, l.hair).torus(3, 1.3, l.trim, { rot: [PI / 2, 0, 0], n: 14 }))));
+        if (i) g.position.y = -7.4;
+        else g.position.set(-15, -5, 0);
+        const r = 4.9 - i * 0.34;
+        g.add(part(this.skin, `braid:${l.hair}${i}`, (k) => {
+          if (i < 7) for (const s of [-1, 1]) k.ball(r * 0.86, 5.4, r * 0.66, l.hair, { at: [0, -4 + s * 1.7, s * r * 0.46], rot: [s * 0.62, 0, 0], gloss: 0.45, n: 12 });
+          else k.torus(2.4, 1.2, l.trim, { rot: [PI / 2, 0, 0], n: 14 }).lock([[0, 1, 0], [0.6, -7, 0], [-2, -16, 0]], 3.8, l.hair, { gloss: 0.4 });
+        }));
         on.add(g);
-        joints.push(g);
+        this.plait.push(g);
         on = g;
       }
-      this.cloth.push({ joints, rest: 0.05, k: 0.8 });
     }
     this.play('idle', 0, 0, 1);
   }
@@ -572,7 +321,7 @@ export class Figure3 {
     for (const key of KEYS) p[key] += (to[key] - p[key]) * (key === 'roll' && anim === 'dodge' ? 1 : f);
     const { j } = this;
     this.body.position.set(p.x, 0, 0);
-    this.hips.position.set(0, 58 + p.y, 0);
+    this.hips.position.set(0, HIP + p.y * (HIP / 58), 0);
     this.hips.rotation.set(p.tip, 0, p.roll);
     this.torso.rotation.set(0, p.twist, -p.lean);
     this.headJ.rotation.set(0, -p.twist * 0.7 + p.look, p.head + p.lean * 0.6);
@@ -596,17 +345,29 @@ export class Figure3 {
     const speed = dt > 0 && dt < 0.2 ? min(700, now.distanceTo(this.last) / dt) : 0;
     this.last.copy(now);
     this.drag += (speed / 300 - this.drag) * min(1, dt * 7);
-    for (const c of this.cloth) {
-      c.joints.forEach((q, i) => {
-        const base = i ? 0 : -(c.rest + min(1.25, this.drag * c.k)) + p.lean;
-        q.rotation.z = base + sin(t * (5 + this.drag * 4) - i * 0.9) * (0.05 + this.drag * 0.13) * (i ? 1 : 0.5);
-        q.rotation.x = sin(t * 3.1 - i * 0.7) * 0.05 * (1 + this.drag);
-      });
+    const wave = (i: number) => sin(t * (5 + this.drag * 4) - i * 0.9) * (0.05 + this.drag * 0.13) * (i ? 1 : 0.5);
+    const hang = (rest: number, k: number) => -(rest + min(1.25, this.drag * k)) + p.lean;
+    // Cloth redraws on twos, like the rest of the animation, which also halves its cost.
+    this.beat += dt;
+    const redraw = this.beat >= 1 / 31 || dt === 0;
+    if (redraw) this.beat = 0;
+    if (redraw) for (const { sheet, rest, k, kick } of this.cloth) {
+      // Coat skirts ride up over the thigh behind them.
+      const leg = kick > 0 ? p.lR : kick < 0 ? p.lL : 0;
+      for (let i = 0; i < sheet.bend.length; i++) {
+        sheet.bend[i] = (i ? 0 : hang(rest, k) + (kick ? min(0, leg) * 0.7 + (rest < 0 ? max(0, leg) : 0) - p.lean : 0)) + wave(i);
+        sheet.sway[i] = sin(t * 3.1 - i * 0.7) * 0.05 * (1 + this.drag);
+      }
+      sheet.settle();
     }
+    this.plait.forEach((q, i) => {
+      q.rotation.z = (i ? 0 : hang(0.05, 0.8)) + wave(i);
+      q.rotation.x = sin(t * 3.1 - i * 0.7) * 0.05 * (1 + this.drag);
+    });
   }
   dispose(): void {
     this.skin.dispose();
-    this.face?.dispose();
+    for (const c of this.cloth) c.sheet.dispose();
   }
 }
 

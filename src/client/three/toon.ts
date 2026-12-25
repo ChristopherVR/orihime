@@ -12,7 +12,7 @@ export interface Put {
   at?: V3;
   rot?: V3;
   s?: number | V3;
-  /** 0 matt .. 1 polished: size of the hard highlight. */
+  /** 0 matt .. 1 polished: size of the hard highlight. -1 also leaves out the rim light. */
   gloss?: number;
   /** Self-lit; the number is brightness, and above 1 it blooms. */
   glow?: number;
@@ -20,6 +20,10 @@ export interface Put {
   mirror?: boolean;
   /** Leave this piece out of the ink outline. */
   bare?: boolean;
+  /** Bend the normal used for light and shadow (never the outline), so a face or a head of hair shades as one clean shape. */
+  light?: (n: THREE.Vector3, p: THREE.Vector3) => void;
+  /** Tint each corner, for painted gradients. */
+  paint?: (c: THREE.Color, p: THREE.Vector3) => void;
 }
 
 const ramp = new THREE.DataTexture(new Uint8Array([0, 0, 0, 90, 255, 255, 255, 255]), 8, 1, THREE.RedFormat);
@@ -35,9 +39,16 @@ export class Skin {
   readonly light = new THREE.MeshBasicMaterial({ vertexColors: true });
   readonly ink = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide });
   readonly width = { value: 0.0014 };
+  private readonly extra: THREE.Material[] = [];
 
-  constructor() {
-    this.solid.onBeforeCompile = (s) => {
+  /** The same cel shading over a painted picture, for faces. */
+  painted(map: THREE.Texture): THREE.MeshToonMaterial {
+    const m = this.cel(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: ramp, map }));
+    this.extra.push(m);
+    return m;
+  }
+  private cel(m: THREE.MeshToonMaterial): THREE.MeshToonMaterial {
+    m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, { uFlash: this.flash, uRim: rimLight });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float gloss;\nvarying float vGloss;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGloss = gloss;');
       s.fragmentShader = s.fragmentShader
@@ -45,7 +56,7 @@ export class Skin {
         .replace('#include <opaque_fragment>', /* glsl */ `
           vec3 eye = normalize(vViewPosition);
           float edge = 1.0 - saturate(dot(normal, eye));
-          outgoingLight += uRim * smoothstep(0.66, 0.74, edge) * smoothstep(-0.2, 0.35, normal.y);
+          outgoingLight += uRim * smoothstep(0.66, 0.74, edge) * smoothstep(-0.2, 0.35, normal.y) * step(-0.5, vGloss);
           #if NUM_DIR_LIGHTS > 0
             vec3 halfway = normalize(directionalLights[0].direction + eye);
             float spec = pow(saturate(dot(normal, halfway)), 48.0);
@@ -54,7 +65,12 @@ export class Skin {
           outgoingLight = outgoingLight + uFlash;
           #include <opaque_fragment>`);
     };
-    this.solid.customProgramCacheKey = () => 'toon';
+    m.customProgramCacheKey = () => 'toon';
+    return m;
+  }
+
+  constructor() {
+    this.cel(this.solid);
     this.ink.onBeforeCompile = (s) => {
       s.uniforms.uWidth = this.width;
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 onorm;\nuniform float uWidth;')
@@ -65,7 +81,7 @@ export class Skin {
     this.ink.customProgramCacheKey = () => 'ink';
   }
   fade(a: number): void {
-    for (const m of [this.solid, this.light, this.ink]) {
+    for (const m of [this.solid, this.light, this.ink, ...this.extra]) {
       const see = a < 0.995;
       if (m.transparent !== see) {
         m.transparent = see;
@@ -78,6 +94,7 @@ export class Skin {
     this.solid.dispose();
     this.light.dispose();
     this.ink.dispose();
+    for (const m of this.extra) m.dispose();
   }
 }
 
@@ -127,15 +144,31 @@ export class Kit {
     colorOf.set(color);
     const k = o.glow ?? 1;
     const col = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) col.set([colorOf.r * k, colorOf.g * k, colorOf.b * k], i * 3);
+    const [at, bent] = [new THREE.Vector3(), new THREE.Vector3()];
+    const spot = g.getAttribute('position');
+    for (let i = 0; i < n; i++) {
+      if (o.paint) o.paint(colorOf.set(color), at.fromBufferAttribute(spot, i));
+      col.set([colorOf.r * k, colorOf.g * k, colorOf.b * k], i * 3);
+    }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     if (o.glow) return void this.lights.push(g);
     g.setAttribute('gloss', new THREE.BufferAttribute(new Float32Array(n).fill(o.gloss ?? 0), 1));
     this.solids.push(g);
-    if (o.bare) return;
-    // Outline normals are averaged where corners meet, or hard edges would tear open.
-    const pos = g.getAttribute('position');
     const nor = g.getAttribute('normal');
+    const { light } = o;
+    const bend = () => {
+      if (!light) return;
+      const soft = nor.clone();
+      for (let i = 0; i < n; i++) {
+        light(bent.fromBufferAttribute(nor, i), at.fromBufferAttribute(spot, i));
+        bent.normalize();
+        soft.setXYZ(i, bent.x, bent.y, bent.z);
+      }
+      g.setAttribute('normal', soft);
+    };
+    if (o.bare) return bend();
+    // Outline normals are averaged where corners meet, or hard edges would tear open.
+    const pos = spot;
     const sum = new Map<string, THREE.Vector3>();
     const keys: string[] = [];
     for (let i = 0; i < n; i++) {
@@ -154,6 +187,7 @@ export class Kit {
     line.setAttribute('color', g.getAttribute('color').clone());
     line.setAttribute('onorm', new THREE.BufferAttribute(out, 3));
     this.inks.push(line);
+    bend();
   }
 
   // ---- shapes
@@ -177,14 +211,14 @@ export class Kit {
     return this.add(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), o.n ?? 24), color, o);
   }
   /** Rounded bone from a to b. */
-  limb(a: V3, b: V3, r0: number, r1: number, color: string, o: Put = {}): this {
+  limb(a: V3, b: V3, r0: number, r1: number, color: string, o: Put & { n?: number } = {}): this {
     const [p, q] = [v(a), v(b)];
     const d = q.clone().sub(p);
     const len = d.length();
     const g = new THREE.LatheGeometry([
       ...[0, 0.35, 0.7, 1].map((t) => new THREE.Vector2(Math.sin((t * Math.PI) / 2) * r0, -Math.cos((t * Math.PI) / 2) * r0)),
       ...[0, 0.3, 0.65, 1].map((t) => new THREE.Vector2(Math.cos((t * Math.PI) / 2) * r1 + 0.001, len + Math.sin((t * Math.PI) / 2) * r1)),
-    ], 14);
+    ], o.n ?? 14);
     g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
     g.translate(...a as [number, number, number]);
     return this.add(g, color, o);
