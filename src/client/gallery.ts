@@ -53,6 +53,15 @@ const SHEETS: Record<string, () => void> = {
     (Object.keys(CAST) as CastId[]).filter((k) => k !== 'narrator').forEach((id, i) => stand(person(id), (i % 6) * 74 - 185, i < 6 ? -40 : 90, -1.15, 'idle', i < 6 ? 0 : -60));
     floor();
   },
+  heroes: () => {
+    scene.background = new THREE.Color('#4a5a8c');
+    look(0, 112, 470, 0, 77, 0);
+    lights.set('#fff2dc', 1.9, '#a8b8ff', '#6a4a7a', 1.25, [-0.35, 0.8, 0.9]);
+    const kits = [['kaito', 'sabre', 'uniform'], ['mira', 'maul', 'plate'], ['juno', 'claws', 'void'], ['reyes', 'pike', 'coat']] as const;
+    const by = new URLSearchParams(location.search).get('turn');
+    kits.forEach(([id, arm, outfit], i) => stand(new Figure3({ look: CAST[id].look, outfit: by ? outfit : 'uniform', arm: by ? arm : 'none', scarf: ['#ff5a4a', '#ffb02e', '#2ac0d8', '#8a6aff'][i], soft: i === 1 || i === 2 }), i * 84 - 126, 0, Number(by ?? -1.05), 'idle'));
+    floor();
+  },
   grunts: () => {
     scene.background = new THREE.Color('#7a5a78');
     look(0, 560, 560, 0, 20, 0);

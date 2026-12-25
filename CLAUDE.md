@@ -8,7 +8,7 @@ Co-op action RPG in the browser. Space-opera anime look in 2.5D (Three.js, cel-s
 - `pnpm check`: typecheck and tests.
 - `pnpm shots`: plays the game in headless Chrome (first launch, ship menus, two-browser online), fails on any page error, writes `shots/*.png`. Run it after touching `src/client`, and look at the pictures.
 - `pnpm pads`: the same with pretend gamepads: menus by pad, four players on one screen, frame times.
-- `node scripts/gallery.ts <sheet>`: contact sheets without playing: `cast`, `moves`, `vessels`, `grunts`, `bosses`, `busts`, `film&id=0|1|2`, and any moment of a mission, e.g. `'stage&id=mars&x=0&y=-1750&n=230&done=3'` (`done` = bitmask of cleared rooms, `n` = ticks to run).
+- `node scripts/gallery.ts <sheet>`: contact sheets without playing: `heroes` (add `&turn=-1.2` for full kit), `cast`, `moves`, `vessels`, `grunts`, `bosses`, `busts`, `film&id=0|1|2`, and any moment of a mission, e.g. `'stage&id=mars&x=0&y=-1750&n=230&done=3'` (`done` = bitmask of cleared rooms, `n` = ticks to run).
 - `pnpm build:artifact`: the game as a lone page with no server (no online play), in `dist-artifact`, for publishing as a Claude Artifact and trying on a phone.
 - `pnpm start`: production build and server on one port (8787, or `PORT`). To host it: `docs/hosting.md`.
 
@@ -24,6 +24,7 @@ Node runs the TypeScript directly, so imports need `.ts` extensions and syntax m
 | `src/server` | Room registry, WebSockets, static files. |
 | `src/client` | Input, prediction, HUD, menus, audio, saves. |
 | `src/client/three` | Models, places, effects, film sets: everything drawn in 3D, as code. |
+| `three/people.ts` | The rig every person shares; `heads.ts` (faces, hair), `wardrobe.ts` (clothes), `sculpt.ts` (body surfaces, hair clumps, cloth). |
 | `src/client/art` | Painted floors and skies (canvas textures). |
 | `tools/audio` | Makes `public/audio`. See `tools/audio/CREDITS.md`. |
 

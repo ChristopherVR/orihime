@@ -71,7 +71,7 @@ export class Studio {
     f.root.rotation.y = -1.12;
     const low = id === 'pip' ? 0.72 : 1;
     const lift = castOf(id).look.style === 'curls' ? 3 : 0;
-    c = this.shoot(f.root, 300, 300, [0, 116 * low + lift, 260], [0, 108 * low + lift, 0], id === 'pip' ? 15 : 17.5);
+    c = this.shoot(f.root, 300, 300, [0, 118 * low + lift, 260], [0, 110 * low + lift, 0], id === 'pip' ? 15 : 15.5);
     f.dispose();
     this.shots.set(key, c);
     return c;
