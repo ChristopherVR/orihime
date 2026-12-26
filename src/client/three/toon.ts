@@ -462,6 +462,19 @@ export function part(skin: Skin, key: string, build: (k: Kit) => void): THREE.Gr
   return g;
 }
 
+/** An empty node that says where something on a model happens: a gun's muzzle, a missile cell. */
+export function mark(name: 'gun' | 'tube' | 'flak', x: number, y: number, z: number): THREE.Object3D {
+  const o = new THREE.Object3D();
+  o.name = `at:${name}`;
+  o.position.set(x, y, z);
+  return o;
+}
+export function marks(root: THREE.Object3D, name: 'gun' | 'tube' | 'flak'): THREE.Object3D[] {
+  const out: THREE.Object3D[] = [];
+  root.traverse((o) => void (o.name === `at:${name}` && out.push(o)));
+  return out;
+}
+
 /** Mix toward white (k > 0) or black (k < 0). */
 export function shade(hex: string, k: number): string {
   const c = new THREE.Color(hex);

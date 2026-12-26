@@ -34,7 +34,18 @@ The look mixes the things the brief asked for: a 2.5D tilted camera and quick, r
 
 Three secret levels are entered from inside other missions: **The Sewing Box** (Mars), **The Penelope** (Jupiter, fought in the dark by lamplight) and **The Lit Comet** (The Choir).
 
-In space one player flies the Orihime and the others launch in fighters. Aboard ship there is the bridge and star chart, sick bay, Mira's workshop, and the Airlock Club with PIP-9 on the decks.
+In space one player flies the Orihime and the others launch in fighters. Asteroids chip, crack and break apart, for scrap and for the blast; the ship under burn goes straight through them. The great fleets stay far behind the fight, so that anything bright and near is something to deal with. Aboard ship you can walk through nine rooms along one spine: the bridge and star chart forward, the Long Gallery with the wall for the lost fleet, sick bay and the mess either side of it, the flight deck and the Airlock Club amidships, and the loom room aft between Mira's workshop and the training deck. `src/client/three/quarters.ts` draws them.
+
+## Aboard
+
+The Orihime is a place to walk round between missions, and the crew are the reason to.
+
+- Everyone aboard has a story told in short conversations, a few more after each mission. Some ask you something, and one or two remember the answer.
+- Errands come out of those conversations: iron from asteroids for Mira, the doctor's tonic, Juno's wager, a tune behind a wall on Mars for PIP-9, how the Penelope ended for the captain. Most are done in the course of missions, or by going back to one. Everyone aboard is paid, whoever did the work.
+- Whoever a player has chosen to be is not also standing about waiting to be spoken to.
+- Memory belongs to the ship, not the player: what one has been told, all have (`Campaign.told`, `Campaign.errands`).
+
+**The interface arrives as it is needed.** The first battle has health, shields and a trigger. The loadout and training open after Saturn, Earth's calendar after Mars, the star chart when the captain hands it over, the workshop from Mira, the journal with the first errand, and the club after the Moon. A second voyage starts with everything.
 
 ## Jumps
 

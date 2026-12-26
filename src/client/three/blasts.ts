@@ -173,7 +173,7 @@ export function tracer(len: number, w: number, color: string, flame: THREE.Textu
     cores.set(key, (core = join(rows.map(one))));
     cores.set(`${key}h`, (halo = join([...rows.map(flat), ...rows.map((z) => flat(0).rotateX(PI / 2).translate(0, 0, z))])));
   }
-  g.add(new THREE.Mesh(core, paint('#ffffff', 1.5)), new THREE.Mesh(halo, paint(color, 0.85, flame)));
+  g.add(new THREE.Mesh(core, paint('#d6efff', 1.05)), new THREE.Mesh(halo, paint(color, 0.5, flame)));
   return g;
 }
 

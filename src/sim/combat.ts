@@ -1,10 +1,11 @@
-import { ENEMIES, GUNS, LAMP, PLAYER, SHIP, SKIFF, STEALTH, STRIDER, WING, isBoss, onGround, swingOf } from './data.ts';
+import { BODY, ENEMIES, GUNS, LAMP, PLAYER, ROCK, SHIP, SKIFF, STEALTH, STRIDER, WING, isBoss, onGround, swingOf } from './data.ts';
 import { scaleOf, type Scale } from './difficulty.ts';
 import { angleDiff, clamp, dist, inArc, normalize, segmentDistance } from './math.ts';
 import { isInvulnerable, isParrying, isStanding, setState } from './player.ts';
+import { ERRAND_IDS, errandOf, isOpen, type Deed } from './errands.ts';
 import { STAGES } from './stages.ts';
 import type { Enemy, GameEvent, Hazard, Hit, Player, Projectile, ShotKind, World } from './types.ts';
-import { bodyDistance, playerDistance } from './zone.ts';
+import { bodyDistance, envOf, playerDistance } from './zone.ts';
 
 export const emit = (w: World, e: GameEvent) => void w.events.push(e);
 
@@ -26,6 +27,36 @@ export const setEnemy = (e: Enemy, state: Enemy['state'], move = e.move) => {
 };
 export const isTargetable = (e: Enemy) => e.state !== 'dead' && e.state !== 'wake' && e.state !== 'roar' && e.z < 40 && e.z > -20;
 export const facing = (e: Enemy) => Math.atan2(e.dy, e.dx);
+
+/** Something happened that an errand may be counting. */
+export function deed(w: World, kind: Deed): void {
+  for (const id of ERRAND_IDS) {
+    const q = errandOf(id);
+    if (q.deed !== kind || (q.at && q.at !== w.stage) || !isOpen(w.campaign, id)) continue;
+    const n = (w.campaign.errands[id] ?? 0) + 1;
+    w.campaign.errands[id] = n;
+    emit(w, { e: 'errand', id, n });
+  }
+}
+
+// ---------------------------------------------------------------- rocks
+
+/** Asteroids chip, crack and finally come apart, whoever is shooting. */
+export function damageRock(w: World, i: number, damage: number, x: number, y: number): void {
+  const left = w.rocks[i];
+  if (!left) return;
+  const p = STAGES[w.stage].props[i]!;
+  w.rocks[i] = Math.max(0, Math.round(left - damage));
+  if (w.rocks[i]) return emit(w, { e: 'chip', x, y, i, n: Math.round(damage) });
+  w.broken |= 1 << i;
+  emit(w, { e: 'shatter', x: p.x, y: p.y, r: p.r, i });
+  for (const o of w.players) o.scrap += ROCK.scrap + STAGES[w.stage].level * 3;
+  deed(w, 'rocks');
+  // The pieces go everywhere: a good way to deal with a flight of fighters hiding behind one.
+  for (const e of w.enemies) if (isTargetable(e) && !ENEMIES[e.kind].half && !e.parent && dist(e.x, e.y, p.x, p.y) < p.r + ROCK.burst + e.radius) damageEnemy(w, e, ROCK.damage, 20, null, p);
+}
+/** Everything solid a straight line passes within `r` of. */
+const along = (w: World, x: number, y: number, tx: number, ty: number, r: number) => envOf(w).solid.filter((p) => segmentDistance(p.x, p.y, x, y, tx, ty) < p.r * 0.85 + r);
 
 // ---------------------------------------------------------------- players hurt enemies
 
@@ -115,6 +146,10 @@ export function resolvePlayer(w: World, p: Player): void {
       if (!ENEMIES[e.kind].heavy) [e.vx, e.vy] = [p.dx * 900, p.dy * 900];
     }
   }
+  if (p.craft === 'ship' && p.state === 'dodge') {
+    // Ten thousand tons at full burn does not go round things.
+    for (const o of envOf(w).solid) if (w.rocks[o.i] && dist(o.x, o.y, p.x, p.y) < o.r + BODY.ship + 12) damageRock(w, o.i, 999, o.x, o.y);
+  }
   if (p.craft === 'strider' && p.state === 'dodge' && p.t === STRIDER.leap.ticks - 1) {
     emit(w, { e: 'slam', x: p.x, y: p.y });
     for (const e of w.enemies) if (isTargetable(e) && dist(e.x, e.y, p.x, p.y) < STRIDER.stomp.radius + e.radius) damageEnemy(w, e, STRIDER.stomp.damage * p.d.gun, STRIDER.stomp.poise, p, p);
@@ -188,9 +223,10 @@ function fire(w: World, p: Player, a: number): void {
   } else if (p.fire === 1) {
     kind = 'shell';
     // Three turrets along the spine converge on the aim point.
-    for (const ox of [-55, 15, 70]) {
-      const [tx, ty] = [p.x + p.dx * 720, p.y + p.dy * 720];
-      send('shell', Math.atan2(ty - p.y, tx - p.x - ox), SHIP.battery.speed, SHIP.battery.life, SHIP.battery.damage * p.d.gun, 9, 13, {}, ox, -10);
+    for (const at of SHIP.battery.at[STAGES[w.stage].vessel ?? 'orihime']) {
+      // The hull lies along the way she is going, or the way she is looking if she is not going anywhere.
+      const ox = (Math.abs(p.vx) > 50 ? p.vx < 0 : p.dx < 0) ? -at : at;
+      send('shell', Math.atan2(p.dy * SHIP.battery.meet, p.dx * SHIP.battery.meet - ox), SHIP.battery.speed, SHIP.battery.life, SHIP.battery.damage * p.d.gun, 9, 13, {}, ox);
     }
   } else {
     kind = 'missile';
@@ -241,6 +277,7 @@ function reward(w: World, p: Player, enemyId: number): void {
   p.iframes = Math.max(p.iframes, 14);
   if (p.d.perks.includes('dawnlight')) p.hp = Math.min(p.d.maxHp, p.hp + 12);
   emit(w, { e: 'parry', x: p.x, y: p.y, who: p.id });
+  deed(w, 'parries');
   const e = w.enemies.find((o) => o.id === enemyId);
   if (!e) return;
   damagePoise(w, e, PLAYER.parry.poise);
@@ -370,7 +407,15 @@ export function stepShot(w: World, b: Projectile): boolean {
   b.x += b.vx / 60;
   b.y += b.vy / 60;
   if (--b.life <= 0) return false;
-  for (const p of STAGES[w.stage].props) if (p.r && segmentDistance(p.x, p.y, ox, oy, b.x, b.y) < p.r * 0.85) return false;
+  const wall = along(w, ox, oy, b.x, b.y, 0)[0];
+  if (wall) {
+    // Mark the near face, not wherever inside it the shot got to this tick.
+    const [nx, ny] = normalize(ox - wall.x, oy - wall.y);
+    const [x, y] = [wall.x + nx * wall.r * 0.85, wall.y + ny * wall.r * 0.85];
+    if (w.rocks[wall.i]) damageRock(w, wall.i, b.damage * (b.owner ? 1 : 0.6), x, y);
+    else emit(w, { e: 'block', x, y });
+    return false;
+  }
 
   if (b.owner) {
     const by = w.players.find((p) => p.id === b.owner) ?? null;
@@ -427,7 +472,10 @@ export function stepHazard(w: World, h: Hazard): boolean {
   if (h.delay > 0) {
     h.delay--;
     if (h.kind === 'beam') h.a += h.speed * 0.25;
-    if (h.delay === 0 && h.kind === 'blast') emit(w, { e: 'boom', x: h.x, y: h.y, r: h.r });
+    if (h.delay === 0 && h.kind === 'blast') {
+      emit(w, { e: 'boom', x: h.x, y: h.y, r: h.r });
+      for (const p of along(w, h.x, h.y, h.x, h.y, h.r * 0.7)) damageRock(w, p.i, h.damage * 2, p.x, p.y);
+    }
     return true;
   }
   if (h.owner) return friendlyHazard(w, h);
@@ -450,6 +498,7 @@ export function stepHazard(w: World, h: Hazard): boolean {
         const body = p.craft === 'ship' ? 40 : p.craft === 'wing' ? 12 : 16;
         if (segmentDistance(p.x, p.y, h.x, h.y, ex, ey) < h.r + body) strike(p, p.x - Math.cos(h.a) * 9, p.y - Math.sin(h.a) * 9);
       }
+      if (h.life % 5 === 0) burn(w, h, ex, ey, h.damage * 1.5);
       // A spinning beam can come round again.
       if (h.life % 50 === 0) h.struck = [];
       return --h.life > 0;
@@ -458,6 +507,11 @@ export function stepHazard(w: World, h: Hazard): boolean {
       if (h.life % 30 === 0) for (const p of able) if (dist(p.x, p.y, h.x, h.y) < h.r) hitPlayer(w, p, { damage: h.damage, knock: 0, x: h.x, y: h.y, parryable: false, enemy: 0 });
       return --h.life > 0;
   }
+}
+
+/** What a beam does to the rocks in its way: it does not stop for them. */
+function burn(w: World, h: Hazard, ex: number, ey: number, damage: number): void {
+  for (const p of along(w, h.x, h.y, ex, ey, h.r)) damageRock(w, p.i, damage, p.x - Math.cos(h.a) * p.r, p.y - Math.sin(h.a) * p.r);
 }
 
 function friendlyHazard(w: World, h: Hazard): boolean {
@@ -479,6 +533,7 @@ function friendlyHazard(w: World, h: Hazard): boolean {
   const [ex, ey] = [h.x + Math.cos(h.a) * h.len, h.y + Math.sin(h.a) * h.len];
   for (const b of w.shots) if (!b.owner && segmentDistance(b.x, b.y, h.x, h.y, ex, ey) < h.r + b.r) b.life = 0;
   if (h.life % 5 === 0) {
+    burn(w, h, ex, ey, h.damage);
     for (const e of w.enemies) {
       const half = ENEMIES[e.kind].half ?? 0;
       const near = Math.min(...[-half, 0, half].map((o) => segmentDistance(e.x + o, e.y, h.x, h.y, ex, ey)));

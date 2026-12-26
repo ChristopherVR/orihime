@@ -1,5 +1,5 @@
-import { addHazard, alarm, between, damageEnemy, emit, free, radio, random, resolvePlayer, scale, setEnemy, stepHazard, stepPending, stepShot, isTargetable } from './combat.ts';
-import { BARRAGE, SHIP, SIEGE, ENEMIES, PLAYER, STEALTH, isBoss, onGround } from './data.ts';
+import { addHazard, alarm, between, damageEnemy, deed, emit, free, radio, random, resolvePlayer, scale, setEnemy, stepHazard, stepPending, stepShot, isTargetable } from './combat.ts';
+import { BARRAGE, ROCK, SHIP, SIEGE, ENEMIES, PLAYER, STEALTH, isBoss, onGround } from './data.ts';
 import { DIFFICULTIES } from './difficulty.ts';
 import { stepBoss, snareBoss } from './enemies/bosses.ts';
 import { stepGrunt } from './enemies/grunts.ts';
@@ -13,6 +13,9 @@ import { createPlayer, isStanding, setState, stepPlayer } from './player.ts';
 import { CLEAN, FAIR, JUMP, newStitch, pull, stitchScore } from './jump.ts';
 import { ACT_END, FIRST, STAGES, lightAt, unlocked, type StageId } from './stages.ts';
 import type { SceneId } from '../story/scenes.ts';
+import { talkOf, type LookId, type TalkId } from '../story/talks.ts';
+import type { CastId } from '../story/cast.ts';
+import { errandOf, isUnlocked, talkFor, type ErrandId } from './errands.ts';
 import { Btn, MAX_PLAYERS, type BossKind, type Campaign, type Craft, type Enemy, type EnemyKind, type Player, type PlayerInput, type Profile, type ShipPart, type Stat, type World } from './types.ts';
 import { confine, envOf, inside, type Env } from './zone.ts';
 
@@ -25,7 +28,7 @@ const WIPE_TICKS = 250;
 const SCENE_LIMIT = 60 * 100;
 
 export const newCampaign = (): Campaign => ({
-  done: [], found: [], seen: [], ship: { hull: 0, guns: 0, missiles: 0, engine: 0, cannon: 0 }, difficulty: 1, loop: 0,
+  done: [], found: [], seen: [], ship: { hull: 0, guns: 0, missiles: 0, engine: 0, cannon: 0 }, difficulty: 1, told: {}, errands: {}, loop: 0,
 });
 
 // ---------------------------------------------------------------- setting the stage
@@ -115,6 +118,8 @@ function populate(w: World): void {
   w.shots = [];
   w.hazards = [];
   w.pickups = w.pickups.filter((k) => k.kind === 'grave');
+  w.broken = 0;
+  w.rocks = STAGES[w.stage].props.map((p) => (p.kind === 'rock' ? Math.round(p.r * ROCK.hp) : 0));
   spawnGroup(w, STAGES[w.stage].roam, -1);
 }
 
@@ -181,7 +186,7 @@ const onward = (c: Campaign): StageId => (unlocked(c, 'orihime') ? 'orihime' : F
 
 export function createWorld(seed: number, campaign: Campaign): World {
   const w: World = {
-    tick: 0, rng: seed | 0, nextId: 1, campaign: clone(campaign), stage: 'harbor', done: 0, open: 0, active: -1,
+    tick: 0, rng: seed | 0, nextId: 1, campaign: clone(campaign), stage: 'harbor', done: 0, open: 0, broken: 0, active: -1, rocks: [],
     players: [], away: [], enemies: [], shots: [], hazards: [], pickups: [], chests: 0, lamp: -1, wave: 0, alarm: false, siege: 0, helm: 0,
     scene: null, complete: false, wipe: 0, sewn: 0, said: [], bags: new Map(), dirty: new Set(), events: [],
   };
@@ -295,6 +300,8 @@ export type Action =
   | { a: 'helm' }
   | { a: 'home' }
   | { a: 'again' }
+  /** The end of a conversation: `pick` is the answer given. */
+  | { a: 'talk'; id: TalkId; pick: number }
   | { a: 'ready'; scene: SceneId }
   | { a: 'pull'; t: number };
 
@@ -314,6 +321,7 @@ export function act(w: World, pid: number, m: Action): string | null {
   if (w.scene) return 'Not during a scene.';
   const hub = STAGES[w.stage].mode === 'hub';
   const calm = w.active < 0;
+  const heroes = w.players.map((o) => o.hero);
   const item = 'uid' in m ? bag.items.find((i) => i.uid === m.uid) : undefined;
   const worn = (uid: number) => WORN.some((s) => bag.worn[s] === uid);
   const pay = (c: { scrap: number; cores: number }) => {
@@ -341,6 +349,7 @@ export function act(w: World, pid: number, m: Action): string | null {
       break;
     case 'upgrade':
       if (!hub) return 'Mira needs her workshop for that.';
+      if (!isUnlocked(w.campaign, 'workshop', heroes)) return 'Ask Mira to show you the bench first.';
       if (!item || item.plus >= MAX_PLUS) return 'It cannot be improved further.';
       if (!pay(upgradeCost(item))) return 'Not enough scrap or cores.';
       item.plus++;
@@ -356,6 +365,7 @@ export function act(w: World, pid: number, m: Action): string | null {
     case 'part': {
       const have = w.campaign.ship[m.part];
       if (!hub) return 'Only aboard ship.';
+      if (!isUnlocked(w.campaign, 'workshop', heroes)) return 'Ask Mira to show you the bench first.';
       if (have >= MAX_PART) return 'Already as good as it gets.';
       if (!pay(partCost(have))) return 'Not enough scrap or cores.';
       w.campaign.ship[m.part]++;
@@ -365,6 +375,7 @@ export function act(w: World, pid: number, m: Action): string | null {
     }
     case 'travel':
       if (!hub) return 'Return to the ship first.';
+      if (!isUnlocked(w.campaign, 'chart')) return 'The captain wants a word first.';
       if (STAGES[m.to].mode === 'hub' || !unlocked(w.campaign, m.to)) return 'No course to there yet.';
       playScenes(w, STAGES[m.to].near ? [STAGES[m.to].intro] : [w.campaign.seen.includes('firstJump') ? undefined : 'firstJump', 'jump', STAGES[m.to].intro], m.to);
       return null;
@@ -385,6 +396,13 @@ export function act(w: World, pid: number, m: Action): string | null {
       if (!unlocked(w.campaign, 'orihime')) return 'There is no ship to go back to yet.';
       if (!hub) loadStage(w, 'orihime');
       return null;
+    case 'talk': {
+      const at = crewSpots(w).find((s) => s.kind !== 'helm' && dist(s.x, s.y, p.x, p.y) < TALK_RANGE + 60 && talkFor(w.campaign, s) === m.id);
+      // Somebody else may have had the same conversation a moment sooner.
+      if (!at) return null;
+      finishTalk(w, m.id, m.pick);
+      return null;
+    }
     case 'again':
       if (!hub || !w.campaign.done.includes(ACT_END)) return 'Finish the act first.';
       w.campaign.loop++;
@@ -395,6 +413,40 @@ export function act(w: World, pid: number, m: Action): string | null {
   w.dirty.add(pid);
   refit(w, p, hub);
   return null;
+}
+
+/** How close you stand to talk to somebody. */
+export const TALK_RANGE = 115;
+/** Who and what there is to talk to aboard. Nobody meets themselves. */
+export const crewSpots = (w: { stage: StageId; players: Pick<Player, 'hero'>[] }): { x: number; y: number; kind: string; who?: CastId; look?: LookId }[] =>
+  (STAGES[w.stage].spots ?? []).filter((s) => (s.who || s.look) && !w.players.some((p) => p.hero === s.who));
+
+function finishTalk(w: World, id: TalkId, pick: number): void {
+  const c = w.campaign;
+  const t = talkOf(id);
+  c.told[id] = Math.max(0, Math.min((t.ask?.length ?? 1) - 1, pick));
+  if (t.gives && c.errands[t.gives] === undefined) {
+    const q = errandOf(t.gives);
+    // Whoever found the place before being asked to has already done it.
+    c.errands[t.gives] = q.deed === 'done' && c.done.includes(q.at!) ? q.n : 0;
+    emit(w, { e: 'errand', id: t.gives, n: c.errands[t.gives]! });
+  }
+  if (t.counts) deed(w, 'told');
+  if (t.ends) settleErrand(w, t.ends);
+}
+/** Everybody aboard is paid, however few of them did the work. */
+function settleErrand(w: World, id: ErrandId): void {
+  const { pays, name } = errandOf(id);
+  const { ship } = w.campaign;
+  const fitted = pays.part && ship[pays.part] < MAX_PART;
+  if (fitted) ship[pays.part!]++;
+  for (const p of w.players) {
+    p.scrap += pays.scrap;
+    p.cores += pays.cores + (pays.part && !fitted ? 2 : 0);
+    if (fitted) refit(w, p, true);
+  }
+  if (pays.find !== undefined) lootAll(w, 99, pays.find);
+  emit(w, { e: 'note', text: `${name}: finished`, who: 0 });
 }
 
 export const nearLamp = (w: { stage: StageId }, p: { x: number; y: number }) =>
@@ -427,8 +479,6 @@ function stepTouch(w: World, p: Player, before: number, input: PlayerInput): voi
   if (pressed & Btn.Interact && p.state === 'free' && w.active < 0) {
     const lamp = stage.lamps.findIndex((l) => dist(p.x, p.y, l.x, l.y) < LAMP_RANGE);
     if (lamp >= 0) return rest(w, lamp);
-    const crew = stage.spots?.find((s) => s.radio && dist(s.x, s.y, p.x, p.y) < 95);
-    if (crew?.radio) emit(w, { e: 'radio', id: crew.radio });
   }
   const swinging = (p.state === 'attack' || p.state === 'heavy') && p.t > 4;
   stage.secrets.forEach((s, i) => {
@@ -445,6 +495,7 @@ function stepTouch(w: World, p: Player, before: number, input: PlayerInput): voi
     if (w.chests & (1 << i) || dist(c.x, c.y, p.x, p.y) > (onGround(p.craft) ? (p.craft === 'foot' ? 62 : 80) : 130)) return;
     w.chests |= 1 << i;
     emit(w, { e: 'chest', x: c.x, y: c.y });
+    deed(w, 'caches');
     lootAll(w, 99, c.tier);
     for (const o of w.players) {
       o.scrap += 25 + stage.level * 12;
@@ -625,6 +676,7 @@ function reap(w: World): void {
     const spared = !!e.mem.cooldowns.spared;
     setEnemy(e, 'dead');
     e.z = 0;
+    if (e.kind === 'fighter') deed(w, 'fighters');
     const depth = 1 + STAGES[w.stage].level * 0.12 + w.campaign.loop;
     // Full bounty for everyone.
     for (const p of w.players) p.scrap += Math.round(def.scrap * depth * scale(w).luck * (e.elite ? 3 : 1) * p.d.luck);
@@ -704,6 +756,7 @@ function stepExits(w: World, env: Env): void {
     }
     const first = !c.done.includes(w.stage);
     if (first) c.done.push(w.stage);
+    deed(w, 'done');
     const last = w.stage === ACT_END;
     const next = onward(c);
     return playScenes(w, [stage.outro, last ? 'crossing' : undefined, next === 'orihime' ? undefined : STAGES[next].intro], next);

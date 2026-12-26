@@ -7,6 +7,7 @@ import { envOf, inside, type Shape } from '../../sim/zone.ts';
 import { floorTexture, styleOf } from '../art/floors.ts';
 import { drawSky } from '../art/sky.ts';
 import { prop, type Piece } from './props.ts';
+import { quarters } from './quarters.ts';
 import type { Lights } from './screen.ts';
 import { Kit, Skin, dice, glowSprite, glowTexture, part, rimLight, shade } from './toon.ts';
 
@@ -45,6 +46,8 @@ const MOODS: Record<Theme, Mood> = {
   rings: { sun: ['#ffe4b8', 2.1], sky: '#8a96d8', ground: '#3a2446', fill: 1.05, dir: [-0.6, 0.8, 0.55], fog: ['#0b0f22', 9000, 9900], rim: '#ffd8a0', shade: '#14124a', warm: '#ffd8a0', wall: 0, ragged: 0 },
   comet: { sun: ['#fff4d0', 2], sky: '#8fd8ff', ground: '#2a5a9a', fill: 1.3, dir: [-0.4, 0.9, 0.6], fog: ['#1c3a66', 9000, 9900], rim: '#fff0b0', shade: '#0a3a7a', warm: '#fff0c0', wall: 0, ragged: 0 },
 };
+/** What the asteroids here are made of, and where the light on them comes from. */
+export const stoneOf = (stage: StageId): { stone: Stone; sun: [number, number, number] } => ({ stone: ROCKS[STAGES[stage].theme] ?? STONE.luna, sun: [-0.74, 0.34, -0.5] });
 const ROCKS: Partial<Record<Theme, Stone>> = { rings: STONE.ice, storm: STONE.storm, rim: STONE.rim, reef: STONE.reef };
 export const moodOf = (t: Theme) => MOODS[t];
 
@@ -93,6 +96,8 @@ export class Place {
   readonly root = new THREE.Group();
   private fixed = new THREE.Group();
   private pieces: Piece[] = [];
+  /** Asteroids that can be shot to pieces, by their number in the mission. */
+  readonly rocks = new Map<number, Piece>();
   private key = '';
   private land: { stage: StageId; mesh: THREE.Mesh; marks: THREE.Group; at: (x: number, y: number) => number } | null = null;
   private readonly stars: THREE.Points[] = [];
@@ -111,7 +116,7 @@ export class Place {
       q.frustumCulled = false;
       return q;
     };
-    this.stars.push(cloud(900, 34, -2600, -900, 9000, 0.9), cloud(500, 16, -700, -60, 6000, 0.7));
+    this.stars.push(cloud(900, 17, -2600, -900, 9000, 0.8), cloud(260, 12, -1500, -500, 6000, 0.45));
     this.motes = cloud(260, 13, 10, 460, 2600, 0.55);
     this.root.add(...this.stars, this.motes);
   }
@@ -123,6 +128,7 @@ export class Place {
       this.key = key;
       this.build({ ...s, active: -1 }, scene, lights, fresh);
     }
+    for (const [i, p] of this.rocks) p.root.visible = !(s.broken & (1 << i));
     for (const p of this.pieces) p.tick?.(t);
     if (this.sky) fitSky(this.sky, aspect, cx * 0.000012, -cz * 0.00002);
     // Star fields travel with the camera and wrap, each layer at its own pace.
@@ -139,6 +145,7 @@ export class Place {
     this.fixed = new THREE.Group();
     this.root.add(this.fixed);
     this.pieces = [];
+    this.rocks.clear();
     const stage = STAGES[s.stage];
     const space = stage.mode === 'space';
     const m = MOODS[stage.theme];
@@ -152,6 +159,12 @@ export class Place {
       this.motes.visible = !space;
       (this.motes.material as THREE.PointsMaterial).color.set(stage.theme === 'forge' ? '#ff8a3a' : stage.theme === 'ice' ? '#ffffff' : m.warm);
     }
+    if (stage.mode === 'hub') {
+      const q = quarters(stage);
+      this.fixed.add(q.root);
+      this.pieces.push(q);
+      return;
+    }
     const env = envOf(s);
     stage.props.forEach((p, i) => {
       // Furniture waits for its floor.
@@ -160,20 +173,20 @@ export class Place {
       q.root.position.set(p.x, 0, p.y);
       this.fixed.add(q.root);
       this.pieces.push(q);
+      if (p.kind === 'rock') this.rocks.set(i, q);
     });
     if (stage.theme === 'rings') this.ice(stage.floor.map((f) => f.shape));
     if (space) return this.buoys(env.floor);
     this.floor(stage.theme, env.floor);
     this.walls(stage.theme, env.floor, m);
     this.outskirts(stage.theme, stage.floor.map((f) => f.shape), m, s.stage);
-    if (stage.mode === 'hub') this.dressShip();
   }
 
   /** The ring itself: a drift of ice under the whole mission, crowding in past the marker lights. */
   private ice(all: Shape[]): void {
     const over = (x: number, z: number, gap: number) => all.some((s) => inside(s, x, z, -gap));
-    const deep = iceField(6500, [15600, 720, 4600], [-2100, -500, -100], 11, { seed: 4, big: 0.03, far: [1300, 2300] });
-    const banks = iceField(1100, [15600, 240, 4200], [-2100, -70, -100], 20, { seed: 9, big: 0.06, far: [1500, 2600], keep: (x, _y, z, r) => !over(x, z, 90 + r) });
+    const deep = iceField(3400, [15600, 700, 5200], [-2100, -1050, -300], 11, { seed: 4, big: 0.03, far: [1300, 2500] });
+    const banks = iceField(560, [15600, 260, 4200], [-2100, -260, -100], 20, { seed: 9, big: 0.05, far: [1400, 2500], keep: (x, _y, z, r) => !over(x, z, 150 + r) });
     for (const f of [deep, banks]) {
       this.fixed.add(f.root);
       this.pieces.push({ root: f.root, tick: f.tick });
@@ -182,8 +195,8 @@ export class Place {
 
   /** In space the edge of the map is a line of marker lights. */
   private buoys(shapes: Shape[]): void {
-    const edge = boundary(shapes, 110);
-    const m = new THREE.InstancedMesh(new THREE.SphereGeometry(4, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color('#6fb8ff').multiplyScalar(1.4), fog: false }), edge.length);
+    const edge = boundary(shapes, 330);
+    const m = new THREE.InstancedMesh(new THREE.SphereGeometry(4, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color('#5a94cc').multiplyScalar(0.9), fog: false }), edge.length);
     edge.forEach((e, i) => m.setMatrixAt(i, new THREE.Matrix4().makeTranslation(e.x, 0, e.y)));
     m.frustumCulled = false;
     this.fixed.add(m);
@@ -344,15 +357,6 @@ export class Place {
       this.fixed.add(g);
       made++;
     }
-  }
-
-  private dressShip(): void {
-    // Club lights sweep over the dance floor.
-    ['#ff5ad8', '#5ab8ff', '#ffc84a', '#8aff9a'].forEach((c, i) => {
-      const g = new THREE.Mesh(new THREE.CircleGeometry(120, 32).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: glowTexture('dot'), color: new THREE.Color(c).multiplyScalar(1.2), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-      this.fixed.add(g);
-      this.pieces.push({ root: g, tick: (t) => { g.position.set(sin(t * (0.9 + i * 0.2) + i * 2) * 220, 1.5, 830 + cos(t * (1.1 + i * 0.13) + i) * 210); g.scale.setScalar(0.9 + abs(sin(t * 6.7)) * 0.4); } });
-    });
   }
 }
 

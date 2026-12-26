@@ -52,7 +52,9 @@ export function mergeCampaign(mine: Campaign | null, theirs: Campaign): Campaign
   const both = <T>(a: T[], b: T[]) => [...new Set([...a, ...b])];
   const ship = { ...mine.ship };
   for (const k of Object.keys(ship) as (keyof typeof ship)[]) ship[k] = Math.max(ship[k], theirs.ship[k]);
-  return { ...mine, done: both(mine.done, theirs.done), found: both(mine.found, theirs.found), seen: both(mine.seen, theirs.seen), ship };
+  const errands = { ...mine.errands };
+  for (const k of Object.keys(theirs.errands) as (keyof typeof errands)[]) errands[k] = Math.max(errands[k] ?? 0, theirs.errands[k]!);
+  return { ...mine, told: { ...theirs.told, ...mine.told }, errands, done: both(mine.done, theirs.done), found: both(mine.found, theirs.found), seen: both(mine.seen, theirs.seen), ship };
 }
 
 /** This tab's place in an online game, so that a reload can claim it back. Other tabs have their own. */

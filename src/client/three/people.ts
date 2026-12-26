@@ -3,7 +3,7 @@ import type { GunKind, WeaponKind } from '../../sim/items.ts';
 import type { CastId } from '../../story/cast.ts';
 import { castOf } from '../../story/cast.ts';
 import { faceMask, faceTexture, head, type HeadLook, type Mood } from './heads.ts';
-import { Kit, Skin, glowSprite, part, shade, cel, warm } from './toon.ts';
+import { Kit, Skin, glowSprite, part, shade, cel, warm, mark, marks } from './toon.ts';
 
 export type { Feel, Mood } from './heads.ts';
 const { PI, sin, cos, abs, max, min } = Math;
@@ -11,7 +11,7 @@ const { PI, sin, cos, abs, max, min } = Math;
 export type Outfit = 'uniform' | 'plate' | 'coat' | 'void' | 'regency' | 'hollow';
 export type Arm = WeaponKind | 'rifle' | 'lance' | 'shield' | 'twin' | 'none';
 export type Anim =
-  | 'idle' | 'run' | 'wind' | 'cut' | 'back' | 'finish' | 'heavyWind' | 'heavy' | 'dodge' | 'parry' | 'heal' | 'special' | 'thread' | 'hurt' | 'held' | 'down' | 'aim' | 'dead' | 'talk' | 'cheer' | 'command' | 'sit' | 'work' | 'ease' | 'brace';
+  | 'idle' | 'run' | 'wind' | 'cut' | 'back' | 'finish' | 'heavyWind' | 'heavy' | 'dodge' | 'parry' | 'heal' | 'special' | 'thread' | 'hurt' | 'held' | 'down' | 'aim' | 'dead' | 'talk' | 'cheer' | 'command' | 'sit' | 'work' | 'ease' | 'brace' | 'pore' | 'tinker' | 'read' | 'tend';
 /** Poses that need a chair. */
 export const seated = (a: Anim) => a === 'sit' || a === 'work';
 export interface FigureLook {
@@ -111,7 +111,7 @@ const KEYS = Object.keys(REST) as (keyof Pose)[];
 const HIP = 64;
 const [THIGH, UPPER, FORE] = [30, 19, 18];
 const SHOULDER = 26.6;
-const FIRM = new Set<Anim>(['idle', 'talk', 'command', 'aim', 'ease', 'brace', 'heal', 'thread']);
+const FIRM = new Set<Anim>(['idle', 'talk', 'command', 'aim', 'ease', 'brace', 'pore', 'tinker', 'read', 'tend', 'heal', 'thread']);
 
 function target(anim: Anim, k: number, t: number, run: number, arm: Arm): Pose {
   const p = { ...REST };
@@ -138,6 +138,14 @@ function target(anim: Anim, k: number, t: number, run: number, arm: Arm): Pose {
     case 'ease': Object.assign(p, { lean: -0.03, aR: -0.34, aRx: 0.3, eR: 0.22, aL: -0.34, aLx: 0.3, eL: 0.22, lR: 0.06, kR: -0.06, lL: -0.06, kL: -0.06, wide: 0.12, y: breathe * 0.4, head: 0.16, look: sin(t * 0.5) * 0.1 }); break;
     // Both hands on a rail in front, weight on it
     case 'brace': Object.assign(p, { lean: 0.22, aR: 0.86, eR: 0.42, aRx: 0.14, aL: 0.86, eL: 0.42, aLx: 0.14, lR: 0.05, kR: -0.2, lL: -0.2, kL: -0.1, wide: 0.12, y: breathe * 0.4, head: 0.05, look: sin(t * 0.6) * 0.14 }); break;
+    // Both hands flat on a table, reading what is on it
+    case 'pore': Object.assign(p, { lean: 0.4, twist: 0, aR: 0.86, eR: 0.1, aRx: 0.24, aL: 0.86, eL: 0.1, aLx: 0.24, lR: 0.02, kR: -0.12, lL: -0.26, kL: -0.06, wide: 0.13, head: 0.02, look: sin(t * 0.55) * 0.3 }); break;
+    // Something in front of them will not come undone
+    case 'tinker': Object.assign(p, { lean: 0.36, twist: -0.1 + sin(t * 5.2) * 0.05, aR: 1.12 + sin(t * 5.2) * 0.2, eR: 0.62 - sin(t * 5.2) * 0.2, aRx: -0.05, w: -0.5, aL: 0.95, eL: 0.6, aLx: -0.1, lR: 0.24, kR: -0.3, lL: -0.2, kL: -0.08, wide: 0.1, head: 0.12, look: sin(t * 0.4) * 0.12 }); break;
+    // A pad in one hand, the other going down the page
+    case 'read': Object.assign(p, { aL: 0.62, eL: 1.25, aLx: -0.28, aR: 0.72, eR: 1.3 + sin(t * 1.7) * 0.1, aRx: -0.36, lean: 0.02, head: 0.42, look: -0.1 + sin(t * 0.8) * 0.06, tip: 0.03, lR: 0.16, kR: -0.22, lL: -0.05, kL: -0.05 }); break;
+    // Watering can out in front, tipping it now and then
+    case 'tend': Object.assign(p, { aR: 1.05 + breathe * 0.02, eR: 0.5, aRx: 0, w: -1.5 - max(0, sin(t * 0.8)) * 0.5, aL: 0.2, eL: 0.6, lean: 0.12, head: 0.3, look: sin(t * 0.8) * 0.15 }); break;
     case 'wind': Object.assign(p, { twist: -0.95, lean: -0.05, aR: 1.5, aRx: 1.2, eR: 1.35, w: 1, wy: 1, aL: 0.9, eL: 0.6, lR: -0.4, lL: 0.6, kL: -0.6, y: -5 }); break;
     case 'cut': Object.assign(p, { twist: 0.95, lean: 0.34, aR: 1.35, aRx: -0.5, eR: 0.15, w: -1.2, wy: -0.6, aL: -0.7, eL: 0.8, lR: 0.85, kR: -0.75, lL: -0.6, kL: -0.15, y: -9, x: 6 }); break;
     case 'back': Object.assign(p, { twist: -0.75 + k * 0.1, lean: 0.3, aR: 1.4, aRx: 1.05, eR: 0.15, w: -1.2, wy: 0.75, aL: 0.6, eL: 1, lL: 0.85, kL: -0.75, lR: -0.6, y: -9, x: 6 }); break;
@@ -197,6 +205,8 @@ export class Figure3 {
   private readonly def: FigureLook;
   private readonly side: THREE.Group | null = null;
   private readonly fist: THREE.Group;
+  /** The end of the barrel when the gun is levelled, relative to the feet and facing +x. */
+  readonly muzzle: THREE.Vector3 | null = null;
   private mood: Mood = 'open';
   private last = new THREE.Vector3();
   private drag = 0;
@@ -429,6 +439,7 @@ export class Figure3 {
       const g = part(this.skin, `gun:${f.gun}`, (k) => gun(k, f.gun as GunKind));
       g.name = 'gun';
       g.rotation.z = -PI / 2;
+      g.add(mark('gun', { pistol: 17, repeater: 25, scatter: 24, lancer: 42 }[f.gun as GunKind] * 1.14, 3.4, 0));
       this.fist.add(g);
     }
 
@@ -471,7 +482,14 @@ export class Figure3 {
       }
       this.cloth.push({ joints, rest: 0.05, k: 0.8, tuck: 99 });
     }
-    this.play('idle', 0, 0, 1);
+    if (f.arm === 'rifle') this.j.wrist.add(mark('gun', 49, 1, 0));
+    const [muzzle] = marks(this.root, 'gun');
+    if (muzzle) {
+      this.play('aim', 0, 0, 1e3);
+      this.root.updateMatrixWorld(true);
+      this.muzzle = muzzle.getWorldPosition(new THREE.Vector3());
+    }
+    this.play('idle', 0, 0, 1e3);
   }
 
   setMood(m: Mood): void {

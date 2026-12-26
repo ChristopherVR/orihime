@@ -4,6 +4,8 @@ import {
   AFFIXES, BAG_SIZE, HEROES, MAX_PART, MAX_PLUS, MAX_STAT, RARITY, SHIP_PARTS, WORN, affixValue, baseOf, derive, fits, levelCost, levelOf, partCost,
   salvageValue, upgradeCost, type Bag, type Derived, type Item, type WornSlot,
 } from '../sim/items.ts';
+import { ERRANDS, ERRAND_IDS, FEATURES, isOpen, isPaid, isRipe, isUnlocked, type ErrandId, type Feature } from '../sim/errands.ts';
+import { castOf } from '../story/cast.ts';
 import type { Player, ShipPart, Stat } from '../sim/types.ts';
 import { nearLamp, type Action } from '../sim/world.ts';
 import { setVolumes, sfx, volumes, type Volumes } from './audio.ts';
@@ -16,11 +18,12 @@ import type { Icons } from './icons.ts';
 import { setUiOpen, stopListening, type padEdges } from './input.ts';
 import type { StarChart } from './starchart.ts';
 import type { Session, View } from './session.ts';
+import { wantsWord } from './talk.ts';
 import { canFullscreen, toggleFullscreen } from './touch.ts';
 
-export type Tab = 'gear' | 'training' | 'workshop' | 'chart' | 'trials' | 'jukebox' | 'settings' | 'controls';
+export type Tab = 'gear' | 'training' | 'workshop' | 'chart' | 'journal' | 'trials' | 'jukebox' | 'settings' | 'controls';
 const TABS: [Tab, string][] = [
-  ['gear', 'Loadout'], ['training', 'Training'], ['workshop', 'Workshop'], ['chart', 'Star chart'], ['trials', 'Difficulty'], ['jukebox', 'Jukebox'], ['settings', 'Settings'], ['controls', 'Controls'],
+  ['gear', 'Loadout'], ['training', 'Training'], ['workshop', 'Workshop'], ['chart', 'Star chart'], ['journal', 'Journal'], ['trials', 'Difficulty'], ['jukebox', 'Jukebox'], ['settings', 'Settings'], ['controls', 'Controls'],
 ];
 const SLOT_NAMES: Record<WornSlot, string> = { weapon: 'Blade', sidearm: 'Sidearm', suit: 'Suit', module1: 'Module', module2: 'Module' };
 const STATS: Record<Stat, [string, string]> = {
@@ -34,6 +37,7 @@ export const TRACKS: [TrackId, string, string][] = [
 /** Drawn with a needle: one line each, for tabs and touch buttons. */
 export const GLYPHS: Record<Tab, string> = {
   gear: 'M5 19 L16 8 M14 5l5 5 M16 8l3-3 M5 14l5 5 M4 20l2-2', training: 'M4 20V13 M9.3 20V9 M14.7 20V12 M20 20V4 M16.5 7.5 20 4l3.5 3.5', workshop: 'M3 14h15l4-3-2 6H6z M8 14V9h5v5 M10.5 9V5',
+  journal: 'M5 4h11l3 3v13H5z M9 9h6 M9 13h6 M9 17h3 M16 4v3h3',
   chart: 'M4 18c3-9 6 2 9-5s4-6 7-8 M4 18h.01 M13 13h.01 M20 5h.01 M12 3a9 9 0 0 0-9 9 M12 21a9 9 0 0 0 9-9', trials: 'M12 3l8 4v5c0 5-3.5 7.5-8 9-4.500-1.500-8-4-8-9V7z M12 8v5 M12 16h.01', jukebox: 'M9 18V6l10-2v12 M9 18a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0z M19 16a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0z',
   settings: 'M4 7h9 M17 7h3 M15 5v4 M4 12h3 M11 12h9 M9 10v4 M4 17h10 M18 17h2 M16 15v4', controls: 'M7 8h10a5 5 0 0 1 4.800 6.500c-.8 2.700-3.300 2.700-4.600.5H6.800c-1.300 2.200-3.800 2.200-4.600-.5A5 5 0 0 1 7 8z M8 10v3 M6.500 11.500h3 M16 11h.01 M18 13h.01',
 };
@@ -165,7 +169,8 @@ export class Panels {
   }
   private available(): Tab[] {
     const hub = STAGES[this.view!.stage].mode === 'hub';
-    return TABS.map(([t]) => t).filter((t) => hub || (t !== 'jukebox' && t !== 'workshop'));
+    const crew = this.view!.players.map((p) => p.hero);
+    return TABS.map(([t]) => t).filter((t) => (hub || (t !== 'jukebox' && t !== 'workshop')) && (!(t in FEATURES) || isUnlocked(this.view!.campaign, t as Feature, crew)));
   }
   private show(t: Tab): void {
     this.fresh = this.tab !== t;
@@ -226,7 +231,7 @@ export class Panels {
     this.purse.replaceChildren(el('b', '', p.name), el('span', 'scrap', '', el('strong', '', String(p.scrap)), document.createTextNode(' scrap')), el('span', 'cores', '', el('strong', '', String(p.cores)), document.createTextNode(p.cores === 1 ? ' core' : ' cores')));
     const pages: Record<Tab, () => Node[]> = {
       gear: () => this.gear(p, bag), training: () => this.training(p, near), workshop: () => this.workshop(p), chart: () => this.stars.page(view, p, { act: (a, sound) => this.act(a, sound), close: () => this.close() }, this.fresh), trials: () => this.trials(),
-      jukebox: () => this.jukebox(), settings: () => this.settings(), controls: () => [(this.controls ??= controlsPage(this.game!.session.locals.find((l) => l.pid === this.pid)?.device ?? 'keys'))],
+      journal: () => this.journal(), jukebox: () => this.jukebox(), settings: () => this.settings(), controls: () => [(this.controls ??= controlsPage(this.game!.session.locals.find((l) => l.pid === this.pid)?.device ?? 'keys'))],
     };
     this.root.className = `panel on-${this.tab}${this.fresh ? ' fresh' : ''}`;
     // On small screens the parts of a page scroll by themselves, and a redraw must not send them back to the top.
@@ -371,6 +376,27 @@ export class Panels {
         b.setAttribute('aria-label', full ? `${SHIP_PARTS[k].name} is complete` : `Fit ${SHIP_PARTS[k].name} for ${cost.scrap} scrap and ${cores(cost.cores)}`);
         return el('div', 'row part', '', el('b', '', SHIP_PARTS[k].name), pips(ship[k], MAX_PART), el('span', '', SHIP_PARTS[k].blurb),
           el('p', 'cost', '', ...(full ? [] : [el('b', p.scrap < cost.scrap ? 'short' : '', String(cost.scrap)), document.createTextNode(' scrap '), el('b', p.cores < cost.cores ? 'short' : '', String(cost.cores)), document.createTextNode(cost.cores === 1 ? ' core' : ' cores')])), b);
+      })),
+    ];
+  }
+
+  // ---- what people have asked of you
+
+  private journal(): Node[] {
+    const view = this.view!;
+    const c = view.campaign;
+    const mine = ERRAND_IDS.filter((id) => c.errands[id] !== undefined);
+    const order = (id: ErrandId) => (isRipe(c, id) ? 0 : isOpen(c, id) ? 1 : 2);
+    const word = wantsWord(view).map((w) => castOf(w).name);
+    return [
+      el('p', 'aside', word.length ? `Something to say to you: ${word.join(', ')}.` : view.stage === 'orihime' ? 'Nobody aboard has anything new to say just now.' : 'What people aboard have asked of you.'),
+      el('section', 'rows', '', ...mine.sort((a, b) => order(a) - order(b)).map((id) => {
+        const q = ERRANDS[id];
+        const [n, who] = [Math.min(c.errands[id]!, q.n), castOf(q.who).name];
+        const paid = isPaid(c, id);
+        const row = el('div', `row errand${paid ? ' paid' : isRipe(c, id) ? ' ripe' : ''}`, '', el('b', '', q.name), el('span', 'from', who), el('p', '', isRipe(c, id) ? `Done. Go and tell ${who}.` : q.what));
+        row.append(paid ? el('p', 'next', '', el('b', '', 'Finished')) : el('p', 'next', '', ...(q.n > 1 ? [el('b', '', `${n} of ${q.n}`)] : []), el('span', '', q.gift)));
+        return row;
       })),
     ];
   }

@@ -3,8 +3,9 @@ import type { EnemyView } from '../net/protocol.ts';
 import { ENEMIES, LAMP, PLAYER, SHIP, STEALTH, STRIDER, SKIFF, isBoss, onGround, swingOf } from '../sim/data.ts';
 import { BOSSES } from '../sim/enemies/bosses.ts';
 import { angleDiff, clamp, lerp } from '../sim/math.ts';
+import { hasNews } from '../sim/errands.ts';
 import { STAGES, lightAt, type StageId } from '../sim/stages.ts';
-import type { EnemyKind, GameEvent, Hazard, Player } from '../sim/types.ts';
+import type { EnemyKind, GameEvent, Hazard, Player, Projectile } from '../sim/types.ts';
 import { isLit } from '../sim/combat.ts';
 import { tautThreads } from '../sim/world.ts';
 import { envOf, inside } from '../sim/zone.ts';
@@ -15,9 +16,12 @@ import { enemyBody, type Act, type BodyState } from './three/beasts.ts';
 import { Blasts } from './three/blasts.ts';
 import { Fleet } from './three/fleet.ts';
 import { Effects, curtain } from './three/fx.ts';
+import { Flight, muzzleOf } from './three/gunfire.ts';
+import { Rubble } from './three/rubble.ts';
 import { BLADES, Figure3, isSoft, person, type Anim } from './three/people.ts';
 import { hasLand } from './three/land.ts';
-import { Place, moodOf } from './three/place.ts';
+import { Place, moodOf, stoneOf } from './three/place.ts';
+import { POSTS, dressCrew } from './three/quarters.ts';
 import { shipShot, shotModel, thing, type Thing } from './three/props.ts';
 import { skiff, strider, type Ride3 } from './three/rides.ts';
 import { OUTFIT } from './icons.ts';
@@ -97,6 +101,7 @@ export class Renderer {
   private readonly place = new Place();
   readonly fx = new Effects();
   private readonly blasts = new Blasts(this.fx);
+  private readonly rubble = new Rubble(this.fx);
   private readonly fleet = new Fleet();
   /** Capital ships that have lost but not yet come apart. */
   /** Where the last big ship is going down. The camera stays on it until the fire has bloomed. */
@@ -114,6 +119,8 @@ export class Renderer {
   private black = 1;
   /** Lamps the party carries where it is dark. */
   private readonly lamps: THREE.SpotLight[] = [];
+  /** Light tracer from the deck guns, still on its way. */
+  private streaks: { from: THREE.Vector3; to: THREE.Vector3; t: number; len: number }[] = [];
   /** Ticks since each player last fired, for the aiming pose. */
   private readonly fired = new Map<number, number>();
   /** Crew member currently on the radio, so the one standing here moves their mouth. */
@@ -121,7 +128,7 @@ export class Renderer {
 
   constructor(screen: Screen) {
     this.screen = screen;
-    this.scene.add(this.lights.root, this.place.root, this.fleet.root, this.blasts.root, this.fx.root);
+    this.scene.add(this.lights.root, this.place.root, this.fleet.root, this.blasts.root, this.rubble.root, this.fx.root);
   }
 
   // ---- mapping between page and world
@@ -171,10 +178,12 @@ export class Renderer {
         const boss = !!foe && isBoss(foe.kind);
         const y = space ? 14 : foe ? min(150, TALL[foe.kind] ?? 60) : 50;
         const a = foe ? Math.atan2(foe.y - e.y, foe.x - e.x) : 0;
-        fx.spark('star', e.x, y, e.y, { size: e.big ? 210 : 110, to: 0.5, life: e.big ? 0.13 : 0.09, glow: 2.2, color: '#fff0c8' });
-        fx.spark('streak', e.x, y, e.y, { n: e.big ? 9 : 4, size: e.big ? 110 : 70, life: 0.2, speed: e.big ? 700 : 480, dir: a, cone: 2.4, color: '#ffd88a', glow: 2 });
-        fx.spark('dot', e.x, y, e.y, { n: e.big ? 9 : 3, size: 13, life: 0.5, speed: 300, color: '#ffb45a', glow: 2.4, pull: space ? 0 : 700, drag: 1.5 });
-        fx.number(String(Math.round(e.n)), e.x, y + (boss ? 60 : 40), e.y, e.big ? '#ffd23a' : '#ffffff', (e.big ? 58 : 36) * (space ? 1.5 : 1));
+        // In space dozens of these land every second, so small ones stay small
+        const lite = space && !e.big;
+        fx.spark('star', e.x, y, e.y, { size: e.big ? (space ? 150 : 210) : lite ? 52 : 110, to: 0.5, life: e.big ? 0.13 : 0.09, glow: lite ? 1.5 : 2.2, color: '#fff0c8' });
+        fx.spark('streak', e.x, y, e.y, { n: e.big ? (space ? 5 : 9) : lite ? 1 : 4, size: e.big ? 110 : 70, life: 0.2, speed: e.big ? 700 : 480, dir: a, cone: 2.4, color: '#ffd88a', glow: lite ? 1.4 : 2 });
+        fx.spark('dot', e.x, y, e.y, { n: e.big ? 7 : lite ? 1 : 3, size: 13, life: 0.5, speed: 300, color: '#ffb45a', glow: 2.4, pull: space ? 0 : 700, drag: 1.5 });
+        if (!space || e.n >= 15) fx.number(String(Math.round(e.n)), e.x, y + (boss ? 60 : 40), e.y, e.big ? '#ffd23a' : '#ffffff', (e.big ? 58 : 36) * (space ? 1.1 : 1));
         flash(`e${e.id}`);
         if (space && e.big) { this.blasts.ball(e.x, y + 8, e.y, 34 + Math.random() * 18, 0.5); this.blasts.scrap(e.x, y, e.y, 3, 260, 4); }
         punch(e.big ? 8 : 2, e.big ? 0.25 : 0);
@@ -219,28 +228,22 @@ export class Renderer {
       case 'cannon': punch(26, 1); fx.light(e.x, 20, e.y, '#ffe0a0', 4); break;
       case 'shoot': {
         this.fired.set(e.who, this.clock);
-        const reach = space ? 40 : 44;
-        const y = space ? 8 : 62;
-        if (space && e.kind === 'shell' && e.who) {
-          // Each turret lights up in turn, and the hull with it
-          [-55, 15, 70].forEach((ox, i) => this.blasts.after(i * 0.035, () => {
-            const [mx, mz] = [e.x + ox + cos(e.a) * 34, e.y - 8 + sin(e.a) * 34];
-            fx.spark('dot', mx, 24, mz, { size: 130, to: 0.4, life: 0.11, color: '#bfe8ff', glow: 2.2 });
-            fx.spark('lens', mx, 24, mz, { size: 210, to: 0.5, life: 0.12, color: '#8fd4ff', glow: 1.1 });
-            fx.spark('smoke', mx, 22, mz, { n: 2, size: 26, to: 2.2, life: 0.5, speed: 130, dir: e.a, cone: 0.5, color: '#8fa4c8', alpha: 0.55 });
-          }));
-          fx.light(e.x, 30, e.y, '#9fd8ff', 1.5);
-          punch(5);
-          break;
+        // The flash itself belongs to the barrel, so it is lit when the shot is drawn: see `launch`
+        if (e.kind === 'shell') {
+          const mine = !!e.who;
+          fx.light(e.x, 30, e.y, mine ? '#9fd8ff' : '#ffc890', mine ? 0.3 : 0.4);
+          if (mine) punch(4);
+          else fx.spark('smoke', e.x, 60, e.y, { n: 3, size: 34, to: 2, life: 0.4, speed: 60, up: 90, color: '#e8e4f4', alpha: 0.7 });
         }
-        fx.spark('star', e.x + cos(e.a) * reach, y, e.y + sin(e.a) * reach, { size: e.kind === 'shell' ? 170 : 74, to: 0.4, life: 0.07, glow: 2.2, color: e.who ? '#c8f0ff' : '#ffd08a' });
-        if (e.kind === 'shell' && e.who) { punch(4); fx.spark('smoke', e.x + cos(e.a) * 60, 10, e.y + sin(e.a) * 60, { n: 3, size: 34, to: 2, life: 0.4, speed: 80, dir: e.a, cone: 0.6, color: '#e8e4f4', alpha: 0.7 }); }
         break;
       }
       case 'flak': {
-        const [a, d] = [Math.atan2(e.ty - e.y, e.tx - e.x), hypot(e.tx - e.x, e.ty - e.y)];
-        fx.spark('streak', e.x + cos(a) * 40, 20, e.y + sin(a) * 24, { n: 4, size: 70, to: 0.8, life: d / 2100, speed: 2200, dir: a, cone: 0.09, flat: true, color: '#ffe2a0', glow: 2, drag: 0 });
-        this.blasts.after(d / 2600, () => fx.spark('star', e.tx + (Math.random() - 0.5) * 34, 12, e.ty + (Math.random() - 0.5) * 34, { size: 62, to: 0.4, life: 0.1, color: '#ffd89a', glow: 1.8 }));
+        const ship = [...this.actors].filter(([k, o]) => k[0] === 'p' && hypot(o.x - e.x, o.y - e.y) < 90)[0]?.[1];
+        const from = (ship && muzzleOf(ship.root, 'flak', e.tx, e.ty, this.clock, true)) ?? V(e.x, 20, e.y);
+        const to = V(e.tx + (Math.random() - 0.5) * 30, 12, e.ty + (Math.random() - 0.5) * 30);
+        const d = from.distanceTo(to);
+        this.streaks.push({ from, to, t: 0, len: d });
+        this.blasts.after(d / 2600, () => fx.spark('star', to.x, 12, to.z, { size: 40, to: 0.4, life: 0.08, color: '#ffd89a', glow: 1.4 }));
         break;
       }
       case 'boom':
@@ -250,6 +253,17 @@ export class Renderer {
           for (const [key, a] of this.actors) if (key[0] === 'e' && a.root.userData.half && hypot(a.x - e.x, a.y - e.y) < 60) a.root.userData.doomed = this.clock;
         } else fx.boom(e.x, 34, e.y, e.r);
         punch(clamp(e.r / 9, 5, 22), clamp(e.r / 260, 0.1, 0.9)); break;
+      case 'chip': case 'shatter': {
+        const stone = stoneOf(view.stage);
+        const rock = this.place.rocks.get(e.i);
+        if (e.e === 'chip') {
+          if (rock) this.rubble.chip(rock.root, e.i, STAGES[view.stage].props[e.i]!.r, e.x, e.y, e.n, stone.stone);
+          break;
+        }
+        this.rubble.shatter(e.x, e.y, e.r, stone.stone, stone.sun);
+        punch(clamp(e.r / 10, 5, 14), 0.15);
+        break;
+      }
       case 'slam':
         fx.shock(e.x, 3, e.y, 230, '#ffe0b0', 0.4);
         fx.spark('smoke', e.x, 12, e.y, { n: 14, size: 60, to: 1.9, life: 0.6, speed: 420, flat: true, color: '#dccfe0', drag: 5 });
@@ -361,7 +375,7 @@ export class Renderer {
         if (ship) {
           const g = glowSprite('#ffd88a', 1, 2.2);
           g.name = 'bow';
-          g.position.set(SHIP.half + 14, 4, 0);
+          g.position.set(106 * 1.05, 4.6, 0);
           o.root.add(g);
         }
       });
@@ -379,7 +393,7 @@ export class Renderer {
         bow.visible = charge > 0;
         bow.scale.setScalar(30 + charge * 230 + sin(t * 50) * 14 * charge);
         if (p.state === 'charge') {
-          const [bx, by] = [p.x + p.dx * (SHIP.half + 14), p.y + p.dy * (SHIP.half + 14)];
+          const [bx, by] = [p.x + p.dx * 111, p.y + p.dy * 111];
           // Light streams into the bow.
           const q = Math.random() * PI * 2;
           const r = 120 + Math.random() * 120;
@@ -419,11 +433,82 @@ export class Renderer {
     }
   }
 
+  /** The barrel a new shot came out of, if whoever fired it is on stage. */
+  private muzzle(b: Projectile, view: View): THREE.Vector3 | null {
+    const kind = b.kind === 'missile' || b.kind === 'torpedo' ? 'tube' : 'gun';
+    const near = (v: THREE.Vector3 | null, reach: number) => (v && hypot(v.x - b.x, v.z - b.y) < reach ? v : null);
+    const hand = (a: Actor, x: number, y: number, aim: number) => {
+      const m = a.fig!.muzzle;
+      return m && V(x + cos(aim) * m.x - sin(aim) * m.z, m.y, y + sin(aim) * m.x + cos(aim) * m.z);
+    };
+    if (b.owner) {
+      const p = view.players.find((o) => o.id === b.owner);
+      const a = this.actors.get(`p${b.owner}`);
+      if (!p || !a) return null;
+      // Whatever pose they are in, a gun being fired is levelled
+      if (a.fig) return b.kind === 'missile' ? null : near(hand(a, p.x, p.y, Math.atan2(p.dy, p.dx)), 130);
+      return near(muzzleOf(a.root, kind, b.x, b.y, this.clock, false), 230);
+    }
+    let foe: EnemyView | null = null;
+    let low = 110;
+    for (const e of view.enemies) {
+      const d = max(0, abs(b.x - e.x) - (ENEMIES[e.kind].half ?? 0)) + abs(b.y - e.y) - e.radius;
+      if (e.state !== 'dead' && d < low) [foe, low] = [e, d];
+    }
+    const a = foe && this.actors.get(`e${foe.id}`);
+    if (!foe || !a) return null;
+    const fig = a.root.userData.muzzle as THREE.Vector3 | undefined;
+    if (fig) {
+      const aim = Math.atan2(foe.dy, foe.dx);
+      return V(foe.x + cos(aim) * fig.x - sin(aim) * fig.z, fig.y, foe.y + sin(aim) * fig.x + cos(aim) * fig.z);
+    }
+    return near(muzzleOf(a.root, kind, b.x, b.y, this.clock, true), 160);
+  }
+
+  /** The flash at the end of the barrel. */
+  private launch(b: Projectile, m: THREE.Vector3, yaw: number, space: boolean): void {
+    const { fx } = this;
+    const [x, y, z] = [m.x + cos(yaw) * 6, m.y, m.z + sin(yaw) * 6];
+    if (b.kind === 'missile' || b.kind === 'torpedo') return fx.spark('smoke', x, y, z, { n: 2, size: 16, to: 2.4, life: 0.6, speed: 50, up: 20, color: '#dfe2ee', alpha: 0.6 });
+    const color = b.owner ? '#bfe8ff' : b.pink ? '#ff9ad8' : '#ffc08a';
+    if (b.kind === 'shell') {
+      fx.spark('dot', x, y, z, { size: 66, to: 0.4, life: 0.1, color, glow: 1.7 });
+      fx.spark('smoke', x, y, z, { n: 2, size: 18, to: 2.4, life: 0.5, speed: 110, dir: yaw, cone: 0.5, color: '#8fa4c8', alpha: 0.4 });
+    } else fx.spark('star', x, y, z, { size: space ? 34 : 60, to: 0.4, life: 0.07, glow: 1.8, color });
+  }
+
+  private shot(b: Projectile, view: View, space: boolean, dt: number): void {
+    const key = `b${b.id}`;
+    // Anything thrown back by a screen changes hands in mid air: it did not come out of a gun
+    const known = this.actors.has(key);
+    const a = this.actor(key, `${b.kind}${b.pink}${!!b.owner}`, b.x, b.y, (o) => {
+      const long = space ? shipShot(b.kind, b.pink, !!b.owner) : null;
+      const m = long ?? shotModel(b.kind, b.pink, !!b.owner);
+      if (space && !long?.grow) m.root.scale.setScalar(1.1);
+      o.root.add(m.root);
+      const muzzle = known ? null : this.muzzle(b, view);
+      const f = new Flight(b, muzzle, space ? 14 : 50);
+      if (muzzle) this.launch(b, muzzle, f.yaw, space);
+      o.root.userData.flight = f;
+      o.update = () => {
+        m.tick?.(this.clock);
+        // It pays out of the barrel rather than appearing whole
+        if (long?.grow) long.grow.scale.x = clamp((f.run + 4) / long.len!, 0.02, 1);
+      };
+    });
+    const f = a.root.userData.flight as Flight;
+    f.step(b);
+    a.root.position.copy(f.at);
+    a.root.rotation.set(0, -f.yaw, f.pitch, 'YZX');
+    a.update(dt);
+    if ((b.kind === 'missile' || b.kind === 'torpedo') && Math.random() < 0.4) this.fx.spark('smoke', f.at.x, f.at.y, f.at.z, { size: 10, to: 2.2, life: 0.4, color: '#e4def0', alpha: 0.45 });
+  }
+
   /** In space: gunsight arcs instead of a ring, and brackets on whatever the guns are lined up with. */
   private sight(p: Player, view: View, aim: number, r: number, color: string, mine: boolean): void {
     const { fx } = this;
-    fx.decal('bracket', { x: p.x, z: p.y, y: -14, a: aim, r, color, alpha: mine ? 0.75 : 0.4, glow: 1.1 });
     if (!mine) return;
+    fx.decal('bracket', { x: p.x, z: p.y, y: -14, a: aim, r, color, alpha: 0.4, glow: 1 });
     const reach = p.craft === 'ship' ? 1250 : 900;
     let best: EnemyView | null = null;
     let low = 1;
@@ -437,10 +522,10 @@ export class Renderer {
     }
     if (best) {
       const size = (ENEMIES[best.kind].half ?? best.radius) + 16;
-      fx.decal('corners', { x: best.x, z: best.y, y: 4, r: size, color: '#ffe0a0', alpha: 0.9, glow: 1.2, over: true });
+      fx.decal('corners', { x: best.x, z: best.y, y: 4, r: size, color: '#ffe0a0', alpha: 0.7, glow: 1.1, over: true });
     } else {
       const d = p.craft === 'ship' ? 720 : 460;
-      fx.decal('corners', { x: p.x + p.dx * d, z: p.y + p.dy * d, y: 0, a: PI / 4, r: 17, color, alpha: 0.8, glow: 1.2, over: true });
+      fx.decal('corners', { x: p.x + p.dx * d, z: p.y + p.dy * d, y: 0, a: PI / 4, r: 15, color, alpha: 0.45, glow: 1, over: true });
     }
   }
 
@@ -520,6 +605,7 @@ export class Renderer {
       if (e.elite) o.root.scale.setScalar(1.22);
       [o.skin, o.yaw, o.drop] = [b.skin, def.half ? (e.dx < 0 ? PI : 0) : aim, () => b.skin.dispose()];
       o.root.userData.pose = b.pose;
+      o.root.userData.muzzle = b.muzzle;
       o.root.userData.half = space ? def.half ?? (boss ? def.radius : 0) : 0;
     });
     // Submerged bosses have a negative z; ships ride level; batteries sit on their parent's deck.
@@ -561,7 +647,7 @@ export class Renderer {
       if (e.z < -20 && Math.random() < 0.5) this.fx.spark('smoke', e.x, 6, e.y, { n: 2, size: 36, to: 1.8, life: 0.5, speed: 120, jitter: 70, color: '#f0dcc8', up: 60 });
       return;
     }
-    if (s.act === 'wind') this.fx.label('!', e.x, (space ? 55 : (TALL[e.kind] ?? 62) + 90) + s.k * 8, e.y, this.cam.h * 0.045, '#ffd23a', min(1, s.k * 4));
+    if (s.act === 'wind') this.fx.label('!', e.x, (space ? 55 : (TALL[e.kind] ?? 62) + 90) + s.k * 8, e.y, this.cam.h * (space ? 0.026 : 0.045), '#ffd23a', min(1, s.k * 4) * (space ? 0.8 : 1));
     if (e.hp < e.maxHp && e.hp > 0) this.fx.bar(e.x, space ? 62 : (TALL[e.kind] ?? 62) + 84, e.y, def.half ? 130 : 52, e.hp / e.maxHp, e.elite ? '#ffb03a' : '#ff6a5a', this.cam.h * 0.007);
   }
 
@@ -584,7 +670,10 @@ export class Renderer {
       fx.decal('pool', { x: h.x, z: h.y, y, r: h.r, color: foe ? '#ff5a3a' : '#5affa8', glow: 1.2, alpha: min(1, h.life / 40) * 0.9 });
       if (Math.random() < 0.15) fx.spark('dot', h.x, 8, h.y, { size: 16, life: 0.8, up: 90, jitter: h.r * 1.3, color: foe ? '#ff8a4a' : '#8affc0', glow: 2 });
     } else {
-      const from = h.owner ? SHIP.half + 6 : 0;
+      const src = foe && space && h.from ? view.enemies.find((e) => e.id === h.from) : undefined;
+      const half = src ? ENEMIES[src.kind].half ?? 0 : 0;
+      // The player's comes out of the eye in the bow; anybody else's starts at the skin of the ship, not in the middle of it
+      const from = h.owner ? SHIP.half + 6 : src ? min((half + src.radius * 0.6) / max(0.01, abs(cos(h.a))), (src.radius * 0.8) / max(0.01, abs(sin(h.a)))) : 0;
       const [x, z] = [h.x + cos(h.a) * from, h.y + sin(h.a) * from];
       const high = space ? 4 : 46;
       if (wait) {
@@ -639,30 +728,36 @@ export class Renderer {
       a.root.position.set(x, stage.mode === 'space' ? -10 : 0, y);
       a.update(0);
     };
-    const wide = stage.mode === 'space' ? 1.6 : 1;
-    stage.lamps.forEach((l, i) => here(l.x, l.y) && put(`lamp${i}`, stage.mode === 'space' ? 'buoy' : 'beacon', l.x, l.y - (stage.mode === 'space' ? 170 : 0), 0, wide));
+    const wide = stage.mode === 'space' ? 1.15 : 1;
+    stage.lamps.forEach((l, i) => here(l.x, l.y) && put(`lamp${i}`, stage.mode === 'space' ? 'buoy' : 'beacon', l.x, l.y - (stage.mode === 'space' ? 250 : 0), 0, stage.mode === 'space' ? 0.85 : 1));
     stage.chests.forEach((c, i) => here(c.x, c.y) && put(`chest${i}`, view.chests & (1 << i) ? 'chestOpen' : 'chest', c.x, c.y, c.tier, wide));
     stage.secrets.forEach((s, i) => !(view.open & (1 << i)) && put(`secret${i}`, stage.mode === 'space' ? 'signal' : 'crackWall', s.x, s.y));
     stage.exits.forEach((e, i) => {
       if (e.secret === undefined ? view.complete && here(e.x, e.y) : view.open & (1 << e.secret)) put(`exit${i}`, e.to ? 'secretExit' : 'exit', e.x, e.y, 0, stage.mode === 'space' ? 2.4 : 1);
     });
     stage.spots?.forEach((s, i) => {
+      if (s.kind === 'look') return;
       if (s.kind !== 'crew') return put(`spot${i}`, s.kind, s.x, s.y);
       if (!s.who || view.players.some((p) => p.hero === s.who)) return;
       const who = s.who;
+      const post = POSTS[who] ?? { anim: 'idle' as const, yaw: PI / 2 };
       const a = this.actor(`spot${i}`, `crew:${who}`, s.x, s.y, (o) => {
         const f = person(who);
         o.root.add(f.root);
-        [o.fig, o.yaw] = [f, PI / 2];
+        [o.fig, o.yaw, o.update, o.drop] = [f, post.yaw, dressCrew(who, f), () => f.dispose()];
       });
       a.root.position.set(s.x, 0, s.y);
       const near = view.players.reduce((b, p) => (hypot(p.x - s.x, p.y - s.y) < hypot(b.x - s.x, b.y - s.y) ? p : b), view.players[0]!);
       const close = near && hypot(near.x - s.x, near.y - s.y) < 230;
-      Renderer.turn(a, close ? Math.atan2(near.y - s.y, near.x - s.x) : PI / 2, 1 / 60, 7);
+      Renderer.turn(a, close ? Math.atan2(near.y - s.y, near.x - s.x) : post.yaw, 1 / 60, 7);
       const talks = this.talking === who;
-      a.fig!.play(talks ? 'talk' : who === 'juno' ? 'cheer' : who === 'maro' ? 'command' : 'idle', 0, t + i * 3, 1 / 60, 0);
+      // Work stops when somebody comes up; whoever is sitting down stays there
+      a.update(t);
+      a.fig!.play(post.anim === 'sit' ? 'sit' : talks ? 'talk' : close && post.anim !== 'ease' ? 'idle' : post.anim, 0, t + i * 3, 1 / 60, 0);
       a.fig!.setMood(talks && sin(t * 22) > 0 ? 'talk' : (t + i) % 3.7 < 0.13 ? 'shut' : 'open');
       if (close) this.fx.label(CAST[who].name, s.x, 172, s.y, 23, '#ffe2a8');
+      // Something new to say
+      if (!close && hasNews(view.campaign, s)) this.fx.label('…', s.x, 176 + sin(t * 3 + i) * 4, s.y, 54, '#ffd23a');
     });
     for (const g of view.pickups) put(`g${g.id}`, g.kind, g.x, g.y, 0, wide);
   }
@@ -689,7 +784,7 @@ export class Renderer {
     if (!this.fence) return;
     const u = (this.fence.mesh.material as THREE.ShaderMaterial).uniforms;
     u.uT!.value = this.clock;
-    if (this.fence.key === key) u.uA!.value = lerp(u.uA!.value as number, 0.8, min(1, dt * 4));
+    if (this.fence.key === key) u.uA!.value = lerp(u.uA!.value as number, stage.mode === 'space' ? 0.2 : 0.8, min(1, dt * 4));
   }
 
   // ---- camera
@@ -792,23 +887,15 @@ export class Renderer {
     for (const h of view.hazards) this.hazard(h, view);
     for (const e of view.enemies) this.enemy(e, view, dt, pose);
     for (const p of view.players) this.player(p, view, mine.includes(p.id), dt, pose);
-    for (const b of view.shots) {
-      const a = this.actor(`b${b.id}`, `${b.kind}${b.pink}${!!b.owner}`, b.x, b.y, (o) => {
-        const long = stage.mode === 'space' ? shipShot(b.kind, b.pink, !!b.owner) : null;
-        const m = long ?? shotModel(b.kind, b.pink, !!b.owner);
-        if (stage.mode === 'space' && !long?.grow) m.root.scale.setScalar(1.25);
-        o.root.add(m.root);
-        const [sx, sy] = [o.x, o.y];
-        o.update = () => {
-          m.tick?.(this.clock);
-          if (long?.grow) long.grow.scale.x = clamp((hypot(o.root.position.x - sx, o.root.position.z - sy) + 24) / long.len!, 0.05, 1);
-        };
-      });
-      a.root.position.set(b.x, stage.mode === 'space' ? 14 : 50, b.y);
-      a.root.rotation.y = -Math.atan2(b.vy, b.vx);
-      a.update(dt);
-      if ((b.kind === 'missile' || b.kind === 'torpedo') && Math.random() < 0.5) this.fx.spark('smoke', b.x, a.root.position.y, b.y, { size: 13, to: 2.2, life: 0.45, color: '#e4def0', alpha: 0.6 });
-    }
+    for (const b of view.shots) this.shot(b, view, stage.mode === 'space', dt);
+    this.streaks = this.streaks.filter((q) => {
+      q.t += dt;
+      const at = (d: number) => q.from.clone().lerp(q.to, clamp(d / q.len, 0, 1));
+      const head = q.t * 2600;
+      if (head - 90 > q.len) return false;
+      this.fx.rod(at(head - 90), at(head), 0.9, '#ffe2a0', 1.5, 0.8);
+      return true;
+    });
     this.threads(view);
     this.gate(view, dt);
     for (const [key, a] of this.actors) {
@@ -825,6 +912,7 @@ export class Renderer {
     this.sinking(dt, pose);
     this.fleet.update(view, this.clock, pose, this.cam.x, this.cam.z, this.fx, this.blasts);
     this.blasts.update(pose);
+    this.rubble.update(pose);
     this.fx.end(dt);
     if (!show) return;
 
@@ -875,6 +963,8 @@ export class Renderer {
     this.hulks = [];
     this.wreck.until = 0;
     this.blasts.clear();
+    this.rubble.clear();
+    this.streaks = [];
     for (const [key, a] of [...this.actors]) this.drop(key, a);
     this.fired.clear();
     this.fx.clear();

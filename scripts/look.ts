@@ -11,7 +11,9 @@ const args = process.argv.slice(2);
 const sizes = args.filter((a): a is keyof typeof SIZES => a in SIZES);
 const what = args.filter((a) => !(a in SIZES));
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio'] });
-const VOYAGE = { done: (process.env.DONE ?? 'saturn,mars,harbor,moon,jupiter').split(','), found: ['box', 'penelope', 'vault'], seen: ['firstJump'], ship: { hull: 1, guns: 2, missiles: 1, engine: 0, cannon: 1 }, difficulty: 1, loop: 0 };
+const VOYAGE = { done: (process.env.DONE ?? 'saturn,mars,harbor,moon,jupiter').split(','), found: ['box', 'penelope', 'vault'], seen: ['firstJump'], ship: { hull: 1, guns: 2, missiles: 1, engine: 0, cannon: 1 }, difficulty: 1, loop: 0, told: { maro1: 0, mira1: 0 } as Record<string, number>, errands: { iron: 2, tonic: 2, wager: 7 } };
+// MET=no: aboard for the first time, with nobody spoken to
+if (process.env.MET === 'no') Object.assign(VOYAGE, { done: ['saturn', 'mars', 'harbor'], found: [], told: {}, errands: {} });
 const CREW = { stats: { vigor: 6, grit: 3, edge: 5, aim: 4 }, scrap: 2400, cores: 6, bag: { worn: { weapon: 1, sidearm: 2, suit: 3, module1: 4, module2: 0 },
   items: [['duskblade', 3], ['mirrorgun', 2], ['fieldcoat', 1], ['spool', 2], ['maul', 1], ['glasspike', 4], ['hungry', 3], ['scatter', 0], ['lancer', 2], ['voidsuit', 3], ['plate', 1], ['lens', 1], ['battery', 0], ['plating', 2], ['capacitor', 1], ['lamp', 2], ['tag', 3], ['kit', 1]]
     .map(([base, rarity], i) => ({ uid: i + 1, base, rarity, level: 4, plus: i === 0 ? 2 : 0, affixes: [['crit', 0.7], ['hp', 0.4], ['melee', 0.9], ['gun', 0.5]].slice(0, rarity as number) })) } };
@@ -60,6 +62,23 @@ await Promise.all(sizes.map(async (size) => {
   for (const w of inside) {
     const [name, arg] = w.split(':') as [string, string?];
     if (name === 'hub') { await p.waitForTimeout(700); await shot('hub'); continue; }
+    if (name === 'talk') {
+      // talk:maro1 or talk:window1/ask: stand beside them, hear the first line, then what can be said back
+      const [id, ask] = arg!.split('/') as [string, string?];
+      await o(p, 'o.panels.close(); const w = o.session().debugWorld; const s = a[1].spots.find((q) => a[0].look ? q.look === a[0].look : q.who === a[0].who); Object.assign(w.players[0], { x: s.x - 50, y: s.y + 45 });',
+        ...(await p.evaluate(async (t) => [(await import('/src/story/talks.ts' as string)).TALKS[t!], { spots: (await import('/src/sim/stages.ts' as string)).STAGES.orihime.spots }], id)));
+      await p.waitForTimeout(1200);
+      await shot(`talk-${id}-near`);
+      await o(p, 'o.talk.open(a[0], o.session().locals[0].pid, o.session().locals[0].device)', id);
+      await p.waitForTimeout(900);
+      await shot(`talk-${id}`);
+      if (ask !== undefined) {
+        for (let i = 0; i < 12 && !(await p.$('.talk .reply')); i++) { await o(p, 'o.talk.press(true, false, 0)'); await p.waitForTimeout(400); }
+        await shot(`talk-${id}-ask`);
+      }
+      await o(p, 'o.talk.close()');
+      continue;
+    }
     if (name === 'hud') {
       // hud:mars, hud:saturn/1 (rooms cleared), then a few seconds of play
       const [id, done] = arg!.split('/') as [string, string?];

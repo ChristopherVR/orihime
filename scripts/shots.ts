@@ -15,7 +15,7 @@ const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d
 const errors: string[] = [];
 
 /** A save part-way through the act, so the ship and its menus have something in them. */
-const VOYAGE = { done: ['saturn', 'mars', 'harbor', 'moon', 'jupiter'], found: ['box'], seen: [], ship: { hull: 1, guns: 2, missiles: 1, engine: 0, cannon: 1 }, difficulty: 1, loop: 0 };
+const VOYAGE = { done: ['saturn', 'mars', 'harbor', 'moon', 'jupiter'], found: ['box'], seen: [], ship: { hull: 1, guns: 2, missiles: 1, engine: 0, cannon: 1 }, difficulty: 1, loop: 0, told: { maro1: 0, mira1: 0 }, errands: { iron: 2 } };
 const CREW = {
   stats: { vigor: 6, grit: 3, edge: 5, aim: 4 }, scrap: 2400, cores: 6,
   bag: {
@@ -217,7 +217,7 @@ async function ship(): Promise<void> {
   await a.getByRole('button', { name: 'Equip', exact: true }).click();
   await a.waitForTimeout(400);
   await shot(a, '13-equipped');
-  for (const [i, tab] of ['Training', 'Workshop', 'Star chart', 'Difficulty', 'Jukebox', 'Settings', 'Controls'].entries()) {
+  for (const [i, tab] of ['Training', 'Workshop', 'Star chart', 'Journal', 'Difficulty', 'Jukebox', 'Settings', 'Controls'].entries()) {
     await a.getByRole('button', { name: tab, exact: true }).click();
     await a.waitForTimeout(150);
     if (tab === 'Training') await a.getByRole('button', { name: 'Train' }).nth(2).click();
@@ -237,6 +237,65 @@ async function ship(): Promise<void> {
   await a.waitForTimeout(3200);
   await shot(a, '16-nightforge');
   console.log('ship', JSON.stringify(await state(a)), await pace(a));
+}
+
+/** Stand beside somebody aboard and use the key. */
+async function meet(page: Page, who: string): Promise<void> {
+  const at = await page.evaluate(async (id) => {
+    const { STAGES } = await import('/src/sim/stages.ts' as string);
+    const w = (window as any).orihime.session().debugWorld;
+    const s = STAGES.orihime.spots.find((q: any) => q.who === id || q.look === id);
+    Object.assign(w.players[0], { x: s.x, y: s.y + 60, vx: 0, vy: 0 });
+    return { x: s.x, y: s.y };
+  }, who);
+  // Not before the picture has caught up, or it is the last person who answers
+  await page.waitForFunction((s) => { const p = (window as any).orihime.view().players[0]; return Math.hypot(p.x - s.x, p.y - s.y) < 100; }, at);
+  await page.waitForTimeout(200);
+  await page.keyboard.press('e', { delay: 120 });
+  await page.waitForFunction(() => (window as any).orihime.talk.isOpen);
+}
+/** Hear them out, taking the first answer whenever there is one. */
+async function hear(page: Page): Promise<void> {
+  for (let i = 0; i < 40 && (await page.evaluate(() => (window as any).orihime.talk.isOpen)); i++) {
+    await page.waitForTimeout(320);
+    await page.keyboard.press('Enter');
+  }
+  // An open menu stops the clock, so let what was said sink in first
+  await page.waitForTimeout(300);
+}
+
+/** The first time aboard: hardly any interface, until the people who live there hand it over. */
+async function aboard(): Promise<void> {
+  const a = await open(URL_, false, { ...VOYAGE, done: ['saturn', 'mars', 'harbor'], found: [], told: {}, errands: {}, difficulty: 0 });
+  await a.getByRole('button', { name: 'Continue voyage' }).click();
+  await a.waitForFunction(() => (window as any).orihime.view()?.stage === 'orihime' && !(window as any).orihime.view().scene);
+  await a.waitForTimeout(1500);
+  const expect = (ok: boolean, what: string) => void (ok || errors.push(`aboard: ${what}`));
+  const tabs = async () => {
+    await a.keyboard.press('Tab');
+    await a.locator('.panel').waitFor();
+    const all = await a.locator('.panel .tab').allInnerTexts();
+    await a.keyboard.press('Escape');
+    return all;
+  };
+  const before = await tabs();
+  expect(!before.includes('Star chart') && !before.includes('Workshop') && !before.includes('Jukebox') && !before.includes('Journal'), `too much is open at first: ${before}`);
+  await meet(a, 'maro');
+  await a.waitForTimeout(700);
+  await shot(a, '17-captain');
+  for (let i = 0; i < 12 && !(await a.locator('.talk .reply').count()); i++) { await a.waitForTimeout(320); await a.keyboard.press('Enter'); }
+  await shot(a, '17-captain-answers');
+  await hear(a);
+  await a.waitForTimeout(700);
+  await shot(a, '17-chart-opens');
+  expect((await tabs()).includes('Star chart'), 'the captain did not hand over the chart');
+  await meet(a, 'mira');
+  await hear(a);
+  const after = await tabs();
+  expect(after.includes('Workshop'), `Mira did not open the workshop: ${after}`);
+  const told = await a.evaluate(() => JSON.stringify((window as any).orihime.view().campaign.told));
+  expect(/maro1/.test(told) && /mira1/.test(told), `not remembered: ${told}`);
+  console.log('aboard', told, await pace(a));
 }
 
 /** Two browsers, one room, over the real server. */
@@ -436,6 +495,7 @@ async function voyage(route = [...FIRST, ...SECOND]): Promise<void> {
   await a.waitForFunction(() => (window as any).orihime.view()?.players.length === 2);
   for (const id of route) {
     if (!CHAIN.includes(id)) {
+      if (!(await a.evaluate(() => (window as any).orihime.view().campaign.told.maro1 !== undefined))) (await meet(a, 'maro'), await hear(a));
       await a.evaluate((to) => {
         const { session } = (window as any).orihime;
         const w = session().debugWorld;
@@ -492,7 +552,7 @@ async function voyage(route = [...FIRST, ...SECOND]): Promise<void> {
   await a.waitForFunction(() => (window as any).orihime.view().campaign.loop === 1);
 }
 
-const runs: Record<string, () => Promise<void>> = { solo, controls, ship, online, crew, battle, phone, voyage, ...Object.fromEntries(Object.entries(LEGS).map(([k, v]) => [k, () => voyage(v)])) };
+const runs: Record<string, () => Promise<void>> = { solo, controls, ship, aboard, online, crew, battle, phone, voyage, ...Object.fromEntries(Object.entries(LEGS).map(([k, v]) => [k, () => voyage(v)])) };
 const want = process.argv.slice(2);
 for (const [name, r] of Object.entries(runs)) {
   // With no names given, `voyage` already covers its four parts.

@@ -78,7 +78,8 @@ export const SHIP = {
   /** Half-length and half-height of the hull. */
   half: 105, radius: 34,
   accel: 420, drag: 0.982,
-  battery: { cool: 38, damage: 26, speed: 980, life: 80 },
+  /** `at`: where the turrets stand along the hull, as drawn; `meet`: how far off their fire crosses. */
+  battery: { cool: 38, damage: 26, speed: 980, life: 80, at: { orihime: [76, 46, -55], magpie: [55, 27, -61] }, meet: 720 },
   missiles: { cool: 190, count: 4, damage: 22, speed: 420, life: 170 },
   burn: { ticks: 30, iframes: 18, speed: 620, stamina: 34 },
   screen: { ticks: 34, from: 1, to: 22, stamina: 26, radius: 175 },
@@ -89,6 +90,9 @@ export const SHIP = {
   /** Ticks to charge the Dawn Cannon, then to fire it. */
   charge: 150, beam: 50, beamDamage: 34, beamWidth: 46, beamLen: 2600,
 } as const;
+
+/** Asteroids: what they can take for their size, and what they do to anything beside them when they go. */
+export const ROCK = { hp: 1.5, scrap: 9, burst: 70, damage: 24 } as const;
 
 export const WING = {
   radius: 17, accel: 2100, drag: 0.94,

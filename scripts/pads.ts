@@ -51,6 +51,11 @@ const after = (await view())!.at;
 console.log('moved', JSON.stringify(after.map((a: number[], i: number) => a[0]! - before[i]![0]!)));
 expect(after.every((a: number[], i: number) => Math.abs(a[0]! - before[i]![0]!) > 40), 'every stick moves its own player');
 await tap(2, 8);
+expect(!(await page.locator('.panel').isVisible()), 'the loadout stays shut in the first battle');
+// It opens once Saturn is behind you
+await page.evaluate(() => { (window as any).orihime.session().debugWorld.campaign.done = ['saturn']; });
+await page.waitForFunction(() => (window as any).orihime.view().campaign.done.includes('saturn'));
+await tap(2, 8);
 expect(await page.locator('.panel .purse b').textContent() === (await page.evaluate(() => (window as any).orihime.view().players[2].name)), 'Back opens that player\'s own loadout');
 await tap(2, 5);
 expect(await page.locator('.tab[aria-current=true]').textContent() === 'Training', 'RB turns the page');

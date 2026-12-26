@@ -65,7 +65,7 @@ const FRAG = /* glsl */ `
     } else if (uKind == 7) {
       // Gunsight arcs to either side, and a tick where the guns point
       float s = abs(sin(a));
-      alpha = band(r - uR, 1.3) * step(0.72, s) + 0.55 * band(r - uR + 9.0, 0.6) * step(0.84, s);
+      alpha = band(r - uR, 1.0) * step(0.84, s);
       alpha = max(alpha, step(uR + 4.0, vP.x) * step(abs(vP.y) * 1.7, uR + 21.0 - vP.x));
     } else if (uKind == 8) {
       vec2 q = abs(vP);

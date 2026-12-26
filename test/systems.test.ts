@@ -94,7 +94,7 @@ test('at Saturn the Carrion cannot be hurt, only outlasted, and then she shoots 
 });
 
 test('gear changes your numbers, and the bench and scrap pay for upgrades', () => {
-  const { w, ps } = party('orihime', ['kaito']);
+  const { w, ps } = party('orihime', ['kaito'], { told: { maro1: 0, mira1: 0 } });
   const p = ps[0]!;
   const bag = w.bags.get(p.id)!;
   bag.items.push({ uid: 50, base: 'anvil', rarity: 3, level: 9, plus: 0, affixes: [['melee', 1], ['hp', 1], ['crit', 1]] });
@@ -118,7 +118,7 @@ test('gear changes your numbers, and the bench and scrap pay for upgrades', () =
 });
 
 test('courses open one at a time, and secrets only once found', () => {
-  const { w, ps } = party('orihime', ['kaito']);
+  const { w, ps } = party('orihime', ['kaito'], { told: { maro1: 0, mira1: 0 } });
   const id = ps[0]!.id;
   expect(act(w, id, { a: 'travel', to: 'gate' })).toBeTruthy();
   expect(act(w, id, { a: 'travel', to: 'box' })).toBeTruthy();
@@ -138,7 +138,7 @@ const jumping = (heroes: Parameters<typeof party>[1]) => {
 };
 
 test('short hops run on engines, and everything further takes a jump', () => {
-  const { w, ps } = party('orihime', ['kaito']);
+  const { w, ps } = party('orihime', ['kaito'], { told: { maro1: 0, mira1: 0 } });
   w.campaign.done = ['harbor'];
   expect(act(w, ps[0]!.id, { a: 'travel', to: 'moon' })).toBeNull();
   expect(w.stage).toBe('moon');

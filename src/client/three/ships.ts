@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import type { EnemyKind } from '../../sim/types.ts';
 import { asteroid } from './stone.ts';
-import { Kit, Plume, Skin, dice, glowSprite, part, shade, type V3 } from './toon.ts';
+import { Kit, Plume, Skin, dice, glowSprite, mark, marks, part, shade, type V3 } from './toon.ts';
+import { SHIP } from '../../sim/data.ts';
 
 const { PI, sin, cos } = Math;
 
@@ -72,6 +73,7 @@ export function turret(skin: Skin, key: string, s: number, body: string, barrel:
       k.ball(0.8, 0.8, 0.8, glow, { at: [28, 0, 0], glow: 1.3, n: 8 });
     });
     g.position.set(9.4, 6, z);
+    if (!z) g.add(mark('gun', 29, 0, 0));
     top.add(g);
     return g;
   });
@@ -79,6 +81,9 @@ export function turret(skin: Skin, key: string, s: number, body: string, barrel:
   root.add(top);
   return { root, aim: (a, up = 0) => { top.rotation.y = -a; guns.forEach((g, i) => (g.rotation.z = up * (1 - i * 0.08))); } };
 }
+
+/** Where a turret `x` along the hull has to point for the whole broadside to meet on the same spot. */
+export const converge = (aim: number, x: number) => Math.atan2(SHIP.battery.meet * sin(aim), SHIP.battery.meet * cos(aim) - x);
 
 /** Twin light gun in a splinter shield. */
 const flak = (k: Kit, x: number, y: number, z: number, s = 1) => {
@@ -183,8 +188,13 @@ export function orihime(): Craft3 {
     const g = turret(skin, 'orihime', s, IVORY, STEEL, WATER);
     g.root.position.set(x, y, 0);
     root.add(g.root);
+    // For show: the battery is the three big ones
+    for (const m of marks(g.root, 'gun')) m.name = '';
     return g;
   });
+  // Missiles leave from the cells in the after deck, light guns fire from the sponsons
+  for (let i = 0; i < 7; i++) root.add(mark('tube', -38 + i * 4.2, 30, i % 2 ? 4 : -4));
+  for (let i = 0; i < 4; i++) for (const z of [-15, 15]) root.add(mark('flak', -28 + i * 12, 20, z));
   // The loom: a heavy ring of shuttles, and a thin one inside it running the other way.
   const rings = [0, 1].map((n) => {
     const g = new THREE.Group();
@@ -238,8 +248,7 @@ export function orihime(): Craft3 {
       rings[1]!.rotation.x = -turned * 1.6;
       charge.scale.setScalar(s.power * (95 + sin(t * 40) * 12) + 0.001);
       web.scale.setScalar(loom * (150 + sin(t * 31) * 14) + 0.001);
-      guns.forEach((g) => g.aim(s.aim, s.lift ?? 0));
-      minor.forEach((g) => g.aim(s.aim, s.lift ?? 0));
+      [...guns, ...minor].forEach((g) => g.aim(converge(s.aim, g.root.position.x), s.lift ?? 0));
       root.position.y = sin(t * 1.1) * 2.5;
     },
   };
@@ -363,6 +372,8 @@ export function magpie(): Craft3 {
     root.add(g.root);
     return g;
   });
+  for (let i = 0; i < 4; i++) for (const z of [-1, 1]) root.add(mark('tube', 44 + i * 6, -4, z * (12 - i * 1.1)));
+  for (let i = 0; i < 4; i++) for (const z of [-12, 12]) root.add(mark('flak', -26 + i * 12, 18, z));
   const jets = [[-94, -6, 10], [-94, -6, -10], [-94, 6, 8], [-94, 6, -8]].map(([x, y, z]) => {
     const p = new Plume(46, 11, '#ffa04a');
     p.root.position.set(x!, y!, z!);
@@ -375,7 +386,7 @@ export function magpie(): Craft3 {
       // `loom` is not hers to use: it counts engines still alight instead, from 1 down to 0.
       const up = s.loom === undefined ? 4 : Math.round(s.loom * 4);
       jets.forEach((j, i) => j.set(s.limp || i >= up ? 0 : 0.3 + s.thrust * 0.7, t));
-      guns.forEach((g) => g.aim(s.aim, s.lift ?? 0));
+      guns.forEach((g) => g.aim(converge(s.aim, g.root.position.x), s.lift ?? 0));
       root.position.y = sin(t * 0.9) * 2;
     },
   };
@@ -400,6 +411,8 @@ export function wing(color: string): Craft3 {
     root.add(p.root);
     return p;
   });
+  for (const z of [-21, 21]) root.add(mark('gun', 15, -2, z));
+  root.add(mark('tube', 18, -6, 0));
   return { root, skin, pose: (t, s) => jets.forEach((j) => j.set(0.35 + s.thrust * 0.9, t)) };
 }
 
@@ -416,7 +429,7 @@ type Hull = [number, number, number, number, number?];
  * Shared warship. `h` half-length, `t` half-thickness. A dark keel carries two lacquered wing-cases, parted along the
  * back so the lit ribs show; the bow is a pair of brass horns with the main gun between them.
  */
-function warship(key: string, h: number, t: number, o: { shell?: string; belly?: string; brass?: string; eye?: string; guns: V3[]; tower?: number; fins?: number; horns?: number; jet?: string; extra?: (k: Kit) => void }): Craft3 {
+function warship(key: string, h: number, t: number, o: { tubes?: V3[]; shell?: string; belly?: string; brass?: string; eye?: string; guns: V3[]; tower?: number; fins?: number; horns?: number; jet?: string; extra?: (k: Kit) => void }): Craft3 {
   const skin = new Skin(t / 3.4);
   skin.width.value = 0.00105;
   const root = new THREE.Group();
@@ -495,6 +508,7 @@ function warship(key: string, h: number, t: number, o: { shell?: string; belly?:
     root.add(p.root);
     return p;
   });
+  for (const q of o.tubes ?? [[h * 0.7, -t * 0.3, t * 0.5], [h * 0.7, -t * 0.3, -t * 0.5]] as V3[]) root.add(mark('tube', q[0], q[1], q[2]));
   const heat = glowSprite('#ff5a3a', 1, 1.6);
   heat.position.set(h * 1.15, -t * 0.02, 0);
   root.add(heat);
@@ -510,11 +524,11 @@ function warship(key: string, h: number, t: number, o: { shell?: string; belly?:
   };
 }
 
-function simple(key: string, build: (k: Kit) => void, pose: (root: THREE.Group, t: number, s: CraftState) => void, jet?: [V3, number, number]): Craft3 {
+function simple(key: string, build: (k: Kit) => void, pose: (root: THREE.Group, t: number, s: CraftState) => void, jet?: [V3, number, number], guns: V3[] = [], tubes: V3[] = []): Craft3 {
   const skin = new Skin();
   const root = new THREE.Group();
   const body = new THREE.Group();
-  body.add(part(skin, key, build));
+  body.add(part(skin, key, build), ...guns.map((g) => mark('gun', ...(g as [number, number, number]))), ...tubes.map((g) => mark('tube', ...(g as [number, number, number]))));
   root.add(body);
   const p = jet && new Plume(jet[1], jet[2], VIOLET);
   if (p) {
@@ -537,7 +551,7 @@ export const VESSELS: Partial<Record<EnemyKind, () => Craft3>> = {
     k.tube(0.8, 0.6, 18, BRASS, { at: [20, -6.4, 0], rot: [0, 0, -PI / 2], n: 8 });
     for (const z of [9, 15]) k.tube(0.7, 0.5, 12, BRASS, { at: [12, -2 - z * 0.14, z], rot: [0, 0, -PI / 2], mirror: true, n: 6 });
     k.tube(3, 2.4, 6, shade(BRASS, -0.5), { at: [-25, 0.4, 0], rot: [0, 0, PI / 2], n: 16 });
-  }, () => {}, [[-27, 0.4, 0], 34, 10]),
+  }, () => {}, [[-27, 0.4, 0], 34, 10], [[29, -6.4, 0]]),
   // Torpedo boat: a barrel of a hull with a fish under each arm
   bomber: () => simple('bomber', (k) => {
     k.loft([[-38, 7, -6, 7, 1.7], [-24, 12, -9, 11, 1.8], [4, 12.4, -9, 11.6, 1.8], [24, 8, -7, 8, 1.6], [38, 2.4, -2.6, 2.6, 1.3]], SHELL, { gloss: 0.4, n: 22 });
@@ -551,7 +565,7 @@ export const VESSELS: Partial<Record<EnemyKind, () => Craft3>> = {
     k.slab([[-34, 28], [-30, 37], [-44, 35], [-42, 29]], 2.4, BRASS, { rot: [PI / 2 - 0.12, 0, 0], mirror: true, gloss: 0.7 });
     k.tube(5.4, 4.6, 7, shade(BRASS, -0.5), { at: [-39, 0.4, 0], rot: [0, 0, PI / 2], n: 18 });
     k.tube(0.8, 0.6, 14, BRASS, { at: [38, -3, 2.4], rot: [0, 0, -PI / 2], mirror: true, n: 8 });
-  }, () => {}, [[-42, 0.4, 0], 30, 14]),
+  }, () => {}, [[-42, 0.4, 0], 30, 14], [[45, -3, 2.4]], [[42, -7, 17], [42, -7, -17]]),
   destroyer: () => warship('destroyer', 100, 25, { guns: [[6, 23, 0], [36, 20, 0]] }),
   carrier: () => warship('carrier', 126, 36, {
     guns: [], tower: 0.42, extra: (k) => {
@@ -574,13 +588,13 @@ export const VESSELS: Partial<Record<EnemyKind, () => Craft3>> = {
     k.torus(28, 3, BRASS, { rot: [PI / 2, 0, 0], gloss: 0.8 });
     k.box(36, 7, 6, BRASS, { at: [24, 14, 6], mirror: true, gloss: 0.6 });
     k.ball(6, 5, 6, AMBER, { at: [8, 16, 0], glow: 2.2, n: 12 });
-  }, (b, _t, s) => { b.rotation.y = -s.aim; }),
+  }, (b, _t, s) => { b.rotation.y = -s.aim; }, undefined, [[42, 14, 6], [42, 14, -6]]),
   turret: () => simple('battery', (k) => {
     k.lathe([[26, -10], [24, 4], [18, 8], [0, 9]], BELLY);
     k.slab([[-17, 0], [-14, 15], [6, 16], [20, 6], [20, 0]], 30, BRASS, { at: [0, 8, 0], bevel: 3, gloss: 0.6 });
     for (const z of [-7, 7]) k.tube(3.4, 2.8, 42, shade(BRASS, -0.35), { at: [36, 16, z], rot: [0, 0, -PI / 2], gloss: 0.6 }).tube(4, 4, 5, SHELL, { at: [56, 16, z], rot: [0, 0, -PI / 2] });
     k.ball(4, 4, 4, AMBER, { at: [8, 24, 0], glow: 2.4, n: 12 });
-  }, (b, _t, s) => { b.rotation.y = -s.aim; }),
+  }, (b, _t, s) => { b.rotation.y = -s.aim; }, undefined, [[59, 16, 7], [59, 16, -7]]),
   spore: () => simple('spore', (k) => {
     k.lathe([[0, 20], [11, 18], [19, 9], [20, 0], [13, -3], [0, 0]].reverse() as [number, number][], '#a07aff', { gloss: 0.8 });
     for (const [x, z] of [[9, 8], [-8, 9], [2, -11], [-3, 14]] as const) k.ball(2.6, 2.6, 2.6, '#ffd0ff', { at: [x, 13, z], glow: 1.9, n: 8 });
@@ -589,14 +603,14 @@ export const VESSELS: Partial<Record<EnemyKind, () => Craft3>> = {
   picket: () => warship('picket', 146, 36, { guns: [[0, 33, 0], [36, 30, 0], [70, 25, 0]], tower: 0.75, horns: 1.1 }),
   // A hunter: long, low, no tower, and a grin full of torpedo tubes.
   mirage: () => warship('mirage', 142, 34, {
-    shell: '#2f6a72', belly: '#143440', brass: '#a8f0d0', eye: '#8affd0', jet: '#6affe0', guns: [], tower: 0.22, fins: 1.7, horns: 0.6, extra: (k) => {
+    shell: '#2f6a72', belly: '#143440', brass: '#a8f0d0', eye: '#8affd0', jet: '#6affe0', guns: [], tubes: [0, 1, 2, 3].flatMap((i) => [-1, 1].map((q): V3 => [116 - i * 9, -8 - i * 2, q * (14 + i * 4)])), tower: 0.22, fins: 1.7, horns: 0.6, extra: (k) => {
       for (let i = 0; i < 4; i++) k.tube(6, 6, 18, '#0a1c24', { at: [104 - i * 9, -8 - i * 2, 14 + i * 4], rot: [0, 0, -PI / 2], mirror: true }).ball(3.4, 3.4, 3.4, '#ff8a5a', { at: [114 - i * 9, -8 - i * 2, 14 + i * 4], glow: 2, mirror: true, n: 8 });
       k.lock([[-20, 30, 0], [-70, 66, 0], [-150, 78, 0]], 9, '#2f6a72', { flat: 0.3 });
       k.ball(9, 7, 9, '#8affd0', { at: [70, 22, 0], glow: 2.2, n: 14 });
     },
   }),
   carrion: () => warship('carrion', 236, 66, {
-    shell: '#5e2431', guns: [], tower: 0.8, fins: 1, horns: 1.25, extra: (k) => {
+    shell: '#5e2431', guns: [[122, 46, 0], [76, 60, 0], [16, 72, 0]], tower: 0.8, fins: 1, horns: 1.25, extra: (k) => {
       // A dreadnought that eats: ribs, a row of teeth under the beak, and one great eye
       for (let i = 0; i < 7; i++) k.lock([[-150 + i * 42, -10, 56], [-140 + i * 42, -44, 52], [-120 + i * 42, -70, 22]], 7, '#2f2850', { mirror: true });
       for (let i = 0; i < 6; i++) k.tube(5.5 - i * 0.5, 0, 22, '#f0e6cc', { at: [150 + i * 20, -34 + i * 3, 30 - i * 4], rot: [PI, 0, 0], mirror: true, n: 6 });

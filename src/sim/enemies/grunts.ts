@@ -227,7 +227,10 @@ const BRAINS: Partial<Record<EnemyKind, (c: Ctx) => void>> = {
     else if (e.state === 'windup' && e.t >= 36) setEnemy(e, 'active');
     else if (e.state === 'active') {
       if (e.t % 12 === 1) {
-        for (const ox of [-50, 50]) shoot(w, e, Math.atan2(p.y - e.y, p.x - e.x - ox) + between(w, -0.05, 0.05), 480, { ox, oy: -10, k: 0.7, pink: e.elite && e.t > 24 });
+        for (const at of [6, 36]) {
+          const ox = e.dx < 0 ? -at : at;
+          shoot(w, e, Math.atan2(p.y - e.y, p.x - e.x - ox) + between(w, -0.05, 0.05), 480, { ox, oy: 0, k: 0.7, pink: e.elite && e.t > 24 });
+        }
         emit(w, { e: 'shoot', x: e.x, y: e.y, a: 0, kind: 'bolt', who: 0 });
       }
       if (e.t >= 40) setEnemy(e, 'recover');
@@ -331,7 +334,7 @@ function watch(w: World, e: Enemy, env: Env): void {
     const looking = d < def.sight * 0.72 && Math.abs(angleDiff(n, Math.atan2(p.y - e.y, p.x - e.x))) < STEALTH.cone;
     if (d > near && !looking) continue;
     // Pillars and crates hide you.
-    if (env.stage.props.some((o) => o.r && segmentDistance(o.x, o.y, p.x, p.y, e.x, e.y) < o.r * 0.9)) continue;
+    if (env.solid.some((o) => segmentDistance(o.x, o.y, p.x, p.y, e.x, e.y) < o.r * 0.9)) continue;
     seen = Math.max(seen, d < 200 ? 2.4 : 1);
   }
   e.pause = clamp(e.pause + (seen || -0.5), 0, STEALTH.notice);

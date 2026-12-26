@@ -8,7 +8,7 @@ Co-op action RPG in the browser. Space-opera anime look in 2.5D (Three.js, cel-s
 - `pnpm check`: typecheck and tests.
 - `pnpm shots`: plays the game in headless Chrome (first launch, ship menus, two-browser online), fails on any page error, writes `shots/*.png`. Run it after touching `src/client`, and look at the pictures. Name parts to run them side by side: `node scripts/shots.ts battle`, `opening`, `near`, `far`, `last` (the four parts of `voyage`). Do not edit `src/client` during a run: the page reloads and the run fails.
 - `pnpm pads`: the same with pretend gamepads: menus by pad, four players on one screen, frame times.
-- `node scripts/gallery.ts <sheet>`: contact sheets without playing: `heroes` (add `&turn=-1.2` for full kit), `cast`, `moves`, `vessels`, `grunts`, `bosses`, creatures close up (`'zoo&who=crab,hound&far=420'`), `busts`, `pilots`, `worlds`, `fleet`, one ship (`'ship&kind=destroyer'`), faces close up (`'heads&who=kaito,juno&suit=1'`), `film&id=0|1|2`, a whole scene (`'reel&id=saturn&t=0.6'`), every cut of a scene (`'cuts&id=launch&t=0.6&page=0'`), one shot at nine moments (`'shot&id=saturn&n=5'`), every camera of a jump (`'folds&to=mars&t=0.5'`), `atlas&at=sol,near,galaxy,mars` (the star chart), `'sets&of=magpie,bridge&t=2'` (bare film sets), `'clip&part=0/2'` (does anybody on a set stand in anything), and any moment of a mission, e.g. `'stage&id=mars&x=0&y=-1750&n=230&done=3'` (`done` = bitmask of cleared rooms, `n` = ticks to run).
+- `node scripts/gallery.ts <sheet>`: contact sheets without playing: `heroes` (add `&turn=-1.2` for full kit), `cast`, `moves`, `vessels`, `grunts`, `bosses`, creatures close up (`'zoo&who=crab,hound&far=420'`), `busts`, `pilots`, `worlds`, `fleet`, one ship (`'ship&kind=destroyer'`), faces close up (`'heads&who=kaito,juno&suit=1'`), `film&id=0|1|2`, a whole scene (`'reel&id=saturn&t=0.6'`), every cut of a scene (`'cuts&id=launch&t=0.6&page=0'`), one shot at nine moments (`'shot&id=saturn&n=5'`), every camera of a jump (`'folds&to=mars&t=0.5'`), `atlas&at=sol,near,galaxy,mars` (the star chart), `'sets&of=magpie,bridge&t=2'` (bare film sets), `'clip&part=0/2'` (does anybody on a set stand in anything), and any moment of a mission, e.g. `'stage&id=mars&x=0&y=-1750&n=230&done=3'` (`done` = bitmask of cleared rooms, `n` = ticks to run; `ago=4` stops just after a shot leaves the barrel, `hit=20` just after an asteroid breaks).
 - `node scripts/look.ts pc up side title gear chart`: pictures of the interface at PC (`pc`, `hd`) and phone (`up`, `side`) sizes, with anything that runs off the screen listed.
 - `node scripts/phone.ts`: the game as one folder of static files (`dist/phone`) with touch controls and no online play, for publishing as a web page. Needs ffmpeg. `node scripts/shots.ts phone` plays it with thumbs, upright and sideways.
 - `pnpm build:artifact`: a lone page with no server, in `dist-artifact`, without the sound converted. Quicker than `phone.ts`, but iPhones may be silent.
@@ -22,7 +22,8 @@ Node runs the TypeScript directly, so imports need `.ts` extensions and syntax m
 | --- | --- |
 | `src/sim` | The game. Pure TypeScript, 60 Hz fixed step. No DOM, Node, clock or `Math.random` (use `random(world)`). |
 | `src/sim/jump.ts` | The jump between missions: timings, scoring, who pulled what. |
-| `src/story` | Cast, cinematics, radio lines. Every line is voiced. |
+| `src/sim/errands.ts` | Side quests, who has something to say, and which parts of the interface are open yet. |
+| `src/story` | Cast, cinematics, radio lines, conversations aboard (`talks.ts`). Every line is voiced. |
 | `src/net` | Message types and validation, and `Room` (one party's game, transport-agnostic). |
 | `src/server` | Room registry, WebSockets, static files. |
 | `src/client` | Input, prediction, HUD, menus, audio, saves. |
@@ -31,14 +32,18 @@ Node runs the TypeScript directly, so imports need `.ts` extensions and syntax m
 | `src/client/three/land.ts`, `stone.ts` | The country round ground missions and its landmarks; asteroids and drifting ring ice. |
 | `src/client/three/war.ts` | Film sets of the battle at Saturn. |
 | `src/client/three/decks.ts`, `vistas.ts`, `scenery.ts` | Film sets indoors and outdoors, and what they are built from. `src/client/clip.ts` checks them. |
+| `src/client/three/quarters.ts` | The Orihime's rooms and where her crew stand in them. The floor and spots are `STAGES.orihime`. |
 | `src/client/three/armada.ts` | Whole navies in a few draw calls, for films and for the far background of missions. |
 | `src/client/starchart.ts`, `three/chart.ts` | The star chart: its panel, and the 3D map. |
 | `src/client/three/blasts.ts`, `fleet.ts` | Fire and wreckage; the background battle. |
 | `src/client/cinema.ts`, `three/cover.ts`, `three/cel.ts` | The film player and its cutting rules; close-ups; drawn fire, cloud and beams. |
 | `src/client/touch.ts` | Thumb controls. |
 | `src/client/cutin.ts` | The cut to a pilot's face in space battles. |
+| `src/client/talk.ts` | Conversations aboard ship. |
+| `src/client/three/gunfire.ts`, `rubble.ts` | Shots drawn from the barrel that fired them; asteroids being hit and breaking. |
 | `src/client/art` | Painted floors and skies (canvas textures). Planets are a shader in `worlds.ts`. |
-| `tools/audio` | Makes `public/audio`. See `tools/audio/CREDITS.md`. |
+| `src/client/score.ts` | Which piece of music plays when. `music()` in `audio.ts` gets from one to the next. |
+| `tools/audio` | Makes `public/audio`. The music is written in `score.py` and played by `orchestra.py`. See `tools/audio/CREDITS.md`. |
 
 ## Rules that keep co-op working
 
@@ -63,7 +68,12 @@ Node runs the TypeScript directly, so imports need `.ts` extensions and syntax m
 - **Shot**: a name in `ShotArt` (`scenes.ts`) and a set in `three/stages.ts`, `war.ts`, `decks.ts`, `vistas.ts` or `folds.ts`; run the `clip` sheet on it. `FilmSet` has `beam`, `blast`, `flare`, `rays` (focus lines) and `jolt` (1.5 and up also flashes to ink). The player cuts to a close-up of whoever speaks by itself; a line's third and fourth arguments give the feeling and the framing. Put new shots at the end of a scene, or in a new one: line ids follow shot order, so inserting one re-records the rest.
 - **Boss**: numbers in `data.ts`, moves in `enemies/bosses.ts`, a model in `three/beasts.ts` or `three/ships.ts`. Magenta attacks are always parryable.
 - **Item**: an entry in `BASES`; modules also need a picture in `client/icons.ts`.
-- **Dialogue**: add lines to `scenes.ts` or `radio.ts`, then run `tools/audio/voices.py`, which records only what changed.
+- **Conversation**: an entry in `TALKS` (`talks.ts`), offered in the order written. `needs`, `after` and `chose` decide when; `gives`, `counts` and `ends` tie it to an errand.
+- **Errand**: an entry in `ERRANDS`, a talk that `gives` it and one that `ends` it. What it counts is a `Deed`, reported with `deed()` in `combat.ts`.
+- **Interface**: anything new that can wait gets a `Feature` in `errands.ts`, so players meet it when it starts to matter.
+- **Gun**: put a `mark('gun' | 'tube' | 'flak', x, y, z)` at the muzzle on the model. Hull positions in the sim (`SHIP.battery.at`, `TURRETS` in `bosses.ts`) must match the model.
+- **Dialogue**: add lines to `scenes.ts`, `radio.ts` or `talks.ts`, each with a feeling, then run `tools/audio/voices.py`, which records only what changed.
+- **Music**: a mission has a calm piece and a fight piece, `mars` and `mars_fight`: same tempo, chords and length, crossed over in place. A boss that is part of the story may have its own in the same family. Write them in `tools/audio/score.py`, run `score.py check`, then render. Strudel tracks are for the jukebox only.
 - **Balance**: `test/balance.test.ts` plays bots of two skill levels, solo and duo, on every boss. Read the win rates after combat changes with `pnpm vitest run --disable-console-intercept`.
 
 ## Art direction

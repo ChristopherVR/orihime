@@ -7,9 +7,9 @@ import './style.css';
 import { HERO_IDS } from '../sim/items.ts';
 import { STAGES, type TrackId } from '../sim/stages.ts';
 import { Btn, DT } from '../sim/types.ts';
+import { FEATURES, LOCKED, isUnlocked, talkFor, type Feature } from '../sim/errands.ts';
 import { foresee, newCampaign } from '../sim/world.ts';
-import { inside } from '../sim/zone.ts';
-import { sceneOf, type SceneId } from '../story/scenes.ts';
+import type { SceneId } from '../story/scenes.ts';
 import { bed, music, playEvent, hushWhileAway, preload, startAudio, toggleMute } from './audio.ts';
 import { Cinema } from './cinema.ts';
 import { Cutins } from './cutin.ts';
@@ -27,9 +27,11 @@ import { loadCampaign, loadProfile, mergeCampaign, saveCampaign, saveProfile } f
 import { Session, type View } from './session.ts';
 import { StarChart } from './starchart.ts';
 import { Chart } from './three/chart.ts';
+import { Score } from './score.ts';
 import { Screen } from './three/screen.ts';
 import { buildSet, type FilmSet } from './three/stages.ts';
 import { Studio } from './three/studio.ts';
+import { Talk, spotNear } from './talk.ts';
 import { fingersFirst, Touch, touchy } from './touch.ts';
 
 const $ = (q: string) => document.querySelector<HTMLElement>(q)!;
@@ -46,6 +48,8 @@ const filming = () => !!cinema.playing || jump.playing;
 const hud = new Hud($('#hud'), icons);
 const radio = new Radio($('#hud'), studio);
 const cutins = new Cutins($('#hud'), studio);
+const talk = new Talk($('#hud'), studio);
+talk.onDone = (pid, id, pick) => session?.act(pid, { a: 'talk', id, pick });
 document.body.classList.toggle('thumbs', touchy);
 const panels = new Panels($('#panels'), new StarChart(new Chart(screen)));
 const menu = new Menu($('#menu'), icons, start);
@@ -61,6 +65,7 @@ let lastView: View | null = null;
 /** What the Airlock Club is playing. */
 let disc: TrackId = TRACKS[0]![0];
 let song: TrackId | null = null;
+const score = new Score();
 
 // ---------------------------------------------------------------- coming and going
 
@@ -93,6 +98,7 @@ function leave(why = ''): void {
   session = null;
   lastView = null;
   panels.close();
+  talk.close();
   thumbs.show(false);
   document.body.classList.toggle('thumbs', touchy);
   cinema.stop();
@@ -120,20 +126,27 @@ function persist(): void {
 
 const game = (): PanelHost => ({ session: session!, icons, leave, jukebox: (t) => (disc = t), playing: () => song });
 function open(pid: number, tab: Tab): void {
-  if (session && lastView && !lastView.scene && !panels.isOpen) panels.open(game(), lastView, pid, tab);
+  if (!session || !lastView || lastView.scene || panels.isOpen) return;
+  if (tab in FEATURES && !isUnlocked(lastView.campaign, tab as Feature, lastView.players.map((p) => p.hero))) return hud.say(LOCKED[tab as Feature]);
+  talk.close();
+  panels.open(game(), lastView, pid, tab);
 }
 
 // ---------------------------------------------------------------- input beyond the fight
 
 const held = new Map<number, number>();
 /** Interact opens whatever you are standing at; the server only hears about it if it matters there. */
-function touch(pid: number, buttons: number): void {
+function touch(pid: number, buttons: number, my: number): void {
   const fresh = buttons & ~(held.get(pid) ?? 0);
   held.set(pid, buttons);
+  if (talk.isOpen && talk.pid === pid) return talk.press(!!(fresh & Btn.Interact), false, my);
   if (!(fresh & Btn.Interact) || !lastView || lastView.active >= 0) return;
   const p = lastView.players.find((o) => o.id === pid);
-  const spot = p && STAGES[lastView.stage].spots?.find((s) => s.kind !== 'crew' && Math.hypot(s.x - p.x, s.y - p.y) < 115);
-  if (spot) open(pid, ({ helm: 'chart', bench: 'workshop', dj: 'jukebox', trials: 'trials', crew: 'gear' } as const)[spot.kind]);
+  const spot = p && spotNear(lastView, p);
+  if (!spot) return;
+  if (spot.kind !== 'crew' && spot.kind !== 'look') return open(pid, ({ helm: 'chart', bench: 'workshop', dj: 'jukebox', trials: 'trials' } as const)[spot.kind]);
+  const id = talkFor(lastView.campaign, spot);
+  if (id && !talk.isOpen) talk.open(id, pid, session!.locals.find((l) => l.pid === pid)!.device);
 }
 
 function padMenus(s: Session, taken: boolean): void {
@@ -148,6 +161,7 @@ function padMenus(s: Session, taken: boolean): void {
     } else if (cinema.playing) {
       if (e.ok || e.back || e.menu) cinema.skip();
     } else if (panels.isOpen) panels.pad(e);
+    else if (talk.isOpen && talk.pid === l.pid) talk.press(e.ok, e.back, 0);
     else if (e.bag) open(l.pid, 'gear');
     else if (e.menu) open(l.pid, 'settings');
   }
@@ -174,6 +188,11 @@ addEventListener('keydown', (e) => {
   }
   if (e.code === 'KeyM') hud.say(toggleMute() ? 'Sound off' : 'Sound on');
   if (panels.isOpen) return;
+  if (talk.isOpen) {
+    if (e.code === 'Escape') talk.close();
+    else if ((e.code === 'Enter' || e.code === 'Space') && playerOn(session, 'keys') === talk.pid) talk.press(true, false, 0);
+    return;
+  }
   const me = keyboardPlayer(session);
   if (me !== undefined && e.code === 'Escape') open(me, 'settings');
 });
@@ -188,13 +207,7 @@ jump.onPull = (t, seat) => {
 // ---------------------------------------------------------------- sound
 
 function songFor(v: View, s: Session): TrackId | null {
-  const def = STAGES[v.stage];
-  if (v.scene) return sceneOf(v.scene.id).music;
-  if (v.wipe) return null;
-  if (v.active >= 0) return def.rooms[v.active]!.music ?? def.fight;
-  const me = v.players.find((p) => p.id === s.locals[0]?.pid);
-  const area = me && def.areas?.find((a) => a.music && inside(a.shape, me.x, me.y, 0));
-  return area ? disc : def.music;
+  return score.pick(v, s.locals[0]?.pid, disc, performance.now() / 1000);
 }
 
 // ---------------------------------------------------------------- the title screen's backdrop
@@ -263,7 +276,7 @@ function frame(now: number): void {
   debt += dt;
   while (debt >= DT) {
     debt -= DT;
-    if (!filming()) keyboardBags(s);
+    if (!filming() && !talk.isOpen) keyboardBags(s);
     if (!panels.isOpen && !filming() && s.locals.length && s.locals.length === s.usedDevices.length && s.locals.length < 4) {
       const d = joiners(s.usedDevices)[0];
       if (d) {
@@ -275,9 +288,10 @@ function frame(now: number): void {
       const i = l.device === 'touch' ? thumbs.read(l.now, lastView) : read(l.device, l.now ?? { x: 0, y: 0 }, (x, y) => renderer.groundAt(x, y));
       // While somebody has a menu up, their hands are off the controls.
       const idle = panels.isOpen && (panels.owner === l.pid || l.device === 'keys' || l.device === 'touch');
-      const out = idle ? { mx: 0, my: 0, ax: 0, ay: 0, buttons: 0 } : i;
-      touch(l.pid, out.buttons);
-      return out;
+      const still = { mx: 0, my: 0, ax: 0, ay: 0, buttons: 0 };
+      const chatting = talk.isOpen && talk.pid === l.pid;
+      touch(l.pid, idle ? 0 : i.buttons, i.my);
+      return idle || chatting ? still : i;
     });
     endInputTick();
   }
@@ -297,12 +311,15 @@ function frame(now: number): void {
     if (scene) prepare(view, pids);
     hud.show(!scene);
     cutins.hide();
+    talk.close();
     if (!scene) {
       coming = null;
       persist();
     }
   }
-  if ((song = songFor(view, s)) !== undefined) music(song);
+  // The fight half of a mission is fetched while the calm half plays, so it is there when the first shot is.
+  song = songFor(view, s);
+  music(song, !scene && song === STAGES[view.stage].music ? STAGES[view.stage].fight : null);
   const space = STAGES[view.stage].mode === 'space';
   const outside = ['ice', 'mars', 'glass'].includes(STAGES[view.stage].theme);
   bed('engine_loop', scene ? 0 : space ? 0.32 : STAGES[view.stage].mode === 'hub' ? 0.12 : 0);
@@ -317,8 +334,9 @@ function frame(now: number): void {
     playEvent(e, (x) => renderer.pan(x), (id) => view.players.find((p) => p.id === id)?.d.gunKind ?? 'pistol', (id) => pids.includes(id));
   }
   panels.update(view);
+  talk.update(dt, view);
   const thumb = s.locals.find((l) => l.device === 'touch');
-  thumbs.show(!!thumb && !scene && !panels.isOpen);
+  thumbs.show(!!thumb && !scene && !panels.isOpen && !talk.isOpen);
   if (scene) backstage();
   if (jump.playing) {
     jump.update(dt, view.scene!, view.players.length);
@@ -326,7 +344,7 @@ function frame(now: number): void {
     cinema.update(dt, view.scene!.ready.length, view.players.length);
   } else {
     radio.update(dt);
-    renderer.talking = radio.talking;
+    renderer.talking = talk.talking ?? radio.talking;
     // The star chart takes the whole screen, so the game behind it need not be drawn
     if (panels.charting) panels.drawChart(dt);
     else renderer.draw(view, pids, s.frozen ? 0 : dt);
@@ -354,4 +372,4 @@ warmStone((all) => screen.ready(all));
 requestAnimationFrame(frame);
 
 // Handle for scripts/shots.ts and the console; stripped from production builds.
-if (import.meta.env.DEV) Object.assign(window, { orihime: { view: () => lastView, session: () => session, renderer, cinema, jump, panels, open } });
+if (import.meta.env.DEV) Object.assign(window, { orihime: { view: () => lastView, session: () => session, renderer, cinema, jump, panels, talk, open } });

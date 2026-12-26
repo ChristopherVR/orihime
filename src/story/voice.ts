@@ -1,5 +1,6 @@
 import { RADIO } from './radio.ts';
 import { SCENES, type Line, type Scene } from './scenes.ts';
+import { TALK_IDS, talkOf } from './talks.ts';
 
 /** Every spoken line with the file name its recording lives under. */
 export function allLines(): { id: string; line: Line }[] {
@@ -8,8 +9,15 @@ export function allLines(): { id: string; line: Line }[] {
     scene.shots.forEach((shot, s) => shot.lines?.forEach((line, l) => out.push({ id: sceneLine(id, s, l), line })));
   }
   for (const [id, lines] of Object.entries(RADIO as Record<string, Line[]>)) lines.forEach((line, l) => out.push({ id: radioLine(id, l), line }));
+  for (const id of TALK_IDS) {
+    const t = talkOf(id);
+    t.lines.forEach((line, l) => out.push({ id: talkLine(id, l), line }));
+    t.ask?.forEach((a, pick) => a.lines.forEach((line, l) => out.push({ id: talkLine(id, l, pick), line })));
+  }
   return out;
 }
+/** `pick` is the answer it follows, if any. */
+export const talkLine = (talk: string, line: number, pick = -1) => (pick < 0 ? `t-${talk}-${line}` : `t-${talk}-${'ab'[pick]}${line}`);
 export const sceneLine = (scene: string, shot: number, line: number) => `${scene}-${shot}-${line}`;
 export const radioLine = (radio: string, line: number) => `r-${radio}-${line}`;
 

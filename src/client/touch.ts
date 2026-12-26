@@ -1,3 +1,4 @@
+import { isUnlocked } from '../sim/errands.ts';
 import { STAGES } from '../sim/stages.ts';
 import { Btn, type Craft, type Player, type PlayerInput } from '../sim/types.ts';
 import { autoAim } from './aim.ts';
@@ -39,6 +40,7 @@ const REPEAT = 10;
 
 /** Left thumb: a stick that starts wherever it lands. Right thumb: buttons, and dragging off Attack aims by hand. */
 export class Touch {
+  private readonly bag: HTMLElement;
   private readonly root = el('div', 'touch');
   private readonly base = el('i', 'stick');
   private readonly knob = el('i');
@@ -85,6 +87,7 @@ export class Touch {
     menu.type = bag.type = 'button';
     menu.onclick = () => open('settings');
     bag.onclick = () => open('gear');
+    this.bag = bag;
     this.root.append(bag, menu);
 
     pad.addEventListener('pointerdown', (e) => {
@@ -136,6 +139,7 @@ export class Touch {
   }
 
   update(view: View, pid: number): void {
+    this.bag.hidden = !isUnlocked(view.campaign, 'gear');
     const p = view.players.find((o) => o.id === pid);
     if (!p) return;
     const labels = LABELS[p.craft] ?? FOOT;

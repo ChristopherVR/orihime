@@ -3,6 +3,8 @@ import type { RadioId } from '../story/radio.ts';
 import type { SceneId } from '../story/scenes.ts';
 import type { Bag, Derived } from './items.ts';
 import type { StageId } from './stages.ts';
+import type { ErrandId } from './errands.ts';
+import type { TalkId } from '../story/talks.ts';
 
 export const TICK_RATE = 60;
 export const DT = 1 / TICK_RATE;
@@ -50,6 +52,10 @@ export interface Campaign {
   seen: SceneId[];
   ship: Record<ShipPart, number>;
   difficulty: number;
+  /** Conversations had aboard, and which answer was given. */
+  told: Partial<Record<TalkId, number>>;
+  /** Errands taken on, and how far along each is. */
+  errands: Partial<Record<ErrandId, number>>;
   /** Times Act 1 has been finished. */
   loop: number;
 }
@@ -241,6 +247,11 @@ export type GameEvent =
   | { e: 'parry' | 'evade' | 'dodge' | 'heal' | 'special' | 'down' | 'revived' | 'levelup' | 'held' | 'freed' | 'charge' | 'cannon' | 'jam'; x: number; y: number; who: number }
   | { e: 'shoot'; x: number; y: number; a: number; kind: ShotKind; who: number }
   | { e: 'boom'; x: number; y: number; r: number }
+  /** Asteroid number `i` of the mission took a knock at (x, y), or came apart. */
+  | { e: 'chip'; x: number; y: number; i: number; n: number }
+  | { e: 'shatter'; x: number; y: number; r: number; i: number }
+  /** Progress on an errand; `n` counts up to what it asked for. */
+  | { e: 'errand'; id: ErrandId; n: number }
   /** Automatic deck guns, from the ship to what they shot at. */
   | { e: 'flak'; x: number; y: number; tx: number; ty: number }
   | { e: 'alarm' | 'mount' | 'poof' | 'slam' | 'bonk' | 'roar' | 'pins' | 'snare' | 'pickup' | 'break' | 'whoosh' | 'open' | 'chest' | 'ping' | 'block' | 'warp'; x: number; y: number }
@@ -257,6 +268,8 @@ export interface StageState {
   done: number;
   /** Bitmask of opened secrets. */
   open: number;
+  /** Bitmask of scenery that has been smashed. */
+  broken: number;
   /** Encounter in progress, or -1. */
   active: number;
 }
@@ -273,6 +286,8 @@ export interface World extends StageState {
   shots: Projectile[];
   hazards: Hazard[];
   pickups: Pickup[];
+  /** What each piece of scenery can still take, by its place in the mission's list; 0 for things nothing will break. */
+  rocks: number[];
   /** Opened chests, bitmask. */
   chests: number;
   /** Beacon the party last rested at. */

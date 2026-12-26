@@ -1,6 +1,8 @@
 import { JUMP } from '../sim/jump.ts';
 import { SCENES, type SceneId } from '../story/scenes.ts';
+import { TALK_IDS } from '../story/talks.ts';
 import { DIFFICULTIES } from '../sim/difficulty.ts';
+import { ERRAND_IDS, errandOf } from '../sim/errands.ts';
 import {
   AFFIX_IDS, BAG_SIZE, BASE_IDS, HERO_IDS, MAX_LEVEL, MAX_PART, MAX_PLUS, MAX_STAT, RARITY, SHIP_PARTS, STAT_IDS, WORN, fits, starterBag,
   type Bag, type Item, type WornSlot,
@@ -14,7 +16,7 @@ import {
 import type { Action } from '../sim/world.ts';
 
 /** Bump whenever message shapes or sim behaviour change: mismatched clients are turned away. */
-export const PROTOCOL = 7;
+export const PROTOCOL = 8;
 
 export type EnemyView = Omit<Enemy, 'mem'>;
 
@@ -26,6 +28,7 @@ export interface Snapshot extends StageState {
   hazards: Hazard[];
   pickups: Pickup[];
   campaign: Campaign;
+  rocks: number[];
   chests: number;
   lamp: number;
   wave: number;
@@ -71,6 +74,11 @@ const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object'
 const list = (v: unknown, max: number): unknown[] => (Array.isArray(v) ? v.slice(0, max) : []);
 const pick = <T extends string>(all: readonly T[], v: unknown): T | undefined => all.find((k) => k === v);
 const picks = <T extends string>(all: readonly T[], v: unknown): T[] => all.filter((k) => list(v, 64).includes(k));
+/** A few known names, each with a small whole number. */
+const counts = <T extends string>(all: readonly T[], v: unknown, max: (k: T) => number): Partial<Record<T, number>> => {
+  const o = obj(v);
+  return Object.fromEntries(all.filter((k) => Object.hasOwn(o, k)).map((k) => [k, int(o[k], 0, max(k))])) as Partial<Record<T, number>>;
+};
 const SCENE_IDS = Object.keys(SCENES) as SceneId[];
 const PARTS = Object.keys(SHIP_PARTS) as ShipPart[];
 
@@ -131,6 +139,8 @@ export function cleanCampaign(raw: unknown): Campaign {
     seen: picks(SCENE_IDS, c.seen),
     ship: Object.fromEntries(PARTS.map((k) => [k, int(ship[k], 0, MAX_PART)])) as Campaign['ship'],
     difficulty: c.difficulty === undefined ? 1 : int(c.difficulty, 0, DIFFICULTIES.length - 1),
+    told: counts(TALK_IDS, c.told, () => 3),
+    errands: counts(ERRAND_IDS, c.errands, (id) => errandOf(id).n),
     loop: int(c.loop, 0, 99),
   };
 }
@@ -148,6 +158,7 @@ export function cleanAction(raw: unknown): Action | null {
   const part = pick(PARTS, a.part);
   const to = pick<StageId>(STAGE_IDS, a.to);
   const scene = pick(SCENE_IDS, a.scene);
+  const talk = pick(TALK_IDS, a.id);
   switch (a.a) {
     case 'equip': return slot ? { a: 'equip', uid, slot } : null;
     case 'unequip': return slot ? { a: 'unequip', slot } : null;
@@ -157,6 +168,7 @@ export function cleanAction(raw: unknown): Action | null {
     case 'part': return part ? { a: 'part', part } : null;
     case 'travel': return to ? { a: 'travel', to } : null;
     case 'difficulty': return { a: 'difficulty', n: int(a.n, 0, DIFFICULTIES.length - 1) };
+    case 'talk': return talk ? { a: 'talk', id: talk, pick: int(a.pick, 0, 3) } : null;
     case 'ready': return scene ? { a: 'ready', scene } : null;
     case 'pull': return Number.isInteger(a.t) && (a.t as number) >= 0 && (a.t as number) <= JUMP.end ? { a: 'pull', t: a.t as number } : null;
     case 'helm': case 'home': case 'again': return { a: a.a };

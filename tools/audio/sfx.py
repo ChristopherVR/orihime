@@ -123,6 +123,15 @@ def dodge():
 def heal(): return room(add(*[(i * .085, (osc(np.full(int(.6 * SR), f)) + .3 * osc(np.full(int(.6 * SR), f * 2))) * decay(.6, .2, .02)) for i, f in enumerate((392, 494, 587, 784))]), .9, .35, 7000)
 @fx(.72)
 def boom_small(): return room(rumble(.6, .14, 45, 420) * 1.2 + drive(band(noise(.6), 200, 3200) * decay(.6, .075), 2), .6, .3, 2600)
+@fx(.7)
+def rock_hit(): return room(band(noise(.4), 900, 5200) * decay(.4, .018) * 1.3 + rumble(.4, .05, 90, 700) + band(noise(.4), 1500, 7000) * decay(.4, .12, .02) * (RNG.random(int(.4 * SR)) > .99) * 2.4, .4, .16, 3200)
+@fx(.95)
+def rock_break():
+    s = 1.9
+    # The crack, the weight of it, then rubble knocking against rubble
+    rubble = sum(np.concatenate([np.zeros(int(t * SR)), band(noise(.09), 260 * k, 1900 * k) * decay(.09, .016), np.zeros(int(s * SR))])[:int(s * SR)] * (1.1 - t * .55)
+                 for t, k in zip(np.sort(RNG.random(22)) ** 1.5 * 1.4 + .06, RNG.uniform(.5, 2, 22)))
+    return room(drive(band(noise(s), 350, 5000), 1.8) * decay(s, .035) * 1.3 + rumble(s, .3, 35, 380) * 1.7 + rubble, s, .3, 2400)
 @fx(.95)
 def boom_big(): return room(rumble(2, .55) * 1.6 + osc(glide(2, 120, 27, .16)) * decay(2, .5) + drive(band(noise(2), 120, 2400), 1.6) * decay(2, .22) * .8 + band(noise(2), 600, 5000) * decay(2, .5, .1) * (RNG.random(int(2 * SR)) > .985) * 2.2, 2, .4, 1900)
 @fx(.92)

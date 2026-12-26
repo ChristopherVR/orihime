@@ -24,6 +24,8 @@ export interface Body3 {
   root: THREE.Object3D;
   skin: Skin;
   pose: (t: number, dt: number, s: BodyState) => void;
+  /** Where shots leave a hand-held gun, relative to the feet and facing +x. */
+  muzzle?: THREE.Vector3;
 }
 
 const BRASS = '#e0a53c';
@@ -43,6 +45,7 @@ const soldier = (o: Partial<FigureLook>, winds: Partial<Record<Act, Anim>>): Bod
   const f = new Figure3({ look: REGENCY, outfit: 'regency', arm: 'none', ...o });
   const map: Record<Act, Anim> = { move: 'idle', wind: 'heavyWind', act: 'finish', rest: 'idle', stun: 'hurt', roar: 'cheer', dead: 'dead', ...winds };
   return {
+    ...(f.muzzle ? { muzzle: f.muzzle.clone().multiplyScalar(o.size ?? 1) } : {}),
     root: f.root, skin: f.skin,
     pose: (t, dt, s) => {
       const swing = o.arm === 'twin' && s.pose === 'shoot' ? (s.act === 'act' ? 'command' : 'wind') : map[s.act];

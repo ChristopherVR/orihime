@@ -144,13 +144,30 @@ async function stageSheet(q: URLSearchParams): Promise<void> {
   const r = new Renderer(screen);
   const n = Number(q.get('n') ?? 60);
   const keys = (q.get('keys') ?? '').split(',').map(Number);
+  const { STAGES } = await import('../sim/stages.ts');
+  const at = (p: { x: number; y: number }): { ax: number; ay: number } => {
+    if (!q.get('hit')) return { ax: Number(q.get('ax') ?? 0.7), ay: Number(q.get('ay') ?? -0.7) };
+    const near = STAGES[id].props.filter((o, i) => o.kind === 'rock' && !(w.broken & (1 << i))).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]!;
+    const d = Math.hypot(near.x - p.x, near.y - p.y) || 1;
+    return { ax: (near.x - p.x) / d, ay: (near.y - p.y) / d };
+  };
   // Only the last pictures are looked at, so only they are drawn.
   const paint = screen.render.bind(screen);
   screen.render = () => {};
-  for (let i = 0; i < n; i++) {
-    if (i === n - 2) screen.render = paint;
+  // &ago=3: carry on until somebody's shot has been in the air this long. &hit=2: aim at the nearest asteroid and stop this long after it breaks.
+  const [ago, hit] = [Number(q.get('ago') ?? 0), Number(q.get('hit') ?? 0)];
+  let newest = 0;
+  let [fired, broke, last] = [0, 0, ago || hit ? n + 1500 : n];
+  for (let i = 0; i < last; i++) {
+    if (ago || hit) {
+      const foe = q.get('foe') !== null;
+      if (i > n && !fired && w.events.length === 0 && w.shots.some((b) => !!b.owner !== foe && b.kind !== 'missile' && b.id > newest)) [fired, last] = [i, hit ? last : Math.min(last, i + ago)];
+      newest = Math.max(newest, ...w.shots.map((b) => b.id));
+      if (hit && w.broken && !broke) [broke, last] = [i, i + hit];
+    }
+    if (i >= last - 3) screen.render = paint;
     w.scene = null;
-    stepWorld(w, new Map(w.players.map((p, k) => [p.id, [{ seq: i + 1, mx: Number(q.get('mx') ?? 0), my: Number(q.get('my') ?? 0), ax: 0.7, ay: k ? 0.7 : -0.7, buttons: i % 16 < 8 ? keys[k] ?? 0 : 0 }]])));
+    stepWorld(w, new Map(w.players.map((p, k) => [p.id, [{ seq: i + 1, mx: Number(q.get('mx') ?? 0), my: Number(q.get('my') ?? 0), ...at(p), buttons: i % 16 < 8 ? keys[k] ?? 0 : 0 }]])));
     for (const p of w.players) p.hp = Math.max(p.hp, 50);
     const view = { ...w, events: w.events.splice(0) } as unknown as View;
     for (const e of view.events) r.react(e, view);

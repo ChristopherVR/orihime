@@ -11,7 +11,7 @@ export default defineConfig(({ mode }) => ({
     // Fail instead of drifting to another port: the review URL must stay put.
     strictPort: true,
     // Work in progress lives in worktrees; it must not reload the review build.
-    watch: { ignored: [`${import.meta.dirname.replaceAll('\\', '/')}/.worktrees/**`, '**/tools/.cache/**', '**/public/audio/**'] },
+    watch: { ignored: [`${import.meta.dirname.replaceAll('\\', '/')}/.worktrees/**`, `${import.meta.dirname.replaceAll('\\', '/')}/.claude/**`, '**/tools/.cache/**', '**/public/audio/**'] },
     proxy: { '/ws': { target: `ws://localhost:${gamePort}`, ws: true } },
   },
   // A lone page may not be allowed to load fonts from files, so that build carries them inside its stylesheet.

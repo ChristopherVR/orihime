@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { HeroId } from '../../sim/types.ts';
 import { castOf } from '../../story/cast.ts';
 import { Figure3, isSoft } from './people.ts';
-import { Plume, Skin, part } from './toon.ts';
+import { Plume, Skin, mark, part } from './toon.ts';
 
 const { PI, sin, cos, abs, min } = Math;
 
@@ -49,9 +49,11 @@ export function strider(hero: HeroId, color: string): Ride3 {
       for (const [y, z] of [[-25, -5], [-25, 5], [-35, 0]] as const) k.tube(3.6, 3.2, 34, '#4a5272', { at: [54, y, z], rot: [0, 0, -PI / 2], gloss: 0.7 });
       k.box(6, 4, 23, '#ffc84a', { at: [30, -30, 0], glow: 1.3, r: 0 });
     }));
+    g.add(mark('gun', 72, -28, 0));
     body.add(g);
     return g;
   });
+  for (let i = 0; i < 6; i++) body.add(mark('tube', -30 + (i % 3) * 11, 53, i < 3 ? -20 : 20));
   const legs = [-1, 1].map((s) => {
     const hip = new THREE.Group();
     const knee = new THREE.Group();
@@ -111,6 +113,7 @@ export function skiff(hero: HeroId, color: string): Ride3 {
     k.limb([14, 6, 0], [22, 44, 0], 2, 2, NAVY).limb([22, 44, -13], [22, 44, 13], 2, 2, '#e8b04a');
     k.box(5, 3, 26, '#8fe6ff', { at: [60, 3, 0], glow: 1.6, r: 0 });
   }));
+  for (const z of [-12, 12]) body.add(mark('gun', 62, 9, z));
   const jets = [-13, 13].map((z) => { const p = new Plume(58, 13, '#8fe6ff'); p.root.position.set(-72, 0, z); body.add(p.root); return p; });
   const who = pilot(hero, color);
   who.root.position.set(-14, 6, 0);

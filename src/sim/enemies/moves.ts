@@ -57,7 +57,10 @@ export const volley = (count: number, spread: number, speed: number, o: Opts & {
     if (t % gap || t / gap >= waves) return;
     if (target && t) [e.dx, e.dy] = normalize(target.x - e.x, target.y - e.y);
     const odd = Math.floor(random(w) * count);
-    for (const [ox, oy] of gun ?? [[undefined, undefined]]) {
+    // Guns are given for a ship facing right; the hull turns with her.
+    const side = e.dx < 0 ? -1 : 1;
+    for (const [gx, oy] of gun ?? [[undefined, undefined]]) {
+      const ox = gx === undefined ? undefined : gx * side;
       const a = target && ox !== undefined ? Math.atan2(target.y - e.y - oy!, target.x - e.x - ox) : facing(e);
       for (let i = 0; i < count; i++) {
         const pink = o.pink !== false && i === odd;

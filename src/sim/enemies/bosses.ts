@@ -17,7 +17,10 @@ export interface BossDef {
   onPhase?: (w: World, e: Enemy) => void;
 }
 
-const BROADSIDE: [number, number][] = [[-90, -14], [0, -14], [90, -14]];
+/** Main guns along each hull, as drawn, facing right. */
+const TURRETS: Record<'picket' | 'mirage' | 'carrion' | 'noctuary', [number, number][]> = {
+  picket: [[0, 0], [36, 0], [70, 0]], mirage: [[116, -14], [98, 0], [116, 14]], carrion: [[16, 0], [76, 0], [122, 0]], noctuary: [[10, 0], [54, 0], [96, 0]],
+};
 
 export const BOSSES: Record<BossKind, BossDef> = {
   // ---- on foot
@@ -115,7 +118,7 @@ export const BOSSES: Record<BossKind, BossDef> = {
   picket: {
     phases: [0.5], motion: 'range', keep: 620, opener: { 2: 'ram' },
     moves: {
-      broadside: volley(3, 0.12, 460, { waves: 3, gap: 22, gun: BROADSIDE, k: 0.55, cooldown: 60 }),
+      broadside: volley(3, 0.12, 460, { waves: 3, gap: 22, gun: TURRETS.picket, k: 0.55, cooldown: 60 }),
       torpedoes: volley(3, 0.5, 260, { kind: 'torpedo', homing: 0.02, k: 1.1, pink: false, cooldown: 300 }),
       lance: beams(1, 26, 0.0065, 1.5, { len: 2200, life: 100 }),
       ram: charge(520, 2, { phase: 2, windup: 60, stun: 140 }),
@@ -129,7 +132,7 @@ export const BOSSES: Record<BossKind, BossDef> = {
     moves: {
       spread: volley(4, 0.34, 270, { kind: 'torpedo', homing: 0.024, k: 1, pink: false, windup: 44, cooldown: 170, weight: 5 }),
       vanish: blink(470, { min: 0, cooldown: 260, chain: 'ambush' }),
-      ambush: volley(5, 0.13, 520, { waves: 2, gap: 18, gun: BROADSIDE, k: 0.5, windup: 30, cooldown: 90 }),
+      ambush: volley(5, 0.13, 520, { waves: 2, gap: 18, gun: TURRETS.mirage, k: 0.5, windup: 30, cooldown: 90 }),
       field: summon('mine', 5, { phase: 2, cooldown: 760 }),
       lance: beams(1, 24, 0.008, 1.4, { len: 2200, life: 90 }),
       wolf: radial(22, 3, 270, { phase: 3, gap: 28 }),
@@ -141,7 +144,7 @@ export const BOSSES: Record<BossKind, BossDef> = {
       for (const s of [-1, 1]) spawnHook(w, 'bomber', e.x - 120, e.y + s * 260, e.room);
     },
     moves: {
-      broadside: volley(5, 0.1, 430, { waves: 3, gap: 26, gun: BROADSIDE, k: 0.5, cooldown: 80 }),
+      broadside: volley(5, 0.1, 430, { waves: 3, gap: 26, gun: TURRETS.carrion, k: 0.5, cooldown: 80 }),
       torpedoes: volley(4, 0.45, 250, { kind: 'torpedo', homing: 0.022, k: 1.2, pink: false, cooldown: 320 }),
       launch: summon('fighter', 4, { cooldown: 760 }),
       sweep: beams(2, 32, 0.0062, 1.6, { len: 2600, life: 150, phase: 2 }),
@@ -172,7 +175,7 @@ export const BOSSES: Record<BossKind, BossDef> = {
       else spawnHook(w, 'destroyer', e.x + 100, e.y - 420, e.room);
     },
     moves: {
-      broadside: volley(4, 0.11, 480, { waves: 4, gap: 20, gun: BROADSIDE, k: 0.5, cooldown: 60 }),
+      broadside: volley(4, 0.11, 480, { waves: 4, gap: 20, gun: TURRETS.noctuary, k: 0.5, cooldown: 60 }),
       torpedoes: volley(5, 0.4, 290, { kind: 'torpedo', homing: 0.026, k: 1.1, pink: false, cooldown: 300 }),
       lance: beams(1, 40, 0.007, 1.8, { len: 2800, warn: 66, life: 110 }),
       warp: blink(560, { phase: 2, min: 0, chain: 'broadside', cooldown: 420 }),

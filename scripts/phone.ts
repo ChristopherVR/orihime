@@ -30,6 +30,8 @@ const OPENING = ['saturn', 'prologue', 'message', 'launch', 'firstJump'];
 const home = (path: string) => {
   const [kind, name] = path.split('/') as [string, string];
   if (kind !== 'voice') return kind === 'music' ? `${name}.mp3` : 'effects.mp3';
+  // Conversations aboard, one file to a person: nobody waits for the whole crew to hear one of them
+  if (name.startsWith('t-')) return `talk-${/^t-([a-z]+)/.exec(name)![1]}.mp3`;
   return name.startsWith('r-') ? 'radio.mp3' : OPENING.includes(name.split('-')[0]!) ? 'opening.mp3' : 'story.mp3';
 };
 const packs = new Map<string, Buffer[]>();

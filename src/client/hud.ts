@@ -1,4 +1,5 @@
 import { ENEMIES, SHIP, isBoss } from '../sim/data.ts';
+import { FEATURES, LOCKED, errandOf, isUnlocked, talkFor, type ErrandId, type Feature } from '../sim/errands.ts';
 import { RARITY } from '../sim/items.ts';
 import { STAGES, fleetLeft, type StageId } from '../sim/stages.ts';
 import type { Craft, GameEvent, Player } from '../sim/types.ts';
@@ -11,6 +12,8 @@ import { el } from './dom.ts';
 import type { Icons } from './icons.ts';
 import { berth } from './jump.ts';
 import type { Session, View } from './session.ts';
+import { sfx } from './audio.ts';
+import { spotNear } from './talk.ts';
 import { shipName, specialOf } from './special.ts';
 
 function bar(cls: string): { root: HTMLElement; set: (k: number) => void } {
@@ -34,7 +37,7 @@ const write = (e: HTMLElement, s: string) => void (e.textContent !== s && (e.tex
 interface Plate {
   root: HTMLElement;
   hero: string;
-  update: (p: Player, stage: StageId) => void;
+  update: (p: Player, stage: StageId, learnt: boolean) => void;
 }
 function plate(p: Player, mine: boolean, icons: Icons): Plate {
   const [hp, st, meter, heat] = [bar('hp'), bar('st'), bar('meter'), bar('heat')];
@@ -43,12 +46,13 @@ function plate(p: Player, mine: boolean, icons: Icons): Plate {
   const num = el('strong');
   const flasks = el('div', 'flasks');
   const charge = el('small');
+  let shown = false;
   const root = el('section', mine ? 'plate' : 'plate far', '', el('div', 'face', '', icons.bust(p.hero)), el('div', 'vitals', '', el('header', '', '', name, state, num), hp.root));
   if (mine) root.lastElementChild!.append(st.root, el('footer', '', '', flasks, el('div', 'charge', '', meter.root, charge), heat.root));
   root.style.setProperty('--me', slotColor(p.slot));
   return {
     root, hero: p.hero,
-    update: (q, stage) => {
+    update: (q, stage, learnt) => {
       const sp = specialOf(q, stage);
       write(name, q.name);
       write(state, q.state === 'down' ? 'Down!' : q.state === 'dead' ? 'Lost' : q.craft === 'ship' ? shipName(stage) : '');
@@ -58,6 +62,10 @@ function plate(p: Player, mine: boolean, icons: Icons): Plate {
       st.set(q.stamina / q.d.maxStamina);
       meter.set(q.meter / 100);
       const ready = q.meter >= sp.at;
+      // Nothing to explain until there is something to use
+      shown ||= ready || learnt;
+      meter.root.hidden = charge.hidden = !shown;
+      heat.root.hidden = q.heat < 1 && !q.jam;
       meter.root.classList.toggle('full', ready);
       write(charge, ready ? sp.name : '');
       heat.set(q.heat / 100);
@@ -101,6 +109,11 @@ export class Hud {
   private readonly siege = el('div', 'siege', '', el('span', '', 'Hold the line'), el('strong'));
   private readonly fleet = el('div', 'fleet', '', el('strong'), el('span'), el('div', 'line'));
   private readonly tally = el('div', 'tally');
+  private readonly news = el('div', 'news');
+  private readonly clock = el('div', 'clock', '', this.days, el('small', '', 'days left'));
+  private readonly wallet = el('div', 'purse', '', this.purse, this.room);
+  /** What this player already has, so that what is new can be pointed out. */
+  private known: Set<Feature> | null = null;
   /** Where this mission started, to add up what it brought. */
   private began = { tick: 0, scrap: 0, cores: 0, finds: 0, done: false };
   private ships = -1;
@@ -118,8 +131,8 @@ export class Hud {
   constructor(root: HTMLElement, icons: Icons) {
     this.root = root;
     this.icons = icons;
-    this.corner.append(el('div', 'clock', '', this.days, el('small', '', 'days left')), this.task, el('div', 'purse', '', this.purse, this.room));
-    root.append(el('div', 'wound'), this.party, this.corner, el('div', 'crown', '', this.siege, this.fleet, this.boss, this.sight), this.mark, this.loot, this.hints, this.prompt, this.card, this.banner, this.tally);
+    this.corner.append(this.clock, this.task, this.wallet);
+    root.append(el('div', 'wound'), this.party, this.corner, el('div', 'crown', '', this.siege, this.fleet, this.boss, this.sight), this.mark, this.loot, this.news, this.hints, this.prompt, this.card, this.banner, this.tally);
   }
 
   show(on: boolean): void {
@@ -131,6 +144,8 @@ export class Hud {
     this.bars.forEach((b) => b.root.remove());
     this.bars.clear();
     this.loot.replaceChildren();
+    this.news.replaceChildren();
+    this.known = null;
     this.banner.className = 'banner';
     this.card.className = 'card';
     this.tally.className = 'tally';
@@ -156,6 +171,37 @@ export class Hud {
     this.replay(this.card, `card ${cls}`);
   }
 
+  /** Something has opened up, or an errand has moved on. */
+  private tell(over: string, name: string, more: string, cls = ''): void {
+    const row = el('div', cls, '', el('small', '', over), el('b', '', name), ...(more ? [el('span', '', more)] : []));
+    this.news.append(row);
+    while (this.news.childElementCount > 3) this.news.firstElementChild!.remove();
+    setTimeout(() => row.remove(), 7000);
+  }
+  private errand(id: ErrandId, n: number): void {
+    const q = errandOf(id);
+    const who = castOf(q.who).name;
+    if (n >= q.n) this.tell('Errand done', q.name, `Go and tell ${who}`, 'done');
+    else if (!n) this.tell('New errand', q.name, q.what);
+    else this.tell(q.name, `${n} of ${q.n}`, '', 'small');
+    sfx(n >= q.n ? 'loot_rare' : 'pickup', 0.6);
+  }
+  /** Points out each part of the interface when the story reaches it. */
+  private unlocks(view: View, bag: string): boolean {
+    const crew = view.players.map((p) => p.hero);
+    const has = (f: Feature) => isUnlocked(view.campaign, f, crew);
+    const all = (Object.keys(FEATURES) as Feature[]).filter(has);
+    const how: Partial<Record<Feature, string>> = { gear: `${bag} opens it`, chart: 'At the helm, forward', workshop: 'At the bench, aft', jukebox: 'In the Airlock Club' };
+    const fresh = this.known ? all.filter((f) => !this.known!.has(f)) : [];
+    this.known = new Set(all);
+    for (const f of fresh) if (how[f]) this.tell('Now open', FEATURES[f], how[f]!, 'open');
+    if (fresh.some((f) => how[f])) sfx('levelup', 0.5);
+    this.clock.hidden = !has('days');
+    this.wallet.hidden = !has('gear') && !this.room.textContent;
+    this.purse.hidden = !has('gear');
+    return has('days');
+  }
+
   react(e: GameEvent, session: Session): void {
     const mine = (id: number) => session.locals.some((l) => l.pid === id);
     if (e.e === 'boss') this.title(ENEMIES[e.kind].boss === 'mini' ? 'Warning' : 'Great enemy', ENEMIES[e.kind].name, ENEMIES[e.kind].title ?? '', 'foe');
@@ -163,6 +209,7 @@ export class Hud {
     else if (e.e === 'wipe') this.announce('Lost with all hands', 'bad', 'Back to the last beacon');
     else if (e.e === 'rest') this.say('Rested. Everyone is mended, and so are the patrols.');
     else if (e.e === 'open') this.say('Something was hidden here.');
+    else if (e.e === 'errand') this.errand(e.id, e.n);
     else if (e.e === 'note' && (!e.who || mine(e.who))) this.say(e.text);
     else if (e.e === 'loot' && mine(e.who)) {
       this.began.finds++;
@@ -186,7 +233,7 @@ export class Hud {
         this.plates.set(p.id, q);
         this.party.append(q.root);
       }
-      q.update(p, view.stage);
+      q.update(p, view.stage, view.campaign.done.includes('saturn'));
     }
     for (const [id, q] of this.plates) if (!view.players.some((p) => p.id === id)) (q.root.remove(), this.plates.delete(id));
 
@@ -206,15 +253,17 @@ export class Hud {
     }
     for (const [id, b] of this.bars) if (!bosses.some((e) => e.id === id)) (b.root.remove(), this.bars.delete(id));
 
+    const dated = this.unlocks(view, keyFor(session.locals[0]?.device ?? 'keys', 'bag'));
     if (this.stage !== view.stage) {
       this.stage = view.stage;
       this.area = '';
-      this.title(stage.mode === 'hub' ? 'Home' : `${stage.days} days left`, stage.title, stage.place);
+      this.title(stage.mode === 'hub' ? 'Home' : dated ? `${stage.days} days left` : '', stage.title, stage.place);
       const p = view.players.find((o) => o.id === mine[0]);
       this.began = { tick: view.tick, scrap: p?.scrap ?? 0, cores: p?.cores ?? 0, finds: 0, done: view.complete };
       this.tally.className = 'tally';
     }
     this.root.classList.toggle('couch', mine.length > 1);
+    this.root.classList.toggle('fighting', view.active >= 0);
     const me = view.players.find((p) => p.id === mine[0]);
     this.root.classList.toggle('danger', mine.length === 1 && !!me && me.state !== 'dead' && me.hp < me.d.maxHp * 0.3 && stage.mode !== 'hub');
     this.last(view, me);
@@ -235,7 +284,7 @@ export class Hud {
     this.hints.classList.toggle('on', now < this.hintUntil && !bosses.length);
 
     write(this.days, String(STAGES[stage.mode === 'hub' ? berth(view.campaign) : view.stage].days));
-    write(this.purse, me ? `${me.scrap} scrap  ${me.cores} ${me.cores === 1 ? 'core' : 'cores'}` : '');
+    write(this.purse, me ? `${me.scrap} scrap${me.cores ? `  ${me.cores} ${me.cores === 1 ? 'core' : 'cores'}` : ''}` : '');
     write(this.room, [session.online ? `Room ${session.room}   ${Math.round(session.rtt)} ms` : '', view.campaign.loop ? `Voyage ${view.campaign.loop + 1}` : ''].filter(Boolean).join('   '));
 
     const quiet = stage.rule === 'stealth' && view.active >= 0 && stage.rooms[view.active]?.quiet && view.wave === 0;
@@ -311,8 +360,10 @@ export class Hud {
     if (me && view.active < 0 && !view.wipe) {
       const { floor } = envOf(view);
       if (stage.mode === 'hub') {
-        const helm = stage.spots?.find((s) => s.kind === 'helm');
-        if (helm) goal = { ...helm, what: 'Star chart' };
+        // Whoever still has to show you round comes before the chart they show you
+        const met = isUnlocked(view.campaign, 'chart');
+        const to = stage.spots?.find((s) => (met ? s.kind === 'helm' : s.who === 'maro'));
+        if (to) goal = { ...to, what: met ? 'Star chart' : castOf('maro').name };
       } else if (view.complete) {
         const out = stage.exits.find((x) => x.secret === undefined);
         if (out) goal = { ...out, what: 'Way out' };
@@ -358,14 +409,16 @@ export class Hud {
         if (p.craft === 'ship' && p.meter >= sp.at && p.state === 'free') return sp.at < 100 ? `${l.device === 'touch' ? sp.short : key.special}: every gun at once` : `${key.special}: fire the Dawn Cannon (${Math.round(SHIP.charge / 60)} s to charge)`;
         continue;
       }
-      const spot = stage.spots?.find((s) => Math.hypot(s.x - p.x, s.y - p.y) < 115);
+      const spot = spotNear(view, p);
       if (spot) {
         this.canUse = true;
-        if (spot.kind === 'crew') return view.players.some((o) => o.hero === spot.who) ? '' : `${key.interact}: talk to ${castOf(spot.who!).name}`;
-        return `${key.interact}: ${{ helm: 'star chart', bench: 'ship workshop', dj: 'jukebox', trials: 'difficulty' }[spot.kind]}`;
+        if (spot.kind === 'crew') return `${key.interact}: talk to ${castOf(spot.who!).name}`;
+        if (spot.kind === 'look') return talkFor(view.campaign, spot) ? `${key.interact}: ${{ wall: 'read the wall', window: 'look out', wings: 'read the names on the wings', board: 'read the notice board' }[spot.look!]}` : '';
+        const [tab, name] = ({ helm: ['chart', 'star chart'], bench: ['workshop', 'ship workshop'], dj: ['jukebox', 'jukebox'], trials: ['trials', 'difficulty'] } as const)[spot.kind];
+        return isUnlocked(view.campaign, tab, view.players.map((o) => o.hero)) ? `${key.interact}: ${name}` : LOCKED[tab];
       }
       if (nearLamp(view, p)) this.canUse = true;
-      if (nearLamp(view, p)) return `${key.interact}: rest   ${key.bag}: loadout and training`;
+      if (nearLamp(view, p)) return `${key.interact}: rest${isUnlocked(view.campaign, 'gear') ? `   ${key.bag}: loadout and training` : ''}`;
       if (view.complete && stage.exits.some((x) => x.secret === undefined && Math.hypot(x.x - p.x, x.y - p.y) < 420)) return view.players.length > 1 ? 'Everyone to the exit' : '';
       if (p.state === 'thread' && !view.players.some((o) => o !== p && o.state === 'thread')) return view.players.length > 1 ? 'The line needs a friend holding the other end' : 'The line needs a second player';
     }

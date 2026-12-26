@@ -1,0 +1,334 @@
+{
+ "narrator": {
+  "calm": {
+   "like": 1.0,
+   "pitch": 92,
+   "misread": 0.0,
+   "take": 4
+  }
+ },
+ "maro": {
+  "calm": {
+   "like": 1.0,
+   "pitch": 189,
+   "misread": 0.0,
+   "take": 6
+  },
+  "sad": {
+   "like": 0.984,
+   "pitch": 205,
+   "misread": 0.0,
+   "take": 7
+  },
+  "shock": {
+   "like": 0.984,
+   "pitch": 219,
+   "misread": 0.0,
+   "take": 5
+  },
+  "shout": {
+   "like": 0.974,
+   "pitch": 254,
+   "misread": 0.0,
+   "take": 5
+  },
+  "stern": {
+   "like": 0.983,
+   "pitch": 176,
+   "misread": 0.0,
+   "take": 0
+  },
+  "warm": {
+   "like": 0.987,
+   "pitch": 215,
+   "misread": 0.0,
+   "take": 0
+  }
+ },
+ "kaito": {
+  "calm": {
+   "like": 1.0,
+   "pitch": 158,
+   "misread": 0.0,
+   "take": 0
+  },
+  "sad": {
+   "like": 0.989,
+   "pitch": 166,
+   "misread": 0.0,
+   "take": 7
+  },
+  "shock": {
+   "like": 0.982,
+   "pitch": 176,
+   "misread": 0.0,
+   "take": 4
+  },
+  "shout": {
+   "like": 0.977,
+   "pitch": 284,
+   "misread": 0.0,
+   "take": 0
+  },
+  "stern": {
+   "like": 0.99,
+   "pitch": 137,
+   "misread": 0.0,
+   "take": 5
+  }
+ },
+ "mira": {
+  "calm": {
+   "like": 1.0,
+   "pitch": 223,
+   "misread": 0.0,
+   "take": 5
+  },
+  "sad": {
+   "like": 0.986,
+   "pitch": 216,
+   "misread": 0.0,
+   "take": 5
+  },
+  "shout": {
+   "like": 0.974,
+   "pitch": 349,
+   "misread": 0.0,
+   "take": 3
+  },
+  "stern": {
+   "like": 0.989,
+   "pitch": 196,
+   "misread": 0.0,
+   "take": 4
+  },
+  "warm": {
+   "like": 0.989,
+   "pitch": 233,
+   "misread": 0.0,
+   "take": 6
+  }
+ },
+ "juno": {
+  "calm": {
+   "like": 1.0,
+   "pitch": 250,
+   "misread": 0.0,
+   "take": 5
+  },
+  "sad": {
+   "like": 0.987,
+   "pitch": 247,
+   "misread": 0.0,
+   "take": 6
+  },
+  "shock": {
+   "like": 0.982,
+   "pitch": 355,
+   "misread": 0.0,
+   "take": 2
+  },
+  "shout": {
+   "like": 0.983,
+   "pitch": 435,
+   "misread": 0.0,
+   "take": 2
+  },
+  "stern": {
+   "like": 0.99,
+   "pitch": 214,
+   "misread": 0.0,
+   "take": 4
+  },
+  "warm": {
+   "like": 0.99,
+   "pitch": 225,
+   "misread": 0.0,
+   "take": 3
+  }
+ },
+ "reyes": {
+  "calm": {
+   "like": 1.0,
+   "pitch": 96,
+   "misread": 0.0,
+   "take": 7
+  },
+  "sad": {
+   "like": 0.983,
+   "pitch": 121,
+   "misread": 0.0,
+   "take": 0
+  },
+  "shock": {
+   "like": 0.979,
+   "pitch": 146,
+   "misread": 0.0,
+   "take": 5
+  },
+  "shout": {
+   "like": 0.984,
+   "pitch": 120,
+   "misread": 0.0,
+   "take": 1
+  },
+  "stern": {
+   "like": 0.986,
+   "pitch": 113,
+   "misread": 0.0,
+   "take": 7
+  },
+  "warm": {
+   "like": 0.982,
+   "pitch": 108,
+   "misread": 0.0,
+   "take": 0
+  }
+ },
+ "pip": {
+  "calm": {
+   "like": 1.0,
+   "pitch": 324,
+   "misread": 0.0,
+   "take": 6
+  },
+  "warm": {
+   "like": 0.992,
+   "pitch": 270,
+   "misread": 0.0,
+   "take": 6
+  }
+ },
+ "adeyemi": {
+  "calm": {
+   "like": 1.0,
+   "pitch": 97,
+   "misread": 0.0,
+   "take": 6
+  },
+  "sad": {
+   "like": 0.981,
+   "pitch": 100,
+   "misread": 0.0,
+   "take": 6
+  },
+  "stern": {
+   "like": 0.986,
+   "pitch": 102,
+   "misread": 0.0,
+   "take": 2
+  },
+  "warm": {
+   "like": 0.984,
+   "pitch": 92,
+   "misread": 0.0,
+   "take": 2
+  }
+ },
+ "elias": {
+  "calm": {
+   "like": 1.0,
+   "pitch": 120,
+   "misread": 0.0,
+   "take": 7
+  },
+  "sad": {
+   "like": 0.988,
+   "pitch": 117,
+   "misread": 0.0,
+   "take": 4
+  },
+  "shout": {
+   "like": 0.978,
+   "pitch": 250,
+   "misread": 0.136,
+   "take": 2
+  },
+  "warm": {
+   "like": 0.983,
+   "pitch": 94,
+   "misread": 0.0,
+   "take": 5
+  }
+ },
+ "ilma": {
+  "calm": {
+   "like": 1.0,
+   "pitch": 223,
+   "misread": 0.0,
+   "take": 6
+  },
+  "sad": {
+   "like": 0.986,
+   "pitch": 241,
+   "misread": 0.0,
+   "take": 7
+  }
+ },
+ "vael": {
+  "calm": {
+   "like": 1.0,
+   "pitch": 87,
+   "misread": 0.0,
+   "take": 7
+  },
+  "stern": {
+   "like": 0.986,
+   "pitch": 82,
+   "misread": 0.0,
+   "take": 7
+  }
+ },
+ "corvane": {
+  "calm": {
+   "like": 1.0,
+   "pitch": 94,
+   "misread": 0.0,
+   "take": 2
+  },
+  "sad": {
+   "like": 0.982,
+   "pitch": 96,
+   "misread": 0.0,
+   "take": 4
+  },
+  "shout": {
+   "like": 0.97,
+   "pitch": 199,
+   "misread": 0.0,
+   "take": 3
+  },
+  "stern": {
+   "like": 0.987,
+   "pitch": 106,
+   "misread": 0.0,
+   "take": 3
+  }
+ },
+ "tessaly": {
+  "calm": {
+   "like": 1.0,
+   "pitch": 216,
+   "misread": 0.0,
+   "take": 0
+  },
+  "sad": {
+   "like": 0.989,
+   "pitch": 243,
+   "misread": 0.0,
+   "take": 3
+  },
+  "stern": {
+   "like": 0.99,
+   "pitch": 214,
+   "misread": 0.0,
+   "take": 4
+  },
+  "warm": {
+   "like": 0.989,
+   "pitch": 237,
+   "misread": 0.0,
+   "take": 3
+  }
+ }
+}

@@ -35,12 +35,12 @@ export interface Connection {
 
 export function snapshot(w: World): Snapshot {
   return {
-    tick: w.tick, stage: w.stage, done: w.done, open: w.open, active: w.active, campaign: w.campaign,
+    tick: w.tick, stage: w.stage, done: w.done, open: w.open, broken: w.broken, active: w.active, campaign: w.campaign,
     players: w.players,
     enemies: w.enemies.map(({ mem: _mem, ...e }) => ({ ...e, x: round(e.x), y: round(e.y), z: round(e.z), vx: round(e.vx), vy: round(e.vy) })),
     shots: w.shots.map((b) => ({ ...b, x: round(b.x), y: round(b.y), vx: round(b.vx), vy: round(b.vy), hit: [] })),
     hazards: w.hazards.map((h) => ({ ...h, x: round(h.x), y: round(h.y), struck: [] })),
-    pickups: w.pickups, chests: w.chests, lamp: w.lamp, wave: w.wave, alarm: w.alarm, siege: w.siege, helm: w.helm, scene: w.scene, complete: w.complete, wipe: w.wipe,
+    pickups: w.pickups, rocks: w.rocks, chests: w.chests, lamp: w.lamp, wave: w.wave, alarm: w.alarm, siege: w.siege, helm: w.helm, scene: w.scene, complete: w.complete, wipe: w.wipe,
     events: w.events,
   };
 }

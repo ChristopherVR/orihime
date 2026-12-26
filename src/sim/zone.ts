@@ -10,6 +10,8 @@ export type Shape =
 export interface Env {
   stage: StageDef;
   floor: Shape[];
+  /** Solid scenery still standing. `i` is its place in the mission's list. */
+  solid: { x: number; y: number; r: number; i: number }[];
   /** The encounter in progress, if any: whoever is inside its area stays there. */
   active: number;
 }
@@ -17,12 +19,13 @@ export interface Env {
 const cache = new Map<string, Env>();
 /** Which floor exists right now. Works on a World or a Snapshot, so prediction agrees with the server. */
 export function envOf(s: StageState): Env {
-  const key = `${s.stage}:${s.done}:${s.open}:${s.active}`;
+  const key = `${s.stage}:${s.done}:${s.open}:${s.active}:${s.broken}`;
   let env = cache.get(key);
   if (!env) {
     const stage = STAGES[s.stage];
     const floor = stage.floor.filter((f) => (f.after === undefined || s.done & (1 << f.after)) && (f.secret === undefined || s.open & (1 << f.secret)));
-    env = { stage, floor: floor.map((f) => f.shape), active: s.active };
+    const solid = stage.props.map(({ x, y, r }, i) => ({ x, y, r, i })).filter((p) => p.r && !(s.broken & (1 << p.i)));
+    env = { stage, floor: floor.map((f) => f.shape), solid, active: s.active };
     if (cache.size > 200) cache.clear();
     cache.set(key, env);
   }
@@ -42,8 +45,7 @@ export const inside = (s: Shape, x: number, y: number, margin: number) => {
 
 /** Closest legal spot for a body of radius r. `area` confines it to one encounter. */
 export function confine(env: Env, x: number, y: number, r: number, area: Shape | null): [number, number] {
-  for (const p of env.stage.props) {
-    if (!p.r) continue;
+  for (const p of env.solid) {
     const d = dist(x, y, p.x, p.y);
     const min = p.r + r;
     if (d < min) {

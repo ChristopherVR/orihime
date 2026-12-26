@@ -53,7 +53,8 @@ function findPortal(a: Shape, b: Shape): [number, number] | null {
 /** Next point to walk to on the way from (x,y) to (tx,ty), across whatever floor exists right now. Null if there is no way. */
 export function route(w: World, x: number, y: number, tx: number, ty: number): [number, number] | null {
   const floor = envOf(w).floor;
-  const at = (px: number, py: number) => floor.map((_, i) => i).filter((i) => inside(floor[i]!, px, py, 20));
+  // A small craft can hug the very edge, which is still on the floor
+  const at = (px: number, py: number) => [20, 0].map((m) => floor.map((_, i) => i).filter((i) => inside(floor[i]!, px, py, m))).find((l) => l.length) ?? [];
   const goals = new Set(at(tx, ty));
   const from = at(x, y);
   if (from.some((i) => goals.has(i))) return [tx, ty];

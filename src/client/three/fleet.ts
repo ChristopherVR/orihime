@@ -12,26 +12,26 @@ type Hull = 'cruiser' | 'escort' | 'destroyer' | 'picket' | 'carrier';
 
 /** Who else is out there. Purely scenery: it all happens far below the plane anybody flies in. */
 const LINES: Partial<Record<StageId, { ours: Hull[]; theirs: Hull[]; haze: string; high?: boolean }>> = {
-  saturn: { ours: ['cruiser', 'escort', 'cruiser', 'escort', 'escort', 'cruiser', 'escort', 'cruiser', 'escort', 'cruiser', 'escort', 'escort'], theirs: ['destroyer', 'picket', 'destroyer', 'carrier', 'destroyer', 'destroyer', 'picket'], haze: '#0c1024', high: true },
-  moon: { ours: ['escort', 'cruiser', 'escort', 'escort', 'cruiser'], theirs: ['destroyer', 'picket', 'destroyer', 'destroyer', 'carrier'], haze: '#101a3c' },
-  jupiter: { ours: [], theirs: ['destroyer', 'carrier', 'destroyer', 'picket', 'destroyer', 'destroyer'], haze: '#36202a' },
-  gate: { ours: [], theirs: ['picket', 'destroyer', 'carrier', 'destroyer', 'picket', 'destroyer', 'destroyer', 'carrier', 'destroyer'], haze: '#0a0a1e' },
+  saturn: { ours: ['cruiser', 'escort', 'cruiser', 'escort', 'cruiser', 'escort'], theirs: ['destroyer', 'picket', 'carrier', 'destroyer'], haze: '#0c1024', high: true },
+  moon: { ours: ['escort', 'cruiser', 'escort'], theirs: ['destroyer', 'picket', 'destroyer'], haze: '#101a3c' },
+  jupiter: { ours: [], theirs: ['destroyer', 'carrier', 'destroyer'], haze: '#36202a' },
+  gate: { ours: [], theirs: ['picket', 'destroyer', 'carrier', 'destroyer'], haze: '#0a0a1e' },
 };
 /** Behind those, far below, the rest of both navies: [ours, theirs] as cruisers, escorts, fighters and raiders, heavies, fighters. */
 const HOSTS: Partial<Record<StageId, [[number, number, number], [number, number, number]]>> = {
-  saturn: [[6, 13, 18], [38, 15, 44]],
-  moon: [[3, 8, 12], [24, 8, 26]],
-  jupiter: [[0, 0, 0], [22, 9, 24]],
-  gate: [[0, 0, 0], [40, 18, 40]],
+  saturn: [[6, 13, 8], [38, 15, 14]],
+  moon: [[2, 5, 4], [13, 4, 6]],
+  jupiter: [[0, 0, 0], [22, 9, 8]],
+  gate: [[0, 0, 0], [40, 18, 14]],
 };
 /** Ours hold the left of the picture and theirs the right; with none of ours there, theirs fill it. */
 function ranks([ours, theirs]: [[number, number, number], [number, number, number]]): Rank[] {
   const alone = !ours[0];
-  const left: Omit<Rank, 'rate' | 'n'> = { box: [2400, 500, 3500], at: [-1850, -1650, -1900], s: 1.3 };
-  const right: Omit<Rank, 'rate' | 'n'> = { box: [alone ? 5800 : 3700, 600, 3600], at: [alone ? 500 : 1500, -1650, -1950], s: 1.3 };
+  const left: Omit<Rank, 'rate' | 'n'> = { box: [2100, 500, 1300], at: [-1700, -2700, -4500], s: 1.15 };
+  const right: Omit<Rank, 'rate' | 'n'> = { box: [alone ? 5600 : 3000, 600, 1500], at: [alone ? 500 : 1500, -2700, -4500], s: 1.15 };
   return [
-    { rate: 'cruiser', n: ours[0], ...left }, { rate: 'escort', n: ours[1], ...left, s: 1.5 }, { rate: 'wing', n: ours[2], ...left, box: [2400, 500, 2400], at: [-600, -950, -1300], s: 1.5 },
-    { rate: 'raider', n: theirs[0], ...right }, { rate: 'heavy', n: theirs[1], ...right, at: [right.at[0] + 250, -1900, -2100], s: 1.35 }, { rate: 'dart', n: theirs[2], ...right, box: [alone ? 4800 : 3000, 500, 2400], at: [alone ? 200 : 500, -950, -1300], s: 1.5 },
+    { rate: 'cruiser', n: ours[0], ...left }, { rate: 'escort', n: ours[1], ...left, s: 1.5 }, { rate: 'wing', n: ours[2], ...left, box: [1800, 400, 1100], at: [-900, -2300, -4000], s: 1.3 },
+    { rate: 'raider', n: theirs[0], ...right }, { rate: 'heavy', n: theirs[1], ...right, at: [right.at[0] + 250, -2900, -4900], s: 1.2 }, { rate: 'dart', n: theirs[2], ...right, box: [alone ? 4600 : 2400, 400, 1100], at: [alone ? 200 : 900, -2300, -4000], s: 1.3 },
   ];
 }
 /** The formation repeats every this many units, so a few ships fill the whole length of a mission. */
@@ -62,7 +62,7 @@ export class Fleet {
     if (!l) return;
     const h = HOSTS[stage];
     if (h) {
-      this.host = new Armada(ranks(h), { haze: l.haze, k: 0.36, fire: h[0][0] ? 46 : 0, bore: 3, heat: 0.62 });
+      this.host = new Armada(ranks(h), { haze: l.haze, k: 0.18, fire: h[0][0] ? 20 : 0, bore: 3, heat: 0.4 });
       this.root.add(this.host.root);
       this.mid = STAGES[stage].start.x + 1900;
     }
@@ -73,7 +73,7 @@ export class Fleet {
       // The hull alone: at this range nobody can count the guns, and it keeps the whole fleet cheap to draw.
       const hull = c.root.children[0]!;
       const half = { cruiser: 104, escort: 62, destroyer: 100, picket: 146, carrier: 128 }[kind];
-      const jet = glowSprite(ours ? '#ff9a4a' : '#ff6ad0', half * 0.8, 0.7);
+      const jet = glowSprite(ours ? '#ff9a4a' : '#ff6ad0', half * 0.7, 0.4);
       jet.position.x = -half * 1.12;
       jet.scale.y *= 0.55;
       root.add(hull, jet);
@@ -81,11 +81,11 @@ export class Fleet {
       root.scale.setScalar(ours ? 1.15 : 0.95);
       // Distance: everything lifts toward the colour of the sky behind it.
       c.skin.flash.value.set(l.haze).multiplyScalar(2);
-      c.skin.solid.color.setScalar(0.2);
+      c.skin.solid.color.setScalar(0.13);
       c.skin.light.color.setScalar(0.3);
       root.rotation.y = ours ? 0 : PI;
       this.root.add(root);
-      this.ships.push({ root, skin: c.skin, ours, x: ((i + r(0.1, 0.8)) / n) * WIDE, y: l.high ? r(-640, -240) : r(-1050, -620), z: l.high ? (ours ? r(-1500, 900) : r(-1700, -200)) : ours ? r(-420, 420) : r(-1500, -350), drift: ours ? 16 : -20, half, hits: 0, sink: 0, away: 0, lost: false });
+      this.ships.push({ root, skin: c.skin, ours, x: ((i + r(0.1, 0.8)) / n) * WIDE, y: l.high ? r(-1700, -1400) : r(-1900, -1600), z: ours ? r(-3300, -2500) : r(-3500, -2600), drift: ours ? 16 : -20, half, hits: 0, sink: 0, away: 0, lost: false });
     };
     l.ours.forEach((k, i) => add(k, true, i, l.ours.length));
     l.theirs.forEach((k, i) => add(k, false, i, l.theirs.length));
@@ -155,20 +155,20 @@ export class Fleet {
       if (s.away > 0 && (s.away -= dt) <= 0) {
         // Another takes its place in the line, straight out of a jump.
         [s.sink, s.hits] = [0, 0];
-        fx.spark('lens', s.root.position.x, s.y, s.z, { size: 900, to: 0.3, life: 0.4, color: '#c8d8ff', glow: 1.6 });
+        fx.spark('lens', s.root.position.x, s.y, s.z, { size: 420, to: 0.3, life: 0.4, color: '#c8d8ff', glow: 1 });
         fx.spark('dot', s.root.position.x, s.y, s.z, { size: 300, to: 0.2, life: 0.4, color: '#a8b8ff', glow: 1.6 });
       } else if (s.sink > 0) {
         s.sink += dt;
-        if (random() < dt * 5) blasts.ball(s.root.position.x + (random() - 0.5) * s.half * 2.4, s.root.position.y + 20, s.z, 34 + random() * 40, 0.8, { haze: 0.35 });
+        if (random() < dt * 5) blasts.ball(s.root.position.x + (random() - 0.5) * s.half * 2.4, s.root.position.y + 20, s.z, 34 + random() * 40, 0.8, { haze: 0.6 });
         if (s.sink > 3.4) {
-          for (let i = 0; i < 4; i++) blasts.ball(s.root.position.x + (random() - 0.5) * s.half * 2, s.root.position.y, s.z, s.half * (0.6 + random() * 0.5), 1.4, { haze: 0.3, delay: i * 0.07 });
-          fx.spark('lens', s.root.position.x, s.root.position.y, s.z, { size: s.half * 13, to: 0.5, life: 0.5, color: '#ffc890', glow: 1.7 });
+          for (let i = 0; i < 4; i++) blasts.ball(s.root.position.x + (random() - 0.5) * s.half * 2, s.root.position.y, s.z, s.half * (0.6 + random() * 0.5), 1.4, { haze: 0.55, delay: i * 0.07 });
+          fx.spark('lens', s.root.position.x, s.root.position.y, s.z, { size: s.half * 6, to: 0.5, life: 0.5, color: '#ffc890', glow: 1 });
           s.away = s.lost ? Infinity : 9 + random() * 8;
         }
       }
     }
     if ((this.next -= dt) < 0) {
-      this.next = 0.12 + random() * 0.6;
+      this.next = 1 + random() * 1.7;
       const up = this.ships.filter((s) => s.away <= 0 && !s.sink);
       const from = up[Math.floor(random() * up.length)];
       if (from) {
@@ -191,12 +191,12 @@ export class Fleet {
         this.shots.splice(i, 1);
         continue;
       }
-      for (const o of [-6, 6]) fx.rod(v.a.clone().lerp(v.b, tail).add(new THREE.Vector3(0, 0, o)), v.a.clone().lerp(v.b, min(1, head)).add(new THREE.Vector3(0, 0, o)), 1.7, v.ours ? '#7ad4ff' : '#ff7a52', 1, 0.5);
+      for (const o of [-6, 6]) fx.rod(v.a.clone().lerp(v.b, tail).add(new THREE.Vector3(0, 0, o)), v.a.clone().lerp(v.b, min(1, head)).add(new THREE.Vector3(0, 0, o)), 1.6, v.ours ? '#7ad4ff' : '#ff7a52', 0.8, 0.32);
       if (head < 1 || !v.to) continue;
       const s = v.to;
       v.to = null;
       fx.spark('streak', v.b.x, v.b.y, v.b.z, { n: 5, size: 90, life: 0.3, speed: 700, color: '#ffd0a0', glow: 1.6 });
-      blasts.ball(v.b.x, v.b.y, v.b.z, 26 + random() * 26, 0.6, { haze: 0.25 });
+      blasts.ball(v.b.x, v.b.y, v.b.z, 26 + random() * 26, 0.6, { haze: 0.6 });
       if (++s.hits > 6 + random() * 8 && !s.sink && !(s.ours && this.next0)) s.sink = 0.01;
     }
   }
