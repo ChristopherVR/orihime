@@ -112,7 +112,7 @@ Switch tabs with Page Up and Page Down, the controller shoulders or the tab name
 
 The preview shows the ship at the title screen and the current scene during play. Auto shows films at full resolution. During gameplay it lowers the render resolution under sustained load and restores it once the frame rate stabilizes. AMD FSR 1 upscales a lower-resolution image and offers adjustable sharpening. The optional 2× mode uses GPU motion estimates to insert an intermediate image and adds one refresh of delay. Fast motion can reveal artifacts. The detailed counter shows rendered and generated rates separately. Game logic stays at 60 Hz.
 
-Ray tracing uses depth visible to the camera for contact shadows and reflections. The browser renderer uses WebGL 2. It cannot call NVIDIA DLSS or dedicated ray-tracing cores. The [AMD FSR licence](public/credits/amd-fsr.txt) ships with the game.
+Ray tracing uses depth visible to the camera for contact shadows and reflections. The browser renderer uses WebGL 2. It cannot call NVIDIA DLSS or dedicated ray-tracing cores. The [AMD FSR licence](../public/credits/amd-fsr.txt) ships with the game.
 
 ## Aboard Orihime
 
