@@ -1,5 +1,6 @@
 import { cleanBindings, cleanCampaign, cleanProfile } from '../net/protocol.ts';
 import { HEROES, HERO_IDS, type Bag } from '../sim/items.ts';
+import { ENTRANCES, pendingEntrance } from '../story/entrances.ts';
 import { mergeRecords } from '../sim/rescue.ts';
 import type { Campaign, HeroId, Player, Profile } from '../sim/types.ts';
 import type { Device } from './input.ts';
@@ -146,7 +147,15 @@ export function mergeCampaign(mine: Campaign | null, theirs: Campaign): Campaign
   for (const k of Object.keys(ship) as (keyof typeof ship)[]) ship[k] = Math.max(ship[k], theirs.ship[k]);
   const errands = { ...mine.errands };
   for (const k of Object.keys(theirs.errands) as (keyof typeof errands)[]) errands[k] = Math.max(errands[k] ?? 0, theirs.errands[k]!);
-  return { ...mine, records, told: { ...theirs.told, ...mine.told }, errands, done: both(mine.done, theirs.done), found: both(mine.found, theirs.found), seen: both(mine.seen, theirs.seen), ship };
+  const merged: Campaign = { ...mine, records, ship, errands, told: { ...theirs.told, ...mine.told },
+    done: both(mine.done, theirs.done), found: both(mine.found, theirs.found), seen: both(mine.seen, theirs.seen) };
+  // The host can finish a film between saves. Keep a guest's own pending
+  // departure if they are just helping a crew earlier in the voyage.
+  const pending = pendingEntrance(merged, theirs.pendingAct) ?? pendingEntrance(merged, mine.pendingAct);
+  if (pending && [mine, theirs].every(c => c.pendingAct === pending || !c.done.includes(ENTRANCES[pending].from))) {
+    merged.pendingAct = pending;
+  } else delete merged.pendingAct;
+  return merged;
 }
 
 /** This tab's place in an online game, so that a reload can claim it back. Other tabs have their own. */

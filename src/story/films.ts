@@ -1,3 +1,5 @@
+import { ENTRANCES, ENTRANCE_IDS } from './entrances.ts';
+import type { Campaign } from '../sim/types.ts';
 import type { StageId } from '../sim/stages.ts';
 import { ACTS, actOf } from './acts.ts';
 import type { SceneId } from './scenes.ts';
@@ -18,6 +20,7 @@ export const FILMS = {
   homecoming: ['Earth', 'Twelve Metres of Ice', 'harbor'],
   launch: ['Earth', 'A Lamp in the Window', 'harbor'],
   dawn: ['Luna', 'The Dawn Cannon', 'moon'],
+  actTwo: ['Act opening', ENTRANCES.actTwo.act.title, 'jupiter'],
   firstJump: ['The loom', 'A Tacking Stitch', 'jupiter'],
   twoKnocks: ['Jupiter', 'Two Knocks', 'jupiter'],
   inTow: ['Jupiter', 'A Million Seats', 'jupiter'],
@@ -27,6 +30,7 @@ export const FILMS = {
   atGate: ['Nightforge', 'The Upper Gate', 'nightforge'],
   firstCut: ['Nightforge', 'Vane’s Lesson', 'nightforge'],
   forgeOut: ['Nightforge', 'Keep My Place', 'nightforge'],
+  actThree: ['Act opening', ENTRANCES.actThree.act.title, 'reef'],
   reefIn: ['The reef', 'The Long Watch', 'reef'],
   reefOut: ['The reef', 'Orders', 'reef'],
   glassIn: ['Glass', 'Another Sun', 'kharis'],
@@ -43,6 +47,13 @@ export const FILMS = {
   penelopeLog: ['Recovery', 'Nine Hours', 'penelope'],
   secretVault: ['Recovery', 'Leave a Light', 'vault'],
 } as const satisfies Record<FilmId, readonly [string, string, Exclude<StageId, 'orihime'>]>;
+
+/** Prior saves already earned these short films. Keep their stored
+ * screening history untouched, including the last actual selection. */
+export function unlockedReels(c: Pick<Campaign, 'done' | 'seen' | 'pendingAct'>) {
+  const legacy = ENTRANCE_IDS.filter(id => c.done.includes(ENTRANCES[id].from) && c.pendingAct !== id && !c.seen.includes(id));
+  return [...legacy, ...c.seen];
+}
 
 export const filmAct = (id: FilmId) => actOf(FILMS[id][2])!;
 

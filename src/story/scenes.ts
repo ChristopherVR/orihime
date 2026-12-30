@@ -1,4 +1,5 @@
 import { transmit } from './direction.ts';
+import { ENTRANCES } from './entrances.ts';
 import { firstLight } from './luna.ts';
 import { longWatch, orders } from './reef.ts';
 import { trainFilms } from './passage.ts';
@@ -11,6 +12,7 @@ export const CRATER_CUTS = { cockpit: 7.18, evade: 8.22, counterfire: 10.52, def
 
 /** Film sets a shot can use; each is built in client/three/stages.ts. */
 export type ShotArt =
+  | 'lunarEye' | 'earthset' | 'lastEmber' | 'beyondPluto'
   | 'eastLine' | 'schoolTrain' | 'platform' | 'listSignal' | 'homeSignal' | 'batteryLine' | 'colony'
   | 'breakaway' | 'redLine' | 'overdrive' | 'fireOrder' | 'blindFlight' | 'ashFall'
   | 'missedFold' | 'surge' | 'cutPower' | 'reliefBand' | 'blindStern' | 'tornDecks' | 'breakPort' | 'deadWatch' | 'lastOrders' | 'offWatch' | 'fourthStar' | 'kharisOrbit'
@@ -76,6 +78,7 @@ export interface Scene {
   shots: Shot[];
 }
 export type MusicId =
+  | 'earthset' | 'solitude'
   | 'redline' | 'express' | 'thirteen' | 'twoknocks' | 'screening' | 'million'
   | 'threeSeconds' | 'longwatch' | 'orders' | 'pluto' | 'upperGate' | 'bell' | 'rollcall' | 'afterglow'
   | 'overture' | 'transit' | 'northstar' | 'embers' | 'laststar' | 'vanguard' | 'dreadnought' | 'standfast' | 'lifeline' | 'breakout'
@@ -261,6 +264,13 @@ export const SCENES = {
     ],
   },
   dawn: firstLight,
+  actTwo: {
+    music: 'earthset', duration: ENTRANCES.actTwo.end, segue: 'home',
+    shots: [
+      { art: 'lunarEye', at: 0 },
+      { art: 'earthset', at: ENTRANCES.actTwo.cut },
+    ],
+  },
   /** Before the first course that needs the loom. The jump itself follows, and the crew fly it. */
   firstJump: {
     music: 'wonder',
@@ -322,6 +332,13 @@ export const SCENES = {
   atGate,
   firstCut: challenge,
   forgeOut: nightfall,
+  actThree: {
+    music: 'solitude', duration: ENTRANCES.actThree.end, segue: 'home',
+    shots: [
+      { art: 'lastEmber', at: 0 },
+      { art: 'beyondPluto', at: ENTRANCES.actThree.cut },
+    ],
+  },
   reefIn: longWatch,
   reefOut: orders,
   glassIn: {

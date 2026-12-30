@@ -38,8 +38,10 @@ test('Every film belongs to one of the three acts, including optional recoveries
   const groups = ACTS.map(a => REELS.filter(id => filmAct(id) === a));
   expect(groups.flat().sort()).toEqual([...REELS].sort());
   expect(ARCHIVE_ORDER).toEqual(groups.flat());
-  expect(ARCHIVE_ORDER.slice(11,14)).toEqual(['dawn','secretBox','firstJump']);
+  expect(ARCHIVE_ORDER.slice(11,15)).toEqual(['dawn','secretBox','actTwo','firstJump']);
   expect(groups[0]).toEqual(expect.arrayContaining(['saturn','dawn','secretBox']));
+  expect(groups[1]![0]).toBe('actTwo');
+  expect(groups[2]![0]).toBe('actThree');
   expect(groups[1]).toEqual(expect.arrayContaining(['firstJump','twoKnocks','forgeOut','secretPenelope','penelopeLog']));
   expect(groups[2]).toEqual(expect.arrayContaining(['reefIn','crossing','afterglow','secretVault']));
 });

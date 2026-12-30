@@ -5,7 +5,7 @@ import type { Scene } from './scenes.ts';
 
 // The actor, the metal strikes and the playable points switch keep
 // the same interval. A later, hesitant answer takes a little longer.
-export const SIGNAL={roof:37.79,ferry:.76,gap:RAIL.second/TICK_RATE,lead:.05} as const;
+export const SIGNAL={roof:37.79,ferry:.76,ember:3.82,gap:RAIL.second/TICK_RATE,lead:.05} as const;
 
 /** The list goes from Mars to the launch desk, then into Kaito's coat.
  * On Jupiter, Vane hears the same two strokes that meant "clear" on Mars. */

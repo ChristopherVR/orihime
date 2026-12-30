@@ -1,0 +1,66 @@
+/* Keep the title in the same area of the photographed frame at any
+   aspect ratio. Both landscapes leave the northern sky clear for it. */
+.act-title {
+  --frame: min(56.25vw, 100vh);
+  --metal: #f5be73;
+  --pearl: #fff1ce;
+  position: absolute;
+  width: max-content;
+  top: calc(50% - .217 * var(--frame));
+  left: 50%;
+  translate: -50% -50%;
+  text-align: center;
+  text-transform: uppercase;
+  white-space: nowrap;
+  font: 500 calc(.088 * var(--frame))/1.06 var(--wide);
+  color: var(--pearl);
+  pointer-events: none;
+  filter: drop-shadow(0 .026em .075em #020619e0);
+}
+.act-title[data-entrance=actThree] {
+  --metal: #98ccff;
+  --pearl: #d7edff;
+}
+.act-title h2 {
+  position: relative;
+  font: inherit;
+  white-space: nowrap;
+  letter-spacing: .065em;
+  padding: .05em 0 0 .065em;
+  background: linear-gradient(111deg, transparent calc(var(--glint) - 11%), #fff calc(var(--glint) - 2%),
+      #ffffee var(--glint), transparent calc(var(--glint) + 11%)),
+    linear-gradient(178deg, #fff 12%, var(--pearl) 54%, var(--metal) 84%, var(--pearl));
+  background-clip: text;
+  color: transparent;
+}
+.act-number {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 500 .336em/1.3 var(--wide);
+  letter-spacing: .38em;
+  color: var(--pearl);
+  text-shadow: 0 0 1em var(--metal);
+}
+.act-number span { padding-left: .38em; margin-inline: 1.12em; }
+.act-number i {
+  position: relative;
+  width: 6.85em;
+  height: max(1px,.036em);
+  transform-origin: right;
+  transform: scaleX(var(--reach));
+  background: linear-gradient(90deg,transparent,var(--metal) 90%, var(--pearl));
+}
+.act-number i:last-child { transform-origin: left; background: linear-gradient(270deg, transparent, var(--metal) 90%, var(--pearl)); }
+.act-number i::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 0;
+  width: .54em;
+  aspect-ratio: .76;
+  translate: 50% -50%;
+  clip-path: polygon(50% 0,62% 36%,100% 50%,62% 64%,50% 100%,38% 64%,0 50%,38% 36%);
+  background: var(--pearl);
+}
+.act-number i:last-child::after { left: 0; right: auto; translate: -50% -50%; }

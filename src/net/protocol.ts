@@ -1,3 +1,4 @@
+import { pendingEntrance } from '../story/entrances.ts';
 import { PLAN_IDS, FINISHES } from '../sim/plans.ts';
 import { JUMP } from '../sim/jump.ts';
 import { ORDER_IDS, SIGNALS, type Mission, type RecordBook } from '../sim/rescue.ts';
@@ -18,7 +19,7 @@ import {
 import type { Action } from '../sim/world.ts';
 
 /** Bump whenever message shapes or sim behaviour change: mismatched clients are turned away. */
-export const PROTOCOL = 18;
+export const PROTOCOL = 19;
 
 export type EnemyView = Omit<Enemy, 'mem'>;
 
@@ -136,6 +137,7 @@ export function cleanCampaign(raw: unknown): Campaign {
   const c = obj(raw);
   const ship = obj(c.ship);
   const done = picks(STAGE_IDS, c.done);
+  const pendingAct = pendingEntrance({done}, c.pendingAct);
   const records: RecordBook = {};
   const book = obj(c.records);
   for (const id of Object.keys(SIGNALS) as Mission[]) {
@@ -154,6 +156,7 @@ export function cleanCampaign(raw: unknown): Campaign {
     ...(done.includes(c.berth as StageId) && c.berth !== 'orihime' ? { berth: c.berth as StageId } : {}),
     found: picks(STAGE_IDS, c.found),
     seen: picks(SCENE_IDS, c.seen),
+    ...(pendingAct && { pendingAct }),
     ...(c.tug === true && { tug: true }),
     ...(c.convoy !== undefined && { convoy: int(c.convoy, 0, 3) }),
     ...(c.districts !== undefined && { districts: int(c.districts, 0, 4) }),

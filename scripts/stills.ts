@@ -12,6 +12,7 @@ import pkg from '../package.json' with { type: 'json' };
 // A master set can return after several cutaways. The optional start
 // disambiguates the last return without depending on a shot number.
 const takes: Record<FilmId, [art:string, fraction:number, start?:number]> = {
+  actTwo: ['earthset', .31], actThree: ['beyondPluto', .31],
   underRed: ['eastLine',.24], passengerList: ['platform',.721], twoKnocks: ['batteryLine',.44], inTow: ['colony',.48],
   saturn: ['saturnLine', .67], carrionCome: ['carrionFire', .49], rearguard: ['closeup', .45],
   alone: ['entry', .62], descent: ['marsDrop', .47], marsContact: ['cockpit', .5], message: ['closeup', .62],

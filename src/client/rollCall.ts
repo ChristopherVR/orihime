@@ -1,3 +1,4 @@
+import { ENTRANCES } from '../story/entrances.ts';
 import { ACTS, finale } from '../story/acts.ts';
 import { salute } from './salutes.ts';
 import { PaintedPortrait, warmCel } from './portraits.ts';
@@ -109,7 +110,9 @@ export class RollCall {
       const tuned=planRank(v.campaign,v.stage)===2;
       this.drawing.append(glyph('M3 8l9-5 9 5-9 5ZM3 12l9 5 9-5M3 16l9 5 9-5'),el('span','',tuned?'Workshop · Tuning unlocked':'Workshop · New plan'),el('b','',baseOf(plans.base).name));
     }
-    this.caption = STAGES[v.scene!.next ?? 'orihime'].title;
+    const opening = v.campaign.pendingAct;
+    this.caption = opening && v.scene!.queue.includes(opening)
+      ? ENTRANCES[opening].act.label : STAGES[v.scene!.next ?? 'orihime'].title;
     const finished = !s.chapter && ACTS.find(act => finale(act) === v.stage);
     const resultLabel = finished ? finished.label + ' complete'
       : v.stage === 'choir' ? v.sortie.choirSpared ? 'The Choir answered' : 'The Choir fell silent'

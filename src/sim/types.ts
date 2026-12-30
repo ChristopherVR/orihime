@@ -1,3 +1,4 @@
+import type { EntranceId } from '../story/entrances.ts';
 import type { Passage } from './passage.ts';
 import type { Stitch } from './jump.ts';
 import type { RecordBook, Sortie, Order } from './rescue.ts';
@@ -58,6 +59,8 @@ export interface Campaign {
   /** Secret stages whose entrance has been found. */
   found: StageId[];
   seen: SceneId[];
+  /** Cleared the previous finale but have not yet finished its act opening. */
+  pendingAct?: EntranceId;
   /** Kaito put the list on the wire at the ice docks. */
   tug?: boolean;
   /** Best shipment brought across Jupiter. One battery per intact crossing. */
@@ -302,6 +305,8 @@ export interface StageState {
 }
 
 export interface World extends StageState {
+  /** Standalone chapter play ends at the report. Never part of a save. */
+  standalone?: boolean;
   sortie: Sortie;
   tick: number;
   rng: number;

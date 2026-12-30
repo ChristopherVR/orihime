@@ -49,6 +49,10 @@ const knocks=(mark:number,level:number,pan:number):Sound[]=>[
   [mark+SIGNAL.gap-SIGNAL.lead,'reply_rap',level*.91,pan],
 ];
 const SOUNDS: Partial<Record<ShotArt, Sound[]>> = {
+  lunarEye: [[2.42, 'burn', .128, .19]],
+  earthset: [[.55, 'wake_line', .058, -.39], [2.29, 'kite_pass', .044, .37]],
+  lastEmber: [[.08, 'ejecta', .031, .21], ...knocks(SIGNAL.ember, .127, -.23)],
+  beyondPluto: [[.04, 'burn', .089, -.14]],
   eastLine:[[0,'wind_loop',.28],[7.32,'enemy_bolt',.22,.47],[7.77,'rock_break',.29,-.32],[23.91,'hull',.27],
     [32.29,'wind_loop',.164,.14],...knocks(SIGNAL.roof,.68,.08)],
   schoolTrain:[[0,'hull',.43,-.18],[.3,'burn',.41,.48]],

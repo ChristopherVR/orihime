@@ -1,3 +1,4 @@
+import { ENTRANCES, entranceAfter, pendingEntrance } from '../story/entrances.ts';
 import { VOYAGE_END } from '../story/acts.ts';
 import { BLUE_SIGNAL, RED_SIGNAL, isPassage, newPassage, stepPassage } from './passage.ts';
 import { asksToSpeak, gathered, yieldedVane } from './parley.ts';
@@ -218,6 +219,7 @@ function stepScene(w: World): void {
     }
   } else if (!everyone && s.t < (s.stitch ? JUMP.end : s.id === 'rollCall' ? ORDER_TICKS : sceneLimit(s.id))) return;
   if (s.id === 'rollCall') w.campaign.order = winningOrder(w);
+  if (s.id === w.campaign.pendingAct) delete w.campaign.pendingAct;
   if (s.stitch) w.sewn = stitchScore(s.stitch);
   if (!w.campaign.seen.includes(s.id)) w.campaign.seen.push(s.id);
   w.scene = null;
@@ -240,8 +242,16 @@ export function createWorld(seed: number, campaign: Campaign): World {
     scene: null, complete: false, wipe: 0, sewn: 0, said: [], introduced: 0, bags: new Map(), dirty: new Set(), events: [],
   };
   const on = onward(w.campaign);
-  if (on === 'orihime') loadStage(w, on);
-  else playScenes(w, [STAGES[on].opening, STAGES[on].intro], on);
+  if (on === 'orihime') {
+    loadStage(w, on);
+    const intro = pendingEntrance(campaign, campaign.pendingAct);
+    if (intro) {
+      // An autosave can catch the previous act's final shot before the
+      // report. Let the crew finish that film without paying them twice.
+      const closing = STAGES[ENTRANCES[intro].from].outro;
+      playScenes(w, [closing && !campaign.seen.includes(closing) ? closing : undefined, intro], on);
+    }
+  } else playScenes(w, [STAGES[on].opening, STAGES[on].intro], on);
   return w;
 }
 
@@ -978,7 +988,14 @@ function stepExits(w: World, env: Env, speak: boolean): void {
     const last = w.stage === VOYAGE_END;
     const next = onward(c);
     const ending = w.stage === 'choir' && w.sortie.choirSpared === false ? 'choirLost' : stage.outro;
-    return playScenes(w, [ending, last ? 'crossing' : undefined, last && first ? 'afterglow' : undefined, 'rollCall', next === 'orihime' ? undefined : STAGES[next].intro], next);
+    const intro = first && !w.standalone ? pendingEntrance(c, entranceAfter(w.stage)) : undefined;
+    if (intro) c.pendingAct = intro;
+    // Leave the last line of the outgoing act intact. Vote on the order,
+    // then raise the curtain on the next act before returning control.
+    return playScenes(w, [
+      ending, last ? 'crossing' : undefined, last && first ? 'afterglow' : undefined,
+      'rollCall', intro, next === 'orihime' ? undefined : STAGES[next].intro,
+    ], next);
   }
 }
 

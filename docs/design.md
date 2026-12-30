@@ -17,6 +17,8 @@ A voyage follows one continuous route. The menu uses the last act ending cleared
 
 New voyage and Continue voyage show the same illustrated route beside officer and difficulty selection. Starting or resuming commits the choices. Each saved log keeps its own officer, callsign, difficulty and campaign progress. Levels and equipment remain shared by seat and officer. The film archive gathers unlocked scenes from all the logs on this browser.
 
+On the first clear of Luna and Nightforge in each voyage, the closing film plays in full before the crew votes on its next order. While the report is open, the game prepares the sets and music for the next act. Confirming the report rolls the opening before control returns to the ship. Repeat visits and the standalone duel leave the route unchanged.
+
 ### Act I · The First Stitch
 
 | Days left | Mission | How it is fought | Boss |
@@ -28,12 +30,16 @@ New voyage and Continue voyage show the same illustrated route beside officer an
 
 ### Act II · The Nightforge
 
+Earth fills the eye of the bow. The camera travels the length of Orihime, then cuts wide as two escorts take up formation. The sun breaks over Luna and the title comes in with the brass in *Earthset*.
+
 | Days left | Mission | How it is fought | Boss |
 | --- | --- | --- | --- |
 | 396 | Storm Anchor, Jupiter | Lure lightning into the dreadnought’s turrets | Dreadnought Carrion |
 | 383 | The Nightforge, Pluto | Stealth: sight cones, searchlights, silent kills | Commander Tessaly Vane |
 
 ### Act III · The Last Star
+
+Vane's two knocks answer from the broken ring at Pluto. Orihime crosses the gap alone. The view swings behind her as the strings rise in *Beyond Pluto* and a single cold light appears against the Milky Way.
 
 | Days left | Mission | How it is fought | Boss |
 | --- | --- | --- | --- |

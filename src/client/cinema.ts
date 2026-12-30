@@ -1,3 +1,5 @@
+import { ActTitle } from './actTitle.ts';
+import { isEntrance, type EntranceId } from '../story/entrances.ts';
 import { filmAct } from '../story/films.ts';
 import type { Player } from '../sim/types.ts';
 import { castOf } from '../story/cast.ts';
@@ -34,6 +36,7 @@ export class Cinema {
   private readonly tally = el('span');
   private readonly standby = el('div', 'standby', '', el('b', '', 'Waiting for crew'), this.tally);
   private logo = masthead();
+  private readonly entrance = new ActTitle();
   private readonly screen: Screen;
 
   private active:FilmPlan|null=null;
@@ -70,7 +73,7 @@ export class Cinema {
     this.screen = screen;
     this.sub.append(this.who, this.words);
     this.standby.setAttribute('role', 'status');
-    this.root.append(this.logo, this.caption, this.sub, this.standby);
+    this.root.append(this.logo, this.entrance.root, this.caption, this.sub, this.standby);
     this.root.hidden = true;
     host.append(this.root);
   }
@@ -90,6 +93,22 @@ export class Cinema {
     return this.id && this.scene?.duration ? this.scene.music : null;
   }
 
+  private reserve(id: SceneId, records?: RecordBook, districts=0): FilmPlan {
+    let plan = this.upcoming.get(id);
+    if (!plan) {
+      plan = new FilmPlan(this.screen, id, undefined, records, districts);
+      this.upcoming.set(id, plan);
+      void prepareFilm(plan.cues, plan.effects, null);
+    }
+    return plan;
+  }
+
+  /** One setup step per report frame. The report draws over the rehearsal. */
+  prepareEntrance(id: EntranceId) {
+    const plan = this.reserve(id);
+    if (!plan.ready) plan.buildNext();
+  }
+
   play(id: SceneId, pilot?: Pick<Player, 'hero' | 'slot'>, mode: Screening = 'replay', records?: RecordBook, districts=0): void {
     this.clock?.stop();
     this.active?.dispose();
@@ -100,7 +119,8 @@ export class Cinema {
     }
     const reserved=this.upcoming.get(id);
     this.upcoming.delete(id);
-    const reuse=reserved && mode!=='replay' && !pilot && reserved.districts===districts;
+    // The departure exteriors have no pilot or branching rescue shots.
+    const reuse=reserved && mode!=='replay' && (isEntrance(id) || (!pilot && reserved.districts===districts));
     if(!reuse)reserved?.dispose();
     this.active=reuse?reserved:new FilmPlan(this.screen,id,pilot,records,districts);
     this.clock=null;
@@ -111,19 +131,14 @@ export class Cinema {
     // Stage the three parts of the confrontation together. A player
     // who skips the opening can still use any work already completed.
     if(mode!=='replay' && (id==='atGate'||id==='firstCut')){
-      const reserve=(key:SceneId)=>{
-        if(this.upcoming.has(key))return;
-        const plan=new FilmPlan(this.screen,key,undefined,records,districts);
-        this.upcoming.set(key,plan);
-        void prepareFilm(plan.cues,plan.effects,null);
-      };
-      if(id==='atGate')reserve('firstCut');
-      reserve('forgeOut');
+      if(id==='atGate')this.reserve('firstCut',records,districts);
+      this.reserve('forgeOut',records,districts);
     }
     this.root.classList.toggle('afterglow', id==='afterglow');
     [this.dark, this.began] = [0, performance.now()];
     this.caption.hidden = this.logo.hidden = true;
     this.standby.hidden = true;
+    this.entrance.load(id);
     this.deck.load(id, mode, this.total);
     this.heldSize = '';
     this.root.classList.remove('strip');
@@ -131,8 +146,8 @@ export class Cinema {
     this.root.hidden = false;
   }
 
-  stop(keepCourt=false): void {
-    if(!keepCourt){
+  stop(keepUpcoming=false): void {
+    if(!keepUpcoming){
       for(const roll of this.upcoming.values())roll.dispose();
       this.upcoming.clear();
     }
@@ -203,6 +218,7 @@ export class Cinema {
   }
   private finish(): void {
     this.voted = true;
+    this.entrance.root.hidden = true;
     this.silence();
     this.onDone(this.id!);
   }
@@ -343,7 +359,8 @@ export class Cinema {
     const last = this.views[n + 1]?.from ?? this.total;
     const fadeIn = edge(opens, n === 0), fadeOut = edge(shuts, n === this.views.length - 1);
     const black = 1 - Math.max(0, Math.min(1, fadeIn ? (t - v.from) / fadeIn : 1, fadeOut ? (last - t) / fadeOut : 1));
-    set.dress(this.screen, st, black, calm);
+    this.entrance.frame(t);
+    set.dress(this.screen, st, Math.max(black,this.entrance.fade(t)), calm);
     set.render(this.screen,t,st);
   }
 }

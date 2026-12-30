@@ -35,7 +35,7 @@ import { STAGES, type TrackId } from '../sim/stages.ts';
 import { Btn, DT } from '../sim/types.ts';
 import { FEATURES, LOCKED, isUnlocked, talkFor, type Feature } from '../sim/errands.ts';
 import { atStation, foresee, newCampaign, stepWorld } from '../sim/world.ts';
-import type { SceneId } from '../story/scenes.ts';
+import { sceneOf, type SceneId } from '../story/scenes.ts';
 import type { FilmId } from '../story/films.ts';
 import { nightforgeStills, type NightforgeStill } from '../story/replay.ts';
 import { bed, listenToChoir, music, playEvent, hushWhileAway, preload, startAudio, sfx, toggleMute, turntable } from './audio.ts';
@@ -453,9 +453,11 @@ function frame(now: number): void {
   const pids = s.locals.map((l) => l.pid);
 
   const scene = view.scene?.id ?? null;
+  const opening = scene === 'rollCall' ? view.campaign.pendingAct : undefined;
   if(!s.trial&&view.stage==='nightforge'&&(view.done&7))prepareCourt();
   if (scene !== (report.playing ? 'rollCall' : jump.playing ? 'jump' : passage.playing ?? cinema.playing)) {
-    cinema.stop(view.stage==='nightforge'&&(!scene||scene==='firstCut'||scene==='forgeOut'));
+    const court = view.stage==='nightforge' && (!scene || scene==='firstCut' || scene==='forgeOut');
+    cinema.stop(court || scene === view.campaign.pendingAct);
     jump.stop();
     passage.stop();
     report.stop();
@@ -470,6 +472,7 @@ function frame(now: number): void {
     } else if (scene === 'jump') jump.play(view.scene!.next ?? view.stage, view.campaign, view.scene!.t);
     else if (scene && isPassage(scene)) passage.play(view.scene!.passage!, s);
     else if (scene) cinema.play(scene, view.players.find(p => p.craft === 'strider' && p.room === view.active && p.hp > 0), s.online ? 'online' : 'voyage', view.campaign.records, view.sortie.bank===-1?reliefCells(view.campaign):0);
+    if (scene === view.campaign.pendingAct) persist(); // Save the order before the first frame.
     if (scene) prepare(view, pids);
     hud.show(!scene);
     cutins.hide();
@@ -496,7 +499,9 @@ function frame(now: number): void {
   else if (inClub) music(null,turntable.id);
   else if (!cinema.score) {
     const next=!scene&&view.stage==='nightforge'&&!s.trial&&(view.active===3||view.complete);
-    music(song, next?'bell':!scene && song === STAGES[view.stage].music ? STAGES[view.stage].fight : null);
+    const soon = opening ? sceneOf(opening).music : next ? 'bell'
+      : !scene && song === STAGES[view.stage].music ? STAGES[view.stage].fight : null;
+    music(song, soon);
   }
   const space = STAGES[view.stage].mode === 'space';
   const outside = ['ice', 'mars', 'glass'].includes(STAGES[view.stage].theme);
@@ -527,6 +532,7 @@ function frame(now: number): void {
   thumbs.show(!!thumb && !simulator?.covered && !scene && !panels.isOpen && !talk.isOpen);
   if (scene) backstage();
   if (report.playing) {
+    if (opening) cinema.prepareEntrance(opening);
     report.update(dt,view,s);
   } else if (jump.playing) {
     jump.update(dt, view.scene!, view.players.length);

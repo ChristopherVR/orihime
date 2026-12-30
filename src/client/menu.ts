@@ -3,7 +3,7 @@ import { chapterMenu } from './chapterMenu.ts';
 import type { ChapterChoice, ChapterStart } from './chapter.ts';
 import { ACTS, currentAct } from '../story/acts.ts';
 import { voyageSetup, type Departure, type Setup } from './voyage.ts';
-import type { FilmId } from '../story/films.ts';
+import { unlockedReels, type FilmId } from '../story/films.ts';
 import { COURSES } from '../sim/drills.ts';
 import { Academy, type Entry } from './academy.ts';
 import { Archive } from './archive.ts';
@@ -287,7 +287,7 @@ export class Menu {
         sfx('ui_ok',.8);
         this.start({ online:false, training });
       })).root],
-      archive: () => [(this.archive = new Archive(list.toReversed().flatMap(v => v.campaign.seen), this.replay, () => this.back(),film=>{
+      archive: () => [(this.archive = new Archive(list.toReversed().flatMap(v => unlockedReels(v.campaign)), this.replay, () => this.back(),film=>{
         this.returnFilm=film;
         this.choice.hero=this.hero;
         this.go('chapter');

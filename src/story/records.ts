@@ -34,6 +34,8 @@ export const RECORDS: Recording[] = [
   {id:'drydock', title:'Twelve Metres of Ice', genre:'Orchestra', sleeve:'films/homecoming', seconds:52},
   {id:'icebreak', title:'A Lamp in the Window', genre:'Orchestra', sleeve:'films/launch', seconds:41},
   {id:'theme', title:'The Voyage of the Orihime', genre:'Orchestra', sleeve:'orihime', seconds:73},
+  {id:'earthset', title:'Earthset', genre:'Orchestra', sleeve:'films/actTwo', seconds:19},
+  {id:'solitude', title:'Beyond Pluto', genre:'Orchestra', sleeve:'films/actThree', seconds:21},
   {id:'pluto', title:'In Pluto’s Shadow', genre:'Orchestra', sleeve:'films/forgeIn', seconds:42},
   {id:'upperGate', title:'Two Knocks at the Upper Gate', genre:'Orchestra', sleeve:'films/atGate', seconds:46},
   {id:'bell', title:'Keep My Place', genre:'Orchestra', sleeve:'films/forgeOut', seconds:350},

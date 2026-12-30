@@ -1,3 +1,4 @@
+import { ENTRANCES, isEntrance } from '../story/entrances.ts';
 import { FILMS, filmTime, type FilmId } from '../story/films.ts';
 import { programme, type NightforgeStill } from '../story/replay.ts';
 import { ShotStrip } from './shotStrip.ts';
@@ -57,6 +58,7 @@ export class FilmDeck {
   private last = '';
   private padMode = false;
   private active = false;
+  private opening = false;
   /** A seek may be sampled for picture while dragging. Once released, seek the mix just once. */
   private requested: number | null = null;
 
@@ -115,13 +117,18 @@ export class FilmDeck {
         this.trail.append(mark);
       }
     }
-    this.title.textContent = this.label.textContent = FILMS[id as FilmId]?.[1] ?? '';
+    const opening = isEntrance(id);
+    this.opening = opening;
+    // Let the score introduce the name, even if loading takes a while.
+    this.title.textContent = this.label.textContent = opening
+      ? ENTRANCES[id].departure
+      : FILMS[id as FilmId]?.[1] ?? '';
     this.duration.textContent = filmTime(Math.ceil(total));
     this.progress.value = 0;
     this.count.textContent = '';
     this.pause.hidden = mode === 'online';
     this.bar.hidden = false;
-    this.loading.classList.toggle('handoff',!this.replay && (id==='firstCut'||id==='forgeOut'));
+    this.loading.classList.toggle('handoff',this.opening || (!this.replay && (id==='firstCut'||id==='forgeOut')));
     this.loading.hidden = false;
     this.padMode = !!pads().length;
     this.buttons();
@@ -131,7 +138,8 @@ export class FilmDeck {
     this.active = true;
     this.loading.hidden = true;
     this.root.classList.remove('dark','skippable');
-    this.wake(4200);
+    if (this.opening) this.until = 0;
+    else this.wake(4200);
   }
   close(): void {
     this.active = this.dragging = this.resume = false;

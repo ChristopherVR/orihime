@@ -18,6 +18,7 @@ import type { CastId } from '../../story/cast.ts';
 import type { Player } from '../../sim/types.ts';
 import type { RecordBook } from '../../sim/rescue.ts';
 import { sounding } from './soundings.ts';
+import { departures } from './entrances.ts';
 import { ending } from './afterglow.ts';
 import type { ShotArt } from '../../story/scenes.ts';
 import type { Mouth } from '../visemes.ts';
@@ -553,6 +554,7 @@ type Build = (s: FilmSet, on: CastId | undefined, pilot?: Pick<Player, 'hero' | 
 export const SETS: Record<ShotArt, Build> = {
   eastLine, schoolTrain, platform, listSignal, homeSignal, batteryLine, colony,
   ...ending,
+  ...departures,
   ...firstLight,
   ...solar,
   pursuit: rendezvous.pursuit,

@@ -28,6 +28,8 @@ export interface CraftState {
   limp: boolean;
   /** 0..1 how fast the loom is turning, for a jump. */
   loom?: number;
+  /** Override the accumulated angle for film shots that can be scrubbed. */
+  loomAngle?: number;
   /** Independent supply to the starboard auxiliary nozzle. */
   thirdDrive?: number;
   /** Gun elevation, radians. */
@@ -287,7 +289,7 @@ export function orihime(): Craft3 {
       main.set(s.limp ? 0 : 0.3 + s.thrust * 0.8, t);
       small.forEach((p,i) => p.set(s.limp ? 0 : (0.25 + s.thrust * 0.8)*(i===0?s.thirdDrive??1:1), t));
       // The rings gather speed, so their angle is added up rather than worked out from the clock.
-      turned += Math.min(0.2, Math.max(0, t - was)) * (s.limp ? 0 : 0.22 + s.power * 2 + loom * 9);
+      turned = s.loomAngle ?? turned + Math.min(0.2, Math.max(0, t - was)) * (s.limp ? 0 : 0.22 + s.power * 2 + loom * 9);
       was = t;
       rings[0]!.rotation.x = turned;
       rings[1]!.rotation.x = -turned * 1.6;

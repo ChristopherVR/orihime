@@ -94,12 +94,22 @@ const state = (p: Page) => p.evaluate(() => {
   return v && { tick: v.tick, stage: v.stage, scene: v.scene?.id, active: v.active, players: v.players.map((q: any) => ({ x: Math.round(q.x), y: Math.round(q.y), hp: Math.round(q.hp), state: q.state, craft: q.craft })) };
 });
 const inScene = (p: Page, yes: boolean) => p.waitForFunction((y) => !!(window as any).orihime.view() && !!(window as any).orihime.view().scene === y, yes);
+/** Older campaign saves can have interactive rescues between two films.
+ * Only the explicit crew handover can advance those scenes. */
+async function nextScene(p: Page) {
+  const menu = p.locator('.passage-menu');
+  if (!await menu.isVisible()) return p.keyboard.press('Enter');
+  await menu.click();
+  await p.getByRole('button', { name: 'Hand over to crew' }).click();
+  await p.getByRole('button', { name: 'Confirm handover' }).click();
+}
 const skip = async (p: Page) => {
   await inScene(p, true);
   // Scenes can follow one another.
-  while (await p.evaluate(() => !!(window as any).orihime.view()?.scene)) {
+  for (let attempt = 0; await p.evaluate(() => !!(window as any).orihime.view()?.scene); attempt++) {
+    if (attempt === 60) throw new Error('Still in a scene: ' + JSON.stringify(await state(p)));
     await p.waitForTimeout(600);
-    await p.keyboard.press('Enter');
+    await nextScene(p);
     await p.waitForTimeout(250);
   }
 };
@@ -997,13 +1007,6 @@ async function voyage(route = [...FIRST, ...SECOND]): Promise<void> {
   }
   await a.keyboard.press('NumpadEnter');
   await a.waitForFunction(() => (window as any).orihime.view()?.players.length === 2);
-  const nextScene = async () => {
-    const menu = a.locator('.passage-menu');
-    if (!await menu.isVisible()) return a.keyboard.press('Enter');
-    await menu.click();
-    await a.getByRole('button', { name: 'Hand over to crew' }).click();
-    await a.getByRole('button', { name: 'Confirm handover' }).click();
-  };
   for (const id of route) {
     if (!CHAIN.includes(id)) {
       if (!(await a.evaluate(() => (window as any).orihime.view().campaign.told.maro1 !== undefined))) (await meet(a, 'maro'), await hear(a));
@@ -1016,7 +1019,7 @@ async function voyage(route = [...FIRST, ...SECOND]): Promise<void> {
       }, id);
     }
     const there = () => a.waitForFunction((s) => (window as any).orihime.view()?.stage === s && !(window as any).orihime.view().scene, id, { timeout: 800 }).then(() => true, () => false);
-    for (let i = 0; i < 20 && !(await there()); i++) await nextScene();
+    for (let i = 0; i < 20 && !(await there()); i++) await nextScene(a);
     const done = await a.evaluate(async (want) => {
       const { STAGES } = await import('/src/sim/stages.ts' as string);
       const { damageEnemy } = await import('/src/sim/combat.ts' as string);
@@ -1064,7 +1067,8 @@ async function voyage(route = [...FIRST, ...SECOND]): Promise<void> {
       await a.keyboard.press('e');
     }
     const finale = id === 'moon' ? 'I' : id === 'nightforge' ? 'II' : id === 'gate' ? 'III' : '';
-    let result = '';
+    const opening = id === 'moon' ? 'actTwo' : id === 'nightforge' ? 'actThree' : null;
+    let result = '', rolled = false;
     const next = CHAIN[CHAIN.indexOf(id) + 1] ?? 'orihime';
     const home = () => a.waitForFunction((to) => (window as any).orihime.view()?.stage === to && !(window as any).orihime.view().scene, CHAIN.includes(id) ? next : 'orihime', { timeout: 800 }).then(() => true, () => false);
     let back = false;
@@ -1073,9 +1077,22 @@ async function voyage(route = [...FIRST, ...SECOND]): Promise<void> {
         result = await a.locator('.roll-call .logline').textContent() ?? '';
         await shot(a, '40-act-'+finale);
       }
-      await nextScene();
+      if (opening && result && !rolled && await a.evaluate(film => (window as any).orihime.cinema.playing === film, opening)) {
+        rolled = true;
+        // Let both pilots see the departure before taking their skip.
+        await a.waitForFunction(film => {
+          const {cinema,view} = (window as any).orihime;
+          return cinema.t > 1 && view().campaign.pendingAct === film && !view().scene.ready.length;
+        }, opening, {timeout:12000});
+        await shot(a, '40-'+opening+'-departure');
+      }
+      await nextScene(a);
     }
     if (finale && !result.startsWith('Act '+finale+' complete')) errors.push(id+' missing act result: '+result);
+    if (opening && (!rolled || !(await a.evaluate(film => {
+      const {campaign} = (window as any).orihime.view();
+      return !campaign.pendingAct && campaign.seen.includes(film);
+    },opening)))) errors.push(id+' missed its act opening or left it pending');
     if (!back) errors.push(`${id} did not lead on: ${JSON.stringify(await state(a))}`);
     console.log('voyage', id, JSON.stringify(done));
   }

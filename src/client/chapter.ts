@@ -23,6 +23,7 @@ export function chapterCampaign(difficulty:number):Campaign {
 /** Run before the first local snapshot. The court door is a genuine
  * checkpoint so a lost duel doesn't start back at the shuttle. */
 export function startChapter(w:World, point:ChapterStart) {
+  w.standalone=true;
   w.events=[];
   const st=STAGES.nightforge;
   if (point==='history') return playScenes(w,[...RED_SIGNAL,...BLUE_SIGNAL,st.intro],'nightforge');

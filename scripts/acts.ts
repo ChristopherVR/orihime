@@ -133,7 +133,7 @@ try {
   await btn('Film archive').click();
   assert.deepEqual(await page.locator('.reel-act b').allTextContents(),['Act I','Act II','Act III']);
   assert.deepEqual(await page.locator('.reel-entry').evaluateAll(rows=>rows.map(r=>r.getAttribute('data-film'))),
-    ['saturn','launch','secretBox','twoKnocks','forgeOut','secretPenelope','reefIn']);
+    ['saturn','launch','secretBox','actTwo','twoKnocks','forgeOut','secretPenelope','actThree','reefIn']);
   assert.equal(await page.locator('.reel-chapter span').first().textContent(),'Act III');
   await page.locator('[data-film="twoKnocks"]').click();
   assert.equal(await page.locator('.reel-chapter span').first().textContent(),'Act II');
