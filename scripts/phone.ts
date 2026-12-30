@@ -73,7 +73,7 @@ for (const f of readdirSync(join(out, 'assets'))) if (f.endsWith('.woff')) rmSyn
 
 const page = join(out, 'index.html');
 mkdirSync(join(out,'credits'),{recursive:true});
-for (const name of ['amd-fsr.txt','meshoptimizer.txt']) {
+for (const name of ['amd-fsr.txt','meshoptimizer.txt','three.txt','fonts.txt']) {
   copyFileSync(join(root,'public/credits',name),join(out,'credits',name));
 }
 for (const name of ['orihime.webmanifest', 'orihime-192.png', 'orihime-512.png', 'favicon.ico']) {

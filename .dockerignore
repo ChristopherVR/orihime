@@ -1,11 +1,25 @@
-.git
-.github
-.worktrees
-node_modules
-dist
-shots
-test
-tools
-docs
-*.log
-.env*
+# The Docker build needs the same public cast checks as a release.
+# Keep working copies, local sessions, credentials and raw art out of the context.
+**
+!index.html
+!package.json
+!pnpm-lock.yaml
+!tsconfig.json
+!vite.config.ts
+!src/
+!src/**
+!public/
+!public/**
+!scripts/pack.ts
+!scripts/cast.ts
+!tools/audio/roster.json
+!tools/audio/eleven.lock.json
+!tools/audio/local.lock.json
+!tools/audio/sound.lock.json
+!tools/audio/voices.lock.json
+!tools/audio/cast/*.ogg
+**/.env*
+**/*.key
+**/*.pem
+**/*.log
+**/.DS_Store

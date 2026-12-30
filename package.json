@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "node --experimental-strip-types scripts/dev-up.ts fg",
     "build": "vite build",
+    "build:pages": "node scripts/phone.ts && node scripts/check-pages.ts",
     "build:artifact": "vite build --mode artifact --base ./ --outDir dist-artifact",
     "start": "vite build && node --experimental-strip-types src/server/main.ts",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.sim.json",

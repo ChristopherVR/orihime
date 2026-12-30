@@ -4,6 +4,14 @@ dist-artifact/
 shots/
 *.log
 .env*
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
+*.blend[0-9]*
+.DS_Store
+Thumbs.db
 .worktrees/
 .claude/worktrees/
 tools/.cache/

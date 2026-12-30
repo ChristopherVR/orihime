@@ -1,0 +1,84 @@
+name: Check and publish Orihime
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: orihime-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  game:
+    name: Check the game and build Pages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install build tools
+        run: |
+          npm install --global pnpm@10.28.0
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          pnpm install --frozen-lockfile --ignore-scripts
+      - name: Check dependencies, types and tests
+        run: |
+          pnpm audit --audit-level high
+          pnpm check
+      - name: Build and inspect the static edition
+        run: pnpm build:pages
+      - name: Upload only the game
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && !github.event.repository.private
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: dist/phone
+          retention-days: 1
+
+  server:
+    name: Check the live server container
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and start an isolated co-op server
+        run: |
+          docker compose config --quiet
+          docker build --tag orihime:check .
+          docker run --detach --name orihime --read-only --cap-drop ALL \
+            --security-opt no-new-privileges --publish 127.0.0.1:8787:8787 \
+            --env PUBLIC_ORIGIN=https://play.example.org orihime:check
+          trap 'docker logs orihime && docker stop orihime' EXIT
+          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8787/healthz | grep -Fx ok
+          curl -fsSI http://127.0.0.1:8787/ | grep -iq '^content-security-policy:'
+          docker exec orihime sh -c 'test "$(id -u)" != 0 && test ! -e /app/tools && test ! -e /app/src/client'
+
+  deploy:
+    name: Publish to GitHub Pages
+    needs: [game, server]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && !github.event.repository.private
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

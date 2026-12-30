@@ -5,11 +5,15 @@ services:
   game:
     build: .
     restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     environment:
+      PUBLIC_ORIGIN: https://${DOMAIN:-localhost}
       MAX_ROOMS: ${MAX_ROOMS:-20}
 
   web:
-    image: caddy:2
+    image: caddy:2@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
     restart: unless-stopped
     command: caddy reverse-proxy --from ${DOMAIN:-localhost} --to game:8787
     ports:
