@@ -1,63 +1,42 @@
-# Hosting
+# Hosting Orihime
 
-One Node process serves the page, the audio and the live games from one port. It keeps parties in memory and saves nothing, so there is no database and no disk to back up.
+[Play in your browser](https://christophervr.github.io/orihime/) · [Player guide](guide.md) · [Security](../SECURITY.md)
 
-## What a host must offer
+## GitHub Pages
 
-- WebSockets that may stay open for hours.
-- **Exactly one instance.** Parties live in that process: a second copy would answer "No room called ..." to half the guests. Turn autoscaling off.
-- HTTPS. The game then uses `wss://` by itself, and some browsers only allow gamepads on secure pages.
-- A region near the players.
+The [Pages workflow](../.github/workflows/pages.yml) publishes solo and same-screen co-op. The browser runs the simulation and saves progress locally. The site serves static files and needs no accounts or studio API keys.
 
-A deploy or restart ends every game in progress. Progress is saved in each player's browser.
+A push to the public `main` branch builds and tests the game and the co-op container. To redeploy a revision already on `main`, choose **Actions → Check and publish Orihime → Run workflow**. Pull requests run checks only. Deployment uses GitHub Actions as the Pages source, with no extra branch.
 
-The game server sets `Content-Disposition: inline` for audio. If you serve the assets separately, keep that header on the Ogg tracks and the phone build’s MP3 packs. Some desktop download managers intercept music requests and return an empty response. Preserve the `?v=` query in your cache key so a replacement score stays in sync with its film.
+Run `pnpm build:pages` with Node.js 24, pnpm 10.28.0 and FFmpeg to build the same edition locally. Serve `dist/phone/` from a static HTTP server. The folder includes desktop controls, touch controls, the 3D renderer and MP3 packs. In CI, `revision.txt` identifies the deployed commit. The game fetches audio on demand.
 
-## Settings
+For a fork, set **Settings → Pages → Source** to **GitHub Actions** and use the fork’s Pages URL. Check the [Pages usage limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) before promoting a large launch.
 
-| Variable | Default | |
-| --- | --- | --- |
-| `PORT` | 8787 | The port to listen on. Most hosts set it themselves. |
-| `MAX_ROOMS` | 200 (20 in `compose.yaml`) | Parties at once. Further hosts are told the server is full. |
+## Online co-op
 
-`GET /healthz` answers `ok` while the server is up.
+Each party lives in the memory of a single Node process. Run one instance per address and allow long-lived WebSocket connections at `/ws`. Everyone must open the same server URL. Players choose **Online co-op**, then host or join by code. Keep invitations within the group.
 
-## On a host that runs containers
+For a trusted LAN, `pnpm start` builds the game and serves it on port 8787. Use HTTPS and a secure WebSocket for internet play. Deploying or restarting the server ends active games. Progress stays in each player’s browser.
 
-Point it at the repository; it builds the `Dockerfile`. Set the health check path to `/healthz`, the instance count to 1 and `MAX_ROOMS` to 20.
+### Docker and HTTPS
 
-## On your own server
-
-With Docker installed, ports 80 and 443 open, and a domain pointing at the machine:
+Point a domain at a server with Docker Compose and allow inbound TCP ports 80 and 443. Replace the example domain with yours.
 
 ```sh
-DOMAIN=play.example.com docker compose up -d --build
+DOMAIN=play.example.org docker compose up -d --build
 ```
 
-Caddy fetches and renews the certificate. Run the same command again to update. Leave `DOMAIN` out to try it at https://localhost, where the browser will warn about the certificate.
+Caddy obtains and renews the certificate. The [Compose configuration](../compose.yaml) keeps the game port inside the Docker network and pins the public origin. The Node container runs as an unprivileged user with a read-only filesystem. Run the command again to update when the crew has finished playing.
 
-## What a party costs to run
+### Other hosts
 
-Measured in December 2026 with four players fighting on Mars, on one cloud machine that also ran the simulated players:
+Build the [Dockerfile](../Dockerfile), set the public origin and route requests to the game port. Preserve WebSocket upgrades and set a health check for `GET /healthz`. It returns `ok`. Use an edge service with per-client connection limits before opening a server to untrusted traffic.
 
-| Parties of four | CPU (100% = one core) | Memory |
+| Setting | Default | Purpose |
 | --- | --- | --- |
-| 1 | 11% | 106 MB |
-| 10 | 59% | 143 MB |
-| 25 | 121% | 231 MB |
-| 50 | 139%, and updates arrive late | 320 MB |
+| `PORT` | `8787` | HTTP and WebSocket listener |
+| `BIND_ADDRESS` | All interfaces | Set to `127.0.0.1` when a local proxy handles all incoming traffic. The development launcher uses localhost. |
+| `PUBLIC_ORIGIN` | Match the browser origin to the HTTP host | Set to the exact external HTTPS origin, such as `https://play.example.org`. Include a nonstandard port when needed. |
+| `MAX_ROOMS` | `200` directly, `20` in Compose | Concurrent parties, from 1 to 1,000. Start small and measure CPU and bandwidth during a four-player fight. |
 
-Each player receives about 120 MB an hour, so a party of four uses about 0.5 GB an hour. A first visit downloads up to 23 MB more, mostly music.
-
-## Hosts compared
-
-Prices looked up on 24 December 2026, before tax. Check them before signing up.
-
-| Host | Monthly | Traffic out | Notes |
-| --- | --- | --- | --- |
-| [Railway](https://railway.com/pricing) Hobby | $5, which includes $5 of use | $0.05/GB | WebSockets [stay open indefinitely](https://docs.railway.com/networking/public-networking/specs-and-limits). Beyond the $5: about $20 per core and $10 per GB of memory a month, by the second. |
-| [Render](https://render.com/pricing) | $7 (under one core, 512 MB) | 5 GB free, then $0.15/GB | [No time limit](https://render.com/docs/websocket) on WebSockets. |
-| [Fly.io](https://docs.fly.io/about/pricing) | $3.69 (shared core, 512 MB) | $0.02/GB in Europe and North America, $0.12/GB in Africa and India | Shared cores are [held to 6.25%](https://docs.fly.io/machines/cpu-performance) once a burst allowance runs out, less than one busy party needs. A full core is $33. |
-| [Hetzner](https://www.hetzner.com/cloud/cost-optimized/) CX23 | €5.99 (2 shared cores, 4 GB) | 20 TB included | You look after the server yourself. Marked as unavailable to order when checked. |
-
-**Recommended: Railway Hobby.** It is the least work, bills by use and has no limit on connection time. An idle server uses roughly $1 to $2 of the included $5, and a party-hour about 3 cents, nearly all of it traffic, so $5 covers something like 100 party-hours a month. These are estimates from the measurements above, not a bill. Set a usage limit there before sharing the link widely. If the game gets busy, a server with traffic included, such as Hetzner's, becomes much cheaper; the same container runs there.
+When serving audio separately, keep `Content-Disposition: inline` and include the `?v=` query in your cache key. That lets a new recording replace an older cut of the same track. See the [GitHub Pages workflow documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages) for deployment permissions and environment settings.

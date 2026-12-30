@@ -2,7 +2,11 @@
 
 Co-op action RPG in the browser. Space-opera anime look in 2.5D (Three.js, cel-shaded), soulslike bosses, 1-4 players online and/or on one screen. Design and mission list: `docs/design.md`. The cartoon game *Silk* started from the same code but is a separate game in its own repo (`ChristopherVR/silk`); do not mix the two.
 
+See [development and release checks](docs/development.md) and [security](SECURITY.md) before publishing.
+
 ## Commands
+
+- `pnpm build:pages` builds the portable edition and verifies the files eligible for deployment.
 
 - `pnpm dev:up`: start the review build in the background at the `webPort` in `package.json` (does nothing if already up). The user reviews there and wants it always running, so check it is up when starting work and still loads after changes. Log: `dev.log`. Stop: `pnpm dev:down`.
 - `pnpm check`: typecheck and tests.
@@ -53,7 +57,7 @@ Node runs the TypeScript directly, so imports need `.ts` extensions and syntax m
 
 - The server decides everything. Couch play is the same `Room` running inside the tab; do not add an offline-only path.
 - `stepPlayer` may only touch the player it is given, because the client runs the same function to predict. Anything affecting others goes in `world.ts` or `combat.ts`.
-- Menus only send an `Action`; `act()` in `world.ts` decides.
+- Menus send an `Action`. `Room` checks ownership and host permissions before `act()` in `world.ts` applies the game rules.
 - Tuning numbers live in `data.ts`, `items.ts` and `difficulty.ts`; boss moves in `enemies/bosses.ts`. Units are ticks and world units.
 - Keys live in `client/bindings.ts`. Text that names one uses `keyFor` or `withKeys`, never a letter.
 - Anything from a socket or a save goes through the cleaners in `src/net/protocol.ts`. Player names reach the DOM through `textContent` only.
