@@ -89,10 +89,12 @@ export default defineConfig(({ command, mode }) => ({
           // the rehearsal, keeping menus and player input in the game.
           { name: 'stages', minShareCount: 2, test: /[\\/]src[\\/]client[\\/]three[\\/]/ },
         ] },
-        ...(mode === 'artifact' || mode === 'phone' ? {
+        // Keep Vite's content hashes on Pages. Different paintings share a
+        // basename, and runtime, styles and images must update together.
+        ...(mode === 'artifact' ? {
           entryFileNames: 'assets/game.js',
           chunkFileNames: 'assets/[name].js',
-          assetFileNames: mode === 'artifact' ? 'assets/game[extname]' : 'assets/[name][extname]',
+          assetFileNames: 'assets/game[extname]',
         } : {}),
       },
     },

@@ -5,14 +5,17 @@ import { join } from 'node:path';
 
 const output = join(import.meta.dirname, '../dist/phone');
 const rootFiles = new Set(['index.html', 'orihime.webmanifest', 'orihime-192.png', 'orihime-512.png', 'favicon.ico']);
-const media = /^assets\/[\w-]+\.(?:glb\.gz|png|svg|webp|woff2)$/;
-const bundles = /^assets\/(?:game|actors|voyage|stages|rehearse|three)\.js$/;
+const media = /^assets\/[\w-]+-[\w-]{8}\.(?:png|svg|webp|woff2)$/;
+const model = /^assets\/[\w-]+\.glb-[\w-]{8}\.gz$/;
+const bundles = /^assets\/(?:index|actors|voyage|stages|rehearse|three)-[\w-]{8}\.js$/;
+const styles = /^assets\/index-[\w-]{8}\.css$/;
 const tracks = /^audio\/[\w-]+\.mp3$/;
 const notices = /^credits\/(?:amd-fsr|meshoptimizer|three|fonts)\.txt$/;
 
 export function publicFile(file: string): boolean {
-  return rootFiles.has(file) || media.test(file) || bundles.test(file) || tracks.test(file) || notices.test(file)
-    || file === 'assets/index.css' || file === 'audio/index.json' || file === 'revision.txt';
+  return rootFiles.has(file) || media.test(file) || model.test(file) || bundles.test(file)
+    || styles.test(file) || tracks.test(file) || notices.test(file)
+    || file === 'audio/index.json' || file === 'revision.txt';
 }
 
 export function checkPages(root: string) {
@@ -30,8 +33,13 @@ export function checkPages(root: string) {
         'Network client, recording tool or debug data in ' + file);
     }
   }
-  for (const file of [...rootFiles, 'assets/game.js','assets/rehearse.js','assets/index.css','audio/index.json']) {
+  for (const file of [...rootFiles, 'audio/index.json']) {
     assert(files.has(file), 'Missing Pages asset: ' + file);
+  }
+  const assets = [...files];
+  assert(assets.some(file => styles.test(file)) && assets.some(file => model.test(file)), 'Missing styles or models');
+  for (const entry of ['index','rehearse']) {
+    assert(assets.some(file => bundles.test(file) && file.startsWith('assets/' + entry + '-')), 'Missing entry: ' + entry);
   }
   const html = readFileSync(join(root,'index.html'),'utf8');
   assert(html.includes('http-equiv="Content-Security-Policy"') && html.includes('name="referrer" content="no-referrer"'));
