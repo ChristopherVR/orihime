@@ -61,9 +61,20 @@ jobs:
           docker build --tag orihime:check .
           docker run --detach --name orihime --read-only --cap-drop ALL \
             --security-opt no-new-privileges --publish 127.0.0.1:8787:8787 \
+            --health-interval 2s --health-retries 6 \
             --env PUBLIC_ORIGIN=https://play.example.org orihime:check
-          trap 'docker logs orihime && docker stop orihime' EXIT
-          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8787/healthz | grep -Fx ok
+          trap 'docker logs orihime; docker stop orihime' EXIT
+          # A published port can accept and reset connections while Node starts.
+          for attempt in {1..45}; do
+            status=$(docker inspect --format '{{.State.Status}}/{{.State.Health.Status}}' orihime)
+            case "$status" in
+              running/healthy) break ;;
+              running/starting) sleep 1 ;;
+              *) echo "$status"; exit 1 ;;
+            esac
+          done
+          test "$status" = running/healthy
+          curl -fsS http://127.0.0.1:8787/healthz | grep -Fx ok
           curl -fsSI http://127.0.0.1:8787/ | grep -iq '^content-security-policy:'
           docker exec orihime sh -c 'test "$(id -u)" != 0 && test ! -e /app/tools && test ! -e /app/src/client'
 
