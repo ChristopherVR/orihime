@@ -159,7 +159,7 @@ function start(mode: Mode): void {
       // we know whether we're entering a film or a playable room.
       hud.show(false);
       if (!room) return;
-      history.replaceState(null, '', `?room=${room}`);
+      history.replaceState(null, '', `#room=${room}`);
       hud.say(`Room ${room}. Share the code or this page's link.`);
     },
     onClosed: (why) => me === session && leave(why),
@@ -196,7 +196,7 @@ function leave(why = ''): void {
   hud.show(false);
   menu.show(true, why);
   // A lone page has no room in its address, and its frame may refuse the call
-  if (location.search && !menu.inChapter) history.replaceState(null, '', location.pathname);
+  if ((location.search || location.hash.startsWith('#room=')) && !menu.inChapter) history.replaceState(null, '', location.pathname);
 }
 
 function persist(): void {

@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { cleanAction, cleanCampaign, cleanProfile, parseClientMsg, type ServerMsg, type Snapshot } from '../src/net/protocol.ts';
+import { cleanAction, cleanCampaign, cleanProfile, isRoomCode, parseClientMsg, type ServerMsg, type Snapshot } from '../src/net/protocol.ts';
+import { mergeCampaign } from '../src/client/save.ts';
 import { Room } from '../src/net/room.ts';
 import { stepPlayer } from '../src/sim/player.ts';
 import { Btn } from '../src/sim/types.ts';
@@ -24,6 +25,25 @@ test('hostile messages are defused', () => {
   expect(cleanProfile({ name: '<img src=x>', hero: '__proto__', stats: { edge: 9999 }, scrap: NaN })).toMatchObject({
     name: 'img srcx', hero: 'kaito', stats: { edge: 20 }, scrap: 0,
   });
+});
+
+test('a guest cannot submit a campaign or assign themselves host privileges', () => {
+  const guest = { t:'hello', room:'bcdfgh', host:true, campaign:{done:['gate']} };
+  const msg = parseClientMsg(JSON.stringify(guest));
+  expect(msg).toMatchObject({ t:'hello', room:'BCDFGH' });
+  expect(msg).not.toHaveProperty('host');
+  expect(msg).not.toHaveProperty('campaign');
+  for (const room of ['123456','BCDF','BCDFGHJ','/BCDFG',' BCDFGH ']) {
+    expect(isRoomCode(room)).toBe(false);
+    expect(parseClientMsg(JSON.stringify({ ...guest, room }))).toBeNull();
+  }
+});
+
+test('a repeat voyage on another ship preserves this browser’s own campaign', () => {
+  const saved = cleanCampaign({done:['harbor','moon'],ship:{hull:3},difficulty:2});
+  const later = cleanCampaign({done:['harbor'],loop:1,ship:{hull:1}});
+  expect(mergeCampaign(saved,later)).toEqual(saved);
+  expect(mergeCampaign(later,saved)).toEqual(later);
 });
 
 test('saves are repaired, not trusted', () => {

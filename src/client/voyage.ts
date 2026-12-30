@@ -1,3 +1,4 @@
+import { isRoomCode } from '../net/protocol.ts';
 import { DIFFICULTIES } from '../sim/difficulty.ts';
 import { HEROES, HERO_IDS } from '../sim/items.ts';
 import { nextMission, STAGES } from '../sim/stages.ts';
@@ -150,7 +151,7 @@ export function voyageSetup(icons: Icons, officers: OfficerFile, options: Option
       if (e.key === 'Enter') { e.preventDefault(); join.click(); }
     };
     actions.append(el('div', 'join', '', code, join));
-    if (code.value.length === 4) first = join;
+    if (isRoomCode(code.value)) first = join;
   }
   first.dataset.first = '';
   const crewPanel = el('section', 'muster', '', top, dossier, crew, levels, actions);
@@ -158,6 +159,6 @@ export function voyageSetup(icons: Icons, officers: OfficerFile, options: Option
   if (kind === 'new' && options.hasSave)
     route.append(el('p', 'voyage-hint', 'Your current voyage stays in Saved voyages. Officers keep their gear and levels.'));
   if (online)
-    route.append(el('p', 'voyage-hint', 'Host this voyage or join another crew with their four-letter code.'));
+    route.append(el('p', 'voyage-hint', 'Host this voyage or join another crew with their six-letter code.'));
   return el('section', 'voyage-setup', '', header, route, crewPanel);
 }

@@ -1,8 +1,8 @@
-import { cleanBindings, cleanCampaign, cleanProfile } from '../net/protocol.ts';
+import { cleanBindings, cleanCampaign, cleanProfile, isRoomCode } from '../net/protocol.ts';
 import { HEROES, HERO_IDS, type Bag } from '../sim/items.ts';
 import { ENTRANCES, pendingEntrance } from '../story/entrances.ts';
 import { mergeRecords } from '../sim/rescue.ts';
-import type { Campaign, HeroId, Player, Profile } from '../sim/types.ts';
+import { MAX_PLAYERS, type Campaign, type HeroId, type Player, type Profile } from '../sim/types.ts';
 import type { Device } from './input.ts';
 
 /** Saves live in this browser. They are cleaned on the way in, exactly like anything from a socket. */
@@ -140,8 +140,8 @@ export function saveCampaign(campaign: Campaign, id?: number, officer?: OfficerC
 export function mergeCampaign(mine: Campaign | null, theirs: Campaign): Campaign {
   if (!mine) return theirs;
   const records = mergeRecords(mine.records, theirs.records);
-  if (theirs.loop > mine.loop) return { ...theirs, records };
-  if (theirs.loop < mine.loop) return { ...mine, records };
+  // A host starting another run must never reset a guest's personal voyage.
+  if (theirs.loop !== mine.loop) return { ...mine, records };
   const both = <T>(a: T[], b: T[]) => [...new Set([...a, ...b])];
   const ship = { ...mine.ship };
   for (const k of Object.keys(ship) as (keyof typeof ship)[]) ship[k] = Math.max(ship[k], theirs.ship[k]);
@@ -162,15 +162,23 @@ export function mergeCampaign(mine: Campaign | null, theirs: Campaign): Campaign
 export interface Place {
   room: string;
   token: string;
-  host: boolean;
   devices: Device[];
 }
-export const keepPlace = (p: Place) => sessionStorage.setItem(key('place'), JSON.stringify(p));
-export const forgetPlace = () => sessionStorage.removeItem(key('place'));
+export function keepPlace(p: Place): void {
+  try { sessionStorage.setItem(key('place'), JSON.stringify(p)); }
+  catch { /* The active connection still keeps its token in memory. */ }
+}
+export function forgetPlace(): void {
+  try { sessionStorage.removeItem(key('place')); }
+  catch { /* Storage may be disabled. */ }
+}
 export function loadPlace(room: string): Place | null {
   try {
     const p = JSON.parse(sessionStorage.getItem(key('place')) ?? 'null') as Place | null;
-    return p?.token && p.room === room.trim().toUpperCase() ? p : null;
+    if (!p || !isRoomCode(room) || p.room !== room || typeof p.token !== 'string' || !/^[\w-]{1,64}$/.test(p.token)) return null;
+    if (!Array.isArray(p.devices) || !p.devices.length || p.devices.length > MAX_PLAYERS ||
+        !p.devices.every(d => typeof d === 'string' && /^(keys2?|touch|pad[0-3])$/.test(d))) return null;
+    return {room, token:p.token, devices:p.devices};
   } catch {
     return null;
   }

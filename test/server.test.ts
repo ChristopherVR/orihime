@@ -14,16 +14,21 @@ beforeAll(async () => {
   await once(probe, 'listening');
   port = (probe.address() as AddressInfo).port;
   probe.close();
-  server = spawn(process.execPath, ['--experimental-strip-types', join(import.meta.dirname, '../src/server/main.ts')], { env: { ...process.env, PORT: String(port), MAX_ROOMS: '1' } });
+  const env: NodeJS.ProcessEnv = { ...process.env, BIND_ADDRESS: 'localhost', PORT: String(port), MAX_ROOMS: '1' };
+  delete env.PUBLIC_ORIGIN;
+  server = spawn(process.execPath, ['--experimental-strip-types', join(import.meta.dirname, '../src/server/main.ts')], { env, windowsHide: true });
   await once(server.stdout!, 'data');
 });
 afterAll(() => void server.kill());
 
 const healthy = () => fetch(`http://localhost:${port}/healthz`).then((r) => r.ok, () => false);
 
+const socket = (origin?: string) => new WebSocket(`ws://localhost:${port}/ws`, { origin });
+const site = () => `http://localhost:${port}`;
+
 /** Host a party and return the first thing the server says. */
 async function host(): Promise<{ ws: WebSocket; first: ServerMsg }> {
-  const ws = new WebSocket(`ws://localhost:${port}/ws`);
+  const ws = socket(site());
   await once(ws, 'open');
   ws.send(JSON.stringify({ t: 'hello', v: PROTOCOL, room: '', players: [{ hero: 'kaito' }], campaign: {} }));
   const [data] = await once(ws, 'message');
@@ -41,9 +46,43 @@ test('no request line can bring the server down', async () => {
   }
 });
 
+test('only serves public files with safe methods and response headers', async () => {
+  const health = await fetch(site() + '/healthz', {method:'HEAD'});
+  expect(health.status).toBe(200);
+  expect(health.headers.get('x-content-type-options')).toBe('nosniff');
+  expect(health.headers.get('referrer-policy')).toBe('no-referrer');
+  expect(health.headers.get('x-frame-options')).toBe('DENY');
+  expect(health.headers.get('permissions-policy')).toContain('microphone=()');
+  expect(await health.text()).toBe('');
+  expect((await fetch(site() + '/', {method:'POST'})).status).toBe(405);
+  for (const path of ['/.env', '/.git/config', '/src/server/main.ts', '/%00', '/%']) {
+    expect((await fetch(site() + path)).ok, path).toBe(false);
+  }
+});
+
+test('connections without an origin or from another site are rejected before joining', async () => {
+  for (const origin of [undefined, 'null', 'https://different.test']) {
+    const ws = socket(origin);
+    const [error] = await once(ws,'error');
+    expect(error.message).toContain('403');
+  }
+  expect(await healthy()).toBe(true);
+});
+
+test('only a valid text introduction can open a party', async () => {
+  for (const [body, code] of [[Buffer.from('{}'), 1003], ['{}', 1008], ['{"t":"bye"}', 1008], [' '.repeat(65537), 1009]] as const) {
+    const ws = socket(site());
+    await once(ws,'open');
+    const closed = once(ws,'close');
+    ws.send(body);
+    expect((await closed)[0]).toBe(code);
+  }
+  expect(await healthy()).toBe(true);
+});
+
 test('hosts parties up to MAX_ROOMS, and stopping hangs up on them', async () => {
   const a = await host();
-  expect(a.first).toMatchObject({ t: 'welcome', room: expect.stringMatching(/^[A-Z]{4}$/) });
+  expect(a.first).toMatchObject({ t: 'welcome', room: expect.stringMatching(/^[A-Z]{6}$/), host:true });
   const b = await host();
   expect(b.first).toMatchObject({ t: 'error', msg: 'The server is full.' });
   const hungUp = once(a.ws, 'close');

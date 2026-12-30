@@ -34,7 +34,7 @@ function down(): void {
 }
 
 function launch(stdio: StdioOptions, detached: boolean): ChildProcess {
-  const env: NodeJS.ProcessEnv = { ...process.env, PORT: String(gamePort), SILK_WEB_PORT: String(webPort) };
+  const env: NodeJS.ProcessEnv = { ...process.env, BIND_ADDRESS: 'localhost', PORT: String(gamePort), SILK_WEB_PORT: String(webPort) };
   // Works as plain `node scripts/dev-up.ts` too, where pnpm has not put local tools on PATH.
   const path = Object.keys(env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH';
   env[path] = join(root, 'node_modules/.bin') + delimiter + env[path];

@@ -21,6 +21,7 @@ interface Seat {
 }
 
 interface Peer {
+  host: boolean;
   send: (m: ServerMsg) => void;
   pids: number[];
   /** Claims these players back after a drop. Empty: they are gone as soon as the connection is. */
@@ -56,8 +57,9 @@ export class Room {
   private readonly snapEvery: number;
   private readonly seats = new Map<number, Seat>();
   private readonly peers = new Set<Peer>();
+  private opened = false;
   /** Dropped players by token, and the ticks left to claim them. */
-  private readonly held = new Map<string, { pids: number[]; ticks: number }>();
+  private readonly held = new Map<string, { pids: number[]; ticks: number; host: boolean }>();
 
   constructor(code: string, seed: number, campaign: Campaign, snapEvery = SNAP_EVERY) {
     this.code = code;
@@ -81,7 +83,8 @@ export class Room {
 
   /** Attach a connection. One connection can hold several couch players. A `token` lets them come back after a drop. */
   join(send: Peer['send'], profiles: Profile[], token = ''): Connection {
-    const peer: Peer = { send, pids: [], token };
+    const peer: Peer = { send, pids: [], token, host: !this.opened };
+    this.opened = true;
     for (const p of profiles) this.seat(peer, p);
     return this.attach(peer);
   }
@@ -102,12 +105,12 @@ export class Room {
       this.seats.set(pid, newSeat());
       returnPlayer(this.world, pid);
     }
-    return this.attach({ send, pids: held.pids, token });
+    return this.attach({ send, pids: held.pids, token, host: held.host });
   }
 
   private attach(peer: Peer): Connection {
     this.peers.add(peer);
-    peer.send({ t: 'welcome', room: this.code, pids: [...peer.pids], token: peer.token });
+    peer.send({ t: 'welcome', room: this.code, pids: [...peer.pids], token: peer.token, host: peer.host });
     return { receive: (m) => this.receive(peer, m), leave: () => this.detach(peer) };
   }
 
@@ -121,7 +124,7 @@ export class Room {
       this.seats.delete(pid);
       parkPlayer(this.world, pid);
     }
-    this.held.set(peer.token, { pids: peer.pids, ticks: HOLD_SECONDS * TICK_RATE });
+    this.held.set(peer.token, { pids: peer.pids, ticks: HOLD_SECONDS * TICK_RATE, host: peer.host });
   }
 
   private expire(): void {
@@ -159,6 +162,9 @@ export class Room {
       }
       case 'act': {
         if (!peer.pids.includes(m.pid)) return;
+        if (!peer.host && (m.act.a === 'again' || m.act.a === 'difficulty')) {
+          return peer.send({ t: 'no', pid: m.pid, msg: 'Only the host can change the voyage settings.' });
+        }
         const why = act(this.world, m.pid, m.act);
         if (why) peer.send({ t: 'no', pid: m.pid, msg: why });
         break;
@@ -169,7 +175,7 @@ export class Room {
         break;
       }
       case 'drop':
-        if (peer.pids.includes(m.pid)) this.unseat(peer, m.pid);
+        if (peer.pids.length > 1 && peer.pids.includes(m.pid)) this.unseat(peer, m.pid);
         break;
       case 'ping': {
         peer.send({ t: 'pong', c: m.c });

@@ -70,10 +70,17 @@ try {
     const page=await browser.newPage({hasTouch:phone,isMobile:phone,viewport:phone?{width:390,height:844}:{width:1536,height:864}});
     page.setDefaultTimeout(22000);
     const shot=(tag:string)=>page.screenshot({path:join(root,'shots','launch-'+edition+'-'+tag+'.png')});
+    page.on('websocket', () => errors.push('Unexpected socket on the release screen'));
+    page.on('request', req => {
+      const url = new URL(req.url());
+      if (/^https?:$/.test(url.protocol) && url.origin !== `http://127.0.0.1:${addr.port}`) errors.push('External request to ' + url.origin);
+    });
     page.on('pageerror',err=>{ if(!interrupt) errors.push(String(err)); });
     page.on('console',m=>{ if(m.type()==='error' && !interrupt)errors.push(m.text().slice(0,341)); });
     try {
-      await page.goto(`http://127.0.0.1:${addr.port}${mount}`,{waitUntil:'commit'});
+      // A shared room link cannot activate co-op on either static edition.
+      const invite = edition === 'web' ? '' : '?room=BCDFGH#room=BCDFGH';
+      await page.goto(`http://127.0.0.1:${addr.port}${mount}${invite}`,{waitUntil:'commit'});
       if(interrupt) {
         // Only the officers file is withheld. Wait until every other GLB
         // has finished decoding, even as the library grows.

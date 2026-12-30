@@ -12,6 +12,9 @@ import type { Device } from './input.ts';
 import type { DeckRoute } from './course.ts';
 import { forgetPlace, keepPlace, loadPlace } from './save.ts';
 
+/** Static editions run the simulation in this tab. Vite can omit the WebSocket client. */
+export const LOCAL_ONLY = import.meta.env.MODE === 'phone' || import.meta.env.MODE === 'artifact';
+
 /** Snapshots come twenty times a second, so this long without a word means the connection is dead. */
 const SILENCE_MS = 8000;
 
@@ -58,7 +61,7 @@ export class Session {
   /** The connection dropped and we are trying to get back in. */
   lost = false;
   /** This player opened the game, so its story is theirs. */
-  readonly host: boolean;
+  host: boolean;
   readonly locals: Local[] = [];
   /** What each player at this machine carries. */
   readonly bags = new Map<number, Bag>();
@@ -92,7 +95,7 @@ export class Session {
     // Reloading the page counts as a drop too: pick up the place this tab had.
     const place = mode.online && mode.code ? loadPlace(mode.code) : null;
     this.token = place?.token ?? '';
-    this.host = !mode.online || !mode.code || !!place?.host;
+    this.host = !mode.online;
     this.kept = place?.devices ?? [];
     this.link = mode.online ? this.dial(mode.code, profiles, campaign) : this.loopback(profiles, campaign);
   }
@@ -112,6 +115,7 @@ export class Session {
   }
 
   private dial(code: string, players: Profile[], campaign: Campaign): Link {
+    if (LOCAL_ONLY) throw new Error('Online co-op requires the game server.');
     const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
     let ws: WebSocket;
     let heard = 0;
@@ -140,7 +144,11 @@ export class Session {
       ws.onopen = () => {
         if (!this.room) why = 'The connection was lost.';
         // Mid-game, only the players kept for us will do: the profiles we started with are out of date.
-        ws.send(JSON.stringify({ t: 'hello', v: PROTOCOL, room: this.room || code, token: this.token, players: this.room ? [] : players, campaign } satisfies ClientMsg));
+        const room = this.room || code;
+        ws.send(JSON.stringify({
+          t: 'hello', v: PROTOCOL, room, token: this.token, players: this.room ? [] : players,
+          ...(!room && { campaign }),
+        } satisfies ClientMsg));
         ping();
       };
       ws.onmessage = (e) => {
@@ -211,7 +219,7 @@ export class Session {
   private welcome(m: Extract<ServerMsg, { t: 'welcome' }>): void {
     const first = !this.lost;
     if (first && m.token && m.token === this.token) this.devices.splice(0, Infinity, ...this.kept);
-    [this.room, this.token, this.lost] = [m.room, m.token, false];
+    [this.room, this.token, this.lost, this.host] = [m.room, m.token, false, m.host];
     for (const pid of m.pids) if (!this.locals.some((l) => l.pid === pid)) this.seat(pid);
     // Somebody may have been joining on this screen just as the connection went.
     this.devices.splice(0, Infinity, ...this.locals.map((l) => l.device));
@@ -226,7 +234,7 @@ export class Session {
   }
 
   private keep(): void {
-    if (this.token) keepPlace({ room: this.room, token: this.token, host: this.host, devices: this.devices });
+    if (this.token) keepPlace({ room: this.room, token: this.token, devices: this.devices });
   }
 
   private receive(m: ServerMsg): void {

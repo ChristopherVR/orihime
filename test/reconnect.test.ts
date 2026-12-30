@@ -45,6 +45,25 @@ const run = (room: Room, ticks: number) => {
 };
 const find = (room: Room, pid: number) => room.world.players.find((p) => p.id === pid)!;
 
+test('only the original host controls difficulty and repeat voyages, including after a drop', () => {
+  const room = new Room('BCDFGH', 1, cleanCampaign({ done: ['harbor', 'gate'] }));
+  const host = join(room, 'captain');
+  expect(host.got[0]).toMatchObject({t:'welcome',host:true});
+  host.leave();
+  const guest = join(room, 'visitor');
+  expect(guest.got[0]).toMatchObject({t:'welcome',host:false});
+  const pid = guest.pids()[0]!;
+  guest.receive({t:'act',pid,act:{a:'difficulty',n:2}});
+  guest.receive({t:'act',pid,act:{a:'again'}});
+  expect(guest.got.filter(m => m.t === 'no')).toHaveLength(2);
+  expect(room.world.campaign).toMatchObject({difficulty:1,loop:0});
+  const back = resume(room,'captain')!;
+  expect(back.got[0]).toMatchObject({t:'welcome',host:true});
+  back.receive({t:'act',pid:back.pids()[0]!,act:{a:'difficulty',n:2}});
+  back.receive({t:'act',pid:back.pids()[0]!,act:{a:'again'}});
+  expect(room.world.campaign).toMatchObject({difficulty:2,loop:1});
+});
+
 test('a dropped player gets the same character back', () => {
   const room = new Room('TEST', 1, aboard, 1);
   const a = join(room, 'a');

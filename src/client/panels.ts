@@ -122,9 +122,6 @@ const SHOWN: [keyof Derived, string, (v: number) => string][] = [
   ['roll', 'Roll cost saved', v=>pct(1-v)],
 ];
 
-/** Builds that run as one page with no server behind them: nothing online to offer, and usually no second player. */
-export const SOLO = ['phone', 'artifact'].includes(import.meta.env.MODE);
-
 export interface PanelHost {
   officers: OfficerFile;
   session: Session;
@@ -911,7 +908,7 @@ export class Panels {
     if (this.journalSection === 'rescues') return this.wing.page(view,head,chart?locate:undefined);
     const rows = el('section', history ? 'rows voyage-log' : 'rows');
     if (history) {
-      if (hub && c.done.includes(VOYAGE_END)) {
+      if (hub && c.done.includes(VOYAGE_END) && this.game!.session.host) {
         // Finishing the act leaves the chart open for detours. A new
         // voyage changes everyone's progress and needs a second action.
         const end = el('section', 'log-complete');
@@ -928,7 +925,7 @@ export class Panels {
             el(
               'p',
               '',
-              'The whole crew will start again at lunar orbit. Enemies grow stronger. You keep your levels, equipment, ship upgrades and discoveries.',
+              'The crew will set out again from the frozen harbor. Enemies grow stronger. You keep your levels, equipment, ship upgrades and discoveries.',
             ),
             el('div', 'repeat-actions', '', stay, launch),
           );
@@ -1010,14 +1007,15 @@ export class Panels {
 
   private difficulty(): Node[] {
     const c = this.view!.campaign;
-    const may = STAGES[this.view!.stage].mode === 'hub' || !c.done.length;
+    const host = this.game!.session.host;
+    const may = host && (STAGES[this.view!.stage].mode === 'hub' || !c.done.length);
     return [
       el(
         'p',
         'aside',
         may
           ? 'Applies to the whole crew. Enemies also grow with the number of players and with every repeat voyage.'
-          : 'Change this aboard ship.',
+          : host ? 'Change this aboard ship.' : 'Only the host can change difficulty.',
       ),
       tiers((n) => this.act({ a: 'difficulty', n }), c.difficulty, may),
     ];

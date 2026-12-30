@@ -1,3 +1,4 @@
+import { isRoomCode, ROOM_LENGTH } from '../net/protocol.ts';
 import { animateChapter } from './chapterArt.ts';
 import { chapterMenu } from './chapterMenu.ts';
 import type { ChapterChoice, ChapterStart } from './chapter.ts';
@@ -19,7 +20,8 @@ import type { OfficerFile } from './officerFile.ts';
 import { Formation, LastStar } from './formation.ts';
 import type { Icons } from './icons.ts';
 import { padEdges, pads, stopListening } from './input.ts';
-import { GLYPHS, SOLO, tiers } from './panels.ts';
+import { GLYPHS, tiers } from './panels.ts';
+import { LOCAL_ONLY } from './session.ts';
 import { settingsPage, switchTab } from './settings.ts';
 import { canFullscreen, fingersFirst, toggleFullscreen } from './touch.ts';
 import { loadText, readOfficer, saveCampaign, saveText, selectVoyage, startVoyage, voyages, type Voyage } from './save.ts';
@@ -71,24 +73,32 @@ export class Menu {
     this.hero = readOfficer().hero;
     this.choice={hero:this.hero,difficulty:1};
     const params = new URLSearchParams(location.search);
-    if (!params.has('room') && params.get('chapter')==='nightforge') this.page='chapter';
-    if (!SOLO && params.has('room')) {
+    const invite = LOCAL_ONLY ? null : new URLSearchParams(location.hash.slice(1)).get('room') ?? params.get('room');
+    if (!invite && params.get('chapter')==='nightforge') this.page='chapter';
+    if (invite !== null) {
       this.kind = 'online';
       this.page = 'voyage';
     }
     Object.assign(this.code, {
-      maxLength: 4,
+      maxLength: ROOM_LENGTH,
       placeholder: 'Code',
       title: 'Room code',
       spellcheck: false,
       autocapitalize: 'characters',
-      value: params.get('room')?.slice(0, 4).toUpperCase() ?? '',
+      value: invite?.length === ROOM_LENGTH ? invite.toUpperCase() : '',
     });
     this.code.addEventListener('input', () => {
-      this.code.value = this.code.value.toUpperCase();
+      this.code.value = this.code.value.toUpperCase().replace(/[^A-Z]/g, '');
       this.tell('');
     });
     this.code.setAttribute('aria-label', 'Room code');
+    // Following an invitation in a tab already at the title does not reload it.
+    if (!LOCAL_ONLY) addEventListener('hashchange', () => {
+      const room = new URLSearchParams(location.hash.slice(1)).get('room')?.toUpperCase();
+      if (root.hidden || !room || !isRoomCode(room)) return;
+      this.code.value = room;
+      this.setup('online');
+    });
     this.note.setAttribute('role', 'status');
     root.addEventListener('focusin', () => sfx('ui_move', 0.25, 0, 60));
     root.addEventListener('pointerdown', () => startAudio());
@@ -209,7 +219,7 @@ export class Menu {
       this.go('settings');
       this.root.querySelector<HTMLElement>(`[data-k="open-${previous}"]`)?.focus({ focusVisible: true });
     } else {
-      if (previous === 'voyage' && this.kind === 'online' && location.search)
+      if (previous === 'voyage' && this.kind === 'online' && (location.search || location.hash))
         history.replaceState(null, '', location.pathname);
       this.go('main');
       if (previous === 'voyage') this.root.querySelector<HTMLElement>('.deck .' + this.kind)?.focus({ focusVisible: true });
@@ -243,9 +253,9 @@ export class Menu {
   private depart(choice: Departure, log: Voyage | undefined, join: boolean): void {
     const { officer, difficulty } = choice;
     const code = join ? this.code.value.trim().toUpperCase() : '';
-    if (join && code.length !== 4) {
+    if (join && !isRoomCode(code)) {
       this.code.focus();
-      return this.tell('Enter the four-letter code from your host.');
+      return this.tell('Enter the six-letter code from your host.');
     }
     if (this.kind === 'new') startVoyage({ ...newCampaign(), difficulty }, officer);
     if (this.kind === 'resume' && (!log || !selectVoyage(log.id, choice))) {
@@ -359,7 +369,7 @@ export class Menu {
     if (c) {
       const rank = DIFFICULTIES[c.difficulty]!.name + (c.loop ? ' · Voyage ' + (c.loop + 1) : '');
       line.append(el('span', 'save-info', '', el('span', '', destination(c)), el('span', '', rank)));
-    } else line.textContent = SOLO ? 'Progress saves on this device' : '1–4 players   /   Local & online co-op';
+    } else line.textContent = LOCAL_ONLY ? 'Progress saves on this device' : '1–4 players   /   Local & online co-op';
     const nav = el('nav', 'deck', '', go, line);
     nav.setAttribute('aria-label', 'Voyage');
     if (c && multiple) {
@@ -371,7 +381,7 @@ export class Menu {
       line.append(logs);
     }
     if (c) nav.append(option('New voyage', 'M12 3v18 M3 12h18', () => this.setup('new'), 'new'));
-    if (!SOLO) nav.append(option('Online co-op', 'M8.5 4.5a8.5 8.5 0 1 0 7 0 M7 15a5.5 5.5 0 1 1 10 0 M12 14l-2 6h4z M12 11h.01', () => this.setup('online'), 'online'));
+    if (!LOCAL_ONLY) nav.append(option('Online co-op', 'M8.5 4.5a8.5 8.5 0 1 0 7 0 M7 15a5.5 5.5 0 1 1 10 0 M12 14l-2 6h4z M12 11h.01', () => this.setup('online'), 'online'));
     nav.append(option('Simulator', 'M2 12h5 M17 12h5 M12 2v5 M12 17v5 M12 4a8 8 0 1 0 .01 0 M12 10l2 2-2 2-2-2z', () => this.courses(), 'drills'));
     const utilities = el(
       'div',

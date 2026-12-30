@@ -506,7 +506,7 @@ async function online(): Promise<void> {
   const host = await open(URL_, true, { ...VOYAGE, berth: 'jupiter', seen: ['firstJump'] });
   await host.getByRole('button', { name: 'Online co-op' }).click();
   await host.getByRole('button', { name: 'Host online' }).click();
-  await host.waitForFunction(() => location.search.includes('room='));
+  await host.waitForFunction(() => location.hash.startsWith('#room='));
   const guest = await open(host.url());
   await guest.getByRole('button', { name: /Juno/ }).click();
   await guest.getByRole('button', { name: 'Join', exact: true }).click();
@@ -569,7 +569,7 @@ async function screening(): Promise<void> {
   const host = await open();
   await host.getByRole('button', { name: 'Online co-op' }).click();
   await host.getByRole('button', { name: 'Host online' }).click();
-  await host.waitForFunction(() => location.search.includes('room='));
+  await host.waitForFunction(() => location.hash.startsWith('#room='));
   const guest = await open(host.url(), false, undefined, { viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true });
   await guest.getByRole('button', { name: /Juno/ }).tap();
   await guest.getByRole('button', { name: 'Join', exact: true }).tap();
@@ -611,7 +611,7 @@ async function crew(): Promise<void> {
   const host = await open(URL_, true);
   await host.getByRole('button', { name: 'Online co-op' }).click();
   await host.getByRole('button', { name: 'Host online' }).click();
-  await host.waitForFunction(() => location.search.includes('room='));
+  await host.waitForFunction(() => location.hash.startsWith('#room='));
   const guest = await open(host.url());
   await guest.setViewportSize({ width: 1180, height: 680 });
   await guest.getByRole('button', { name: /Juno/ }).click();

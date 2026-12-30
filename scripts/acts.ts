@@ -199,13 +199,15 @@ try {
   await show({...slot(2),done:route.slice(0,3),loop:1});
   assert.equal(await page.locator('#menu .masthead em span').textContent(),titles[0]);
   const loop = await storage();
-  await page.goto(new URL('?room=abcd',url).href);
-  assert.equal(await page.getByLabel('Room code').inputValue(),'ABCD');
+  await page.goto(new URL('#room=bcdfgh',url).href);
+  assert.equal(await page.getByLabel('Room code').inputValue(),'BCDFGH');
+  await page.reload();
+  assert.equal(await page.getByLabel('Room code').inputValue(),'BCDFGH');
   await page.getByLabel('Room code').fill('a');
   await btn('Join').click();
   await page.locator('.note:not(:empty)').first().waitFor();
   await btn('Back').click();
-  assert.equal(await page.evaluate(()=>location.search),'');
+  assert.equal(await page.evaluate(()=>location.search+location.hash),'');
   assert.equal(await storage(),loop);
   assert.deepEqual(errors,[]);
   console.log('Save previews, unified archive, Rim clear, repeat voyage and invitation links passed.');

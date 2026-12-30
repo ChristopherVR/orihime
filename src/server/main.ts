@@ -1,11 +1,9 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { extname, join, normalize, sep } from 'node:path';
-import { promisify } from 'node:util';
-import { gzip } from 'node:zlib';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { PROTOCOL, parseClientMsg, type ServerMsg } from '../net/protocol.ts';
+import { allowance, MAX_MESSAGE, publicOrigin, roomLimit, sameSite, trafficLimit } from './policy.ts';
+import { site } from './site.ts';
+import { PROTOCOL, ROOM_LENGTH, parseClientMsg, type ServerMsg } from '../net/protocol.ts';
 import { Room } from '../net/room.ts';
 import { MAX_PLAYERS, TICK_RATE, type Campaign } from '../sim/types.ts';
 import { dropSilent } from './heartbeat.ts';
@@ -13,115 +11,89 @@ import { makeSpace, tickRooms } from './rooms.ts';
 
 const PORT = Number(process.env.PORT ?? 8787);
 /** Set it to what the machine can carry: see docs/hosting.md. */
-const MAX_ROOMS = Number(process.env.MAX_ROOMS ?? 200);
-const HEARTBEAT_MS = 30_000;
-const DIST = join(import.meta.dirname, '../../dist');
-const MIME: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2',
-  '.glb': 'model/gltf-binary', '.gz': 'application/gzip', '.woff': 'font/woff', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.ogg': 'audio/ogg',
-  '.webp': 'image/webp', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.mp3': 'audio/mpeg',
-};
-
-const squeeze = promisify(gzip);
+const MAX_ROOMS = roomLimit(process.env.MAX_ROOMS);
+const origin = publicOrigin(process.env.PUBLIC_ORIGIN);
 const rooms = new Map<string, Room>();
 
 function openRoom(campaign: Campaign): Room {
   // No vowels: codes stay pronounceable-ish and never spell anything.
   const letters = 'BCDFGHJKLMNPQRSTVWXZ';
   let code: string;
-  do code = Array.from({ length: 4 }, () => letters[randomInt(letters.length)]).join('');
+  do code = Array.from({ length: ROOM_LENGTH }, () => letters[randomInt(letters.length)]).join('');
   while (rooms.has(code));
   const room = new Room(code, randomInt(2 ** 31), campaign);
   rooms.set(code, room);
   return room;
 }
 
-const http = createServer(async (req, res) => {
-  const path = pathOf(req.url ?? '/');
-  if (path === '/healthz') return void res.writeHead(200, { 'content-type': 'text/plain', 'cache-control': 'no-store' }).end('ok');
-  const file = normalize(join(DIST, path === '/' ? 'index.html' : path));
-  if (!file.startsWith(DIST + sep)) return void res.writeHead(403).end();
-  try {
-    let body: Buffer = await readFile(file);
-    const headers: Record<string, string> = { 'content-type': MIME[extname(file)] ?? 'application/octet-stream', 'cache-control': cacheFor(path) };
-    // The game decodes its audio in memory. Some download managers otherwise
-    // intercept the first music request and leave the player with an empty 204.
-    if (headers['content-type']!.startsWith('audio/')) headers['content-disposition'] = 'inline';
-    if (/^(text|application\/json)/.test(headers['content-type']!)) {
-      headers.vary = 'accept-encoding';
-      if (/\bgzip\b/.test(String(req.headers['accept-encoding']))) {
-        body = await squeeze(body);
-        headers['content-encoding'] = 'gzip';
-      }
-    }
-    headers['content-length'] = String(body.byteLength);
-    res.writeHead(200, headers);
-    if (req.method === 'HEAD') return void res.end();
-    res.end(body);
-  } catch {
-    if (res.headersSent) return void res.destroy();
-    res.writeHead(404, { 'content-type': 'text/plain' }).end('Not found. Run "pnpm build" first, or use "pnpm dev".');
-  }
+const http = createServer({ headersTimeout: 10_000, requestTimeout: 15_000 }, site(origin));
+const wss = new WebSocketServer({
+  noServer: true, maxPayload: MAX_MESSAGE, maxFragments: 128, maxBufferedChunks: 512,
+  perMessageDeflate: {
+    threshold: 1024, zlibDeflateOptions: { level: 3 },
+    serverNoContextTakeover: true, clientNoContextTakeover: true,
+  },
 });
-/** Never throws: anyone can send any request line, and an error here would end every game on the server. */
-function pathOf(url: string): string {
-  try {
-    return decodeURIComponent(url.split('?', 1)[0]!);
-  } catch {
-    return '/';
-  }
-}
-function cacheFor(path: string): string {
-  // Vite puts a hash of the contents in these names, so they never change.
-  if (path.startsWith('/assets/')) return 'public, max-age=31536000, immutable';
-  // Recordings keep their names when they are redone.
-  if (path.startsWith('/audio/')) return 'public, max-age=86400';
-  return 'no-cache';
-}
 
-// Snapshots repeat themselves: compression cuts a full party from about 270 to 50 KB/s each.
-const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: 65_536, perMessageDeflate: { threshold: 1024, zlibDeflateOptions: { level: 3 } } });
+// Keep room for reconnects, including the interval where both sockets exist.
+// One budget for the process also works behind an untrusted reverse proxy.
+const upgrades = allowance(30, 60);
+http.on('upgrade', (req, socket, head) => {
+  const reject = (status: string) => {
+    socket.on('error', () => socket.destroy());
+    socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+  };
+  if (req.url !== '/ws' || !sameSite(req.headers.origin, req.headers.host, origin)) return reject('403 Forbidden');
+  if (wss.clients.size >= MAX_ROOMS * MAX_PLAYERS + 16 || !upgrades()) return reject('429 Too Many Requests');
+  wss.handleUpgrade(req, socket, head, ws => wss.emit('connection', ws, req));
+});
 
 wss.on('connection', (ws: WebSocket) => {
   let seat: ReturnType<Room['join']> | null = null;
-  // A laptop that sleeps or a phone that loses signal never says goodbye. Without this its seat would stay taken.
-  let alive = true;
-  ws.on('pong', () => (alive = true));
-  const heartbeat = setInterval(() => {
-    if (!alive || !seat) return ws.terminate();
-    alive = false;
-    ws.ping();
-  }, HEARTBEAT_MS);
+  const hello = setTimeout(() => ws.terminate(), 10_000);
+  const limit = trafficLimit();
   // Sharing one serialised snapshot between peers matters more than anything else here.
   const send = (m: ServerMsg) => {
     if (ws.readyState !== ws.OPEN) return;
+    if (ws.bufferedAmount > 1_048_576) return ws.terminate();
     // A peer that cannot keep up skips snapshots instead of building a backlog. Events in them are lost.
     if (m.t === 'snap' && ws.bufferedAmount > 256_000) return;
-    ws.send(m.t === 'snap' ? encodeSnap(m) : JSON.stringify(m));
+    ws.send(m.t === 'snap' ? encodeSnap(m) : JSON.stringify(m), { compress: m.t === 'snap' });
+    if (m.t === 'replaced') ws.close();
   };
   const refuse = (msg: string) => {
     send({ t: 'error', msg });
     ws.close();
   };
 
-  ws.on('message', (data) => {
-    const m = parseClientMsg(String(data));
-    if (!m) return;
-    if (seat) return seat.receive(m);
-    if (m.t !== 'hello') return;
+  ws.on('message', (data, binary) => {
+    if (ws.readyState !== ws.OPEN) return;
+    if (binary || !Buffer.isBuffer(data)) return ws.close(1003, 'Expected text');
+    if (!limit.accept(data.length)) return ws.close(1008, 'Message limit');
+    const m = parseClientMsg(data.toString('utf8'));
+    if (!m) return ws.close(1008, 'Invalid message');
+    if (m.t !== 'in' && !limit.commands()) return ws.close(1008, 'Command limit');
+    if (seat) {
+      if (m.t === 'hello') return ws.close(1008, 'Already joined');
+      seat.receive(m);
+      if (m.t === 'bye') ws.close();
+      return;
+    }
+    if (m.t !== 'hello') return ws.close(1008, 'Join first');
+    clearTimeout(hello);
     if (m.v !== PROTOCOL) return refuse('Your game is out of date. Refresh the page.');
     seat = rooms.get(m.room)?.resume(send, m.token) ?? null;
     if (seat) return;
     // Reconnecting mid-game sends no players: only the ones kept here will do.
     if (!m.players.length) return refuse(m.token ? 'Your place in that game is gone.' : 'No players.');
     if (!m.room && !makeSpace(rooms, MAX_ROOMS)) return refuse('The server is full.');
-    const room = m.room ? rooms.get(m.room) : openRoom(m.campaign);
+    const room = m.room ? rooms.get(m.room) : m.campaign && openRoom(m.campaign);
     if (!room) return refuse(`No room called ${m.room}.`);
     if (room.playerCount + m.players.length > MAX_PLAYERS) return refuse('That party is full.');
     seat = room.join(send, m.players, randomUUID());
   });
   ws.on('close', () => {
-    clearInterval(heartbeat);
+    clearTimeout(hello);
     seat?.leave();
   });
   ws.on('error', () => ws.terminate());
@@ -151,7 +123,7 @@ setInterval(() => {
   }
 }, 4);
 
-http.listen(PORT, () => console.log(`Orihime server on http://localhost:${PORT}`));
+http.listen(PORT, process.env.BIND_ADDRESS, () => console.log(`Orihime server on http://localhost:${PORT}`));
 
 // Hosts stop a server with a signal. Hang up properly so players are told at once.
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {

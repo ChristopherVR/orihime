@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { pagePolicy } from './src/server/headers.ts';
 import { packModels } from './scripts/pack.ts';
 import { defineConfig } from 'vitest/config';
 import type { PreviewServer, ViteDevServer } from 'vite';
@@ -32,6 +33,15 @@ function soundtrackVersion() {
 
 export default defineConfig(({ command, mode }) => ({
   plugins: [{
+    name: 'static-page-policy',
+    apply: 'build',
+    transformIndexHtml(html) {
+      // The live server sends the policy in its HTTP response instead.
+      if (mode === 'phone' || mode === 'artifact') {
+        return [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: pagePolicy(html) }, injectTo: 'head-prepend' }];
+      }
+    },
+  }, {
     // Emit an ES module in the same build as the game. Both contexts
     // resolve the exact same code, compressed rigs and painted assets.
     name:'court-rehearsal', apply:'build', enforce:'pre',

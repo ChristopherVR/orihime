@@ -19,7 +19,11 @@ import {
 import type { Action } from '../sim/world.ts';
 
 /** Bump whenever message shapes or sim behaviour change: mismatched clients are turned away. */
-export const PROTOCOL = 19;
+export const PROTOCOL = 20;
+export const ROOM_LENGTH = 6;
+export function isRoomCode(code: string): boolean {
+  return code.length === ROOM_LENGTH && /^[A-Z]+$/.test(code);
+}
 
 export type EnemyView = Omit<Enemy, 'mem'>;
 
@@ -49,7 +53,7 @@ export interface Snapshot extends StageState {
 
 export type ClientMsg =
   /** `token` claims a place kept in `room`; `players` join afresh if it is not kept any more. */
-  | { t: 'hello'; v: number; room: string; token: string; players: Profile[]; campaign: Campaign }
+  | { t: 'hello'; v: number; room: string; token: string; players: Profile[]; campaign?: Campaign }
   /** Leaving on purpose. A socket that just closes is a dropped connection. */
   | { t: 'bye' }
   | { t: 'add'; profile: Profile }
@@ -60,7 +64,7 @@ export type ClientMsg =
 
 export type ServerMsg =
   /** `token` gets these players back after a drop. Secret: only their own connection hears it. */
-  | { t: 'welcome'; room: string; pids: number[]; token: string }
+  | { t: 'welcome'; room: string; pids: number[]; token: string; host: boolean }
   /** This place is being played from another connection now. */
   | { t: 'replaced' }
   | { t: 'added'; pid: number }
@@ -226,15 +230,19 @@ export function parseClientMsg(raw: string): ClientMsg | null {
     return null;
   }
   switch (m.t) {
-    case 'hello':
+    case 'hello': {
+      if (m.room !== undefined && typeof m.room !== 'string') return null;
+      const room = m.room?.toUpperCase() ?? '';
+      if (room && !isRoomCode(room)) return null;
       return {
         t: 'hello',
         v: num(m.v, 0, 1e6),
-        room: typeof m.room === 'string' ? m.room.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 8) : '',
-        token: typeof m.token === 'string' ? m.token.replace(/[^\w-]/g, '').slice(0, 64) : '',
+        room,
+        token: typeof m.token === 'string' && /^[\w-]{1,64}$/.test(m.token) ? m.token : '',
         players: list(m.players, 4).map(cleanProfile),
-        campaign: cleanCampaign(m.campaign),
+        ...(!room && { campaign: cleanCampaign(m.campaign) }),
       };
+    }
     case 'bye':
       return { t: 'bye' };
     case 'add':
