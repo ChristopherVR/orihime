@@ -3,6 +3,8 @@
 import { strict as assert } from 'node:assert';
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
+import { ENTRANCE_IDS, ENTRANCES } from '../src/story/entrances.ts';
+import { sceneOf } from '../src/story/scenes.ts';
 import { packModel } from './pack.ts';
 import { readFile, readdir } from 'node:fs/promises';
 import { extname, join, resolve, sep } from 'node:path';
@@ -133,8 +135,44 @@ try {
         await page.keyboard.up('c');
       }
       assert.ok([...clips].some(s=>s.endsWith(phone?'/opening.mp3':'.ogg')));
+      // An old log unlocks both openings. Selecting the aftermath also
+      // exercises the packaged worker, which must load without a DOM.
+      await page.addInitScript(()=>{
+        localStorage.setItem('orihime:voyage', JSON.stringify({
+          done:['harbor','moon','jupiter','nightforge'], seen:['forgeOut'],
+        }));
+        window.Worker = class extends Worker {
+          constructor(url:string|URL, options?:WorkerOptions) {
+            super(url,options);
+            this.addEventListener('error',e=>(window as any).rehearsal=e.message);
+            this.addEventListener('message',e=>{if(e.data===null)(window as any).rehearsal='ready';});
+          }
+        };
+      });
+      await page.reload();
+      await go('.utilities .films');
+      await page.waitForFunction(()=>(window as any).rehearsal);
+      assert.equal(await page.evaluate(()=>(window as any).rehearsal),'ready');
+      for(const id of ENTRANCE_IDS){
+        await go(`[data-film="${id}"]`);
+        await go('.play-reel');
+        const film=page.locator('.cinema:not([hidden]):not(.dark)');
+        await film.waitFor();
+        const cue=ENTRANCES[id];
+        await film.locator('input[aria-label="Replay position"]').evaluate((slider:HTMLInputElement,t)=>{
+          slider.valueAsNumber=t;
+          slider.dispatchEvent(new Event('input'));
+        },cue.accent+.5);
+        const title=film.locator('.act-title h2');
+        await title.waitFor();
+        assert.equal(await title.textContent(),cue.act.title);
+        const song=sceneOf(id).music;
+        assert([...clips].some(s=>s.endsWith('/'+song+(phone?'.mp3':'.ogg'))), 'Missing '+song);
+        await page.keyboard.press('Escape');
+        await page.locator('.film-archive').waitFor();
+      }
       assert.deepEqual(errors,[]);
-      console.log(edition,archives.size,'meshes loaded,',clips.size,'audio requests. Officer preview, film and combat passed.');
+      console.log(edition,archives.size,'meshes loaded,',clips.size,'audio requests. Officer preview, film, combat, Nightforge rehearsal and both act openings passed.');
     } finally {
       gate.resolve();
       await page.close();

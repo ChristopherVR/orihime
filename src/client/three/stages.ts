@@ -59,6 +59,8 @@ const { PI, sin, cos, min, max, abs } = Math;
 
 /** One moment of a shot, sampled on the same clock as the camera. */
 export interface Beat {
+  /** The viewer supplies this. Set builders also run in a worker without a window. */
+  calm?: boolean;
   /** Position on the whole film for sets revisited across several cutaways. */
   score?: number;
   channel?: import('../../story/edit.ts').Transmission;

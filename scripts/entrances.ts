@@ -18,7 +18,8 @@ try {
     page.on('pageerror', e => errors.push(String(e)));
     page.on('console', m => { if (m.type()==='error') errors.push(m.text()); });
     const done = ACTS.slice(0,ACTS.indexOf(cue.act)).flatMap(a=>[...a.missions]);
-    const log = {done, seen:[id==='actTwo'?'dawn':'forgeOut','rollCall'], pendingAct:id, order:'surge'};
+    const log = {done:done.slice(0,-1), seen:['rollCall']};
+    const closing = id==='actTwo' ? 'dawn' : 'forgeOut';
     await page.addInitScript(({log,seconds}) => {
       if (!localStorage.getItem('orihime:voyage')) localStorage.setItem('orihime:voyage',JSON.stringify(log));
       const start = AudioBufferSourceNode.prototype.start;
@@ -34,6 +35,35 @@ try {
     const title = page.locator('.act-title h2');
     const save = () => page.evaluate(()=>localStorage.getItem('orihime:voyage'));
     await page.goto(url);
+    await continueVoyage(page);
+    await page.waitForFunction(()=>(window as any).orihime.view()?.stage==='orihime');
+    // Skip combat, then use the real exit, report, vote and autosave.
+    await page.evaluate(async stage=>{
+      const {loadStage} = await import('/src/sim/world.ts' as string);
+      const {STAGES} = await import('/src/sim/stages.ts' as string);
+      const w=(window as any).orihime.session().debugWorld;
+      loadStage(w,stage);
+      const level=STAGES[stage];
+      Object.assign(w,{active:-1,done:(1<<level.rooms.length)-1,complete:true});
+      w.sortie.ticks=16503;
+      Object.assign(w.players[0],level.exits.find((x:{secret?:number})=>x.secret===undefined),{vx:0,vy:0});
+    },cue.from);
+    await wait(.75);
+    assert.equal(await page.evaluate(()=>(window as any).orihime.cinema.playing),closing);
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(key=>(window as any).orihime.cinema.upcoming.get(key)?.ready,id);
+    await page.getByRole('button',{name:/Overdrive/}).click();
+    await shot('report');
+    await page.getByRole('button',{name:'Continue to '+cue.act.label,exact:true}).click();
+    await page.waitForFunction(key=>{
+      const {cinema}=(window as any).orihime;
+      return cinema.playing===key && cinema.t>.32;
+    },id);
+    const interrupted = JSON.parse((await save())!);
+    assert.equal(interrupted.pendingAct,id);
+    assert.equal(interrupted.order,'surge');
+    assert.equal(interrupted.records[cue.from].clears,1);
+    await page.reload();
     await continueVoyage(page);
     await wait(cue.cut/2);
     assert.equal(await title.isVisible(),false);
@@ -75,7 +105,8 @@ try {
     assert.equal(saved.pendingAct,undefined);
     assert.equal(saved.order,'surge');
     // The save cleaner canonicalises older scene IDs when a voyage loads.
-    assert.deepEqual(saved.seen.slice(0,-1).sort(),log.seen.toSorted());
+    assert.equal(saved.records[cue.from].clears,1);
+    assert.deepEqual(saved.seen.slice(0,-1).sort(),[closing,'rollCall'].sort());
     assert.equal(saved.seen.at(-1),id);
     await page.reload();
     await page.getByRole('button',{name:'Film archive'}).click();

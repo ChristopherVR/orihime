@@ -3,7 +3,6 @@
 import * as THREE from 'three';
 import { ENTRANCES } from '../../story/entrances.ts';
 import { SIGNAL } from '../../story/passage.ts';
-import { calm } from '../presentation.ts';
 import { video } from '../video.ts';
 import { interceptor } from './kite.ts';
 import { ease, pulse } from './lastWatch.ts';
@@ -62,7 +61,7 @@ function star(sky:DeepSpace, x:number, y:number, rise:number, gold:boolean) {
     star.scale.setScalar(height*(gold ? 1.82 : 1.17));
     star.position.set((x-.5)*height*16/9,(.5-y+rise*altitude)*height,-depth);
   });
-  return (value:number, height=0)=>{
+  return (value:number, calm=false, height=0)=>{
     intensity.value=value*(video.flash==='low'||calm ? .72 : 1);
     altitude=height;
   };
@@ -77,7 +76,7 @@ function lunarEye(s:FilmSet) {
   world(sky,'moon',{x:-.08,y:2.4,r:1.77,light:-1.13,full:-.42,dim:.46});
   const hull=s.craft(orihime(),0,0,0,0,1,({t})=>({thrust:.14+.74*ease(t,1,4.8),loomAngle:.22*t}));
   const edge=s.flare('#ffe39b',18,149,6,1,hull);
-  s.tick(({t,k})=>{
+  s.tick(({t,k,calm})=>{
     // The camera is mounted to the same vessel, so subtract its free bob.
     hull.position.y=-sin(t*1.1)*2.5;
     const shift=calm ? .02 : k*k*(1.35-.35*k);
@@ -103,7 +102,7 @@ function earthset(s:FilmSet) {
     const body=s.add(bird.root,0,0,0,0,side<0 ? .45 : .37);
     return {bird,body,side};
   });
-  s.tick(({t,k})=>{
+  s.tick(({t,k,calm})=>{
     const beat=t+score.cut-score.accent;
     const climb=ease(t,0,7.8);
     ship.position.set(-154+19*t,-71-25*climb+1.8*t,108-24*t);
@@ -116,7 +115,7 @@ function earthset(s:FilmSet) {
       bird.set(t,.8);
     }
     const open=ease(beat,-2.2,.1);
-    sun(.008+.81*open+.34*pulse(beat,0,.47),ease(beat,-3.8,2.65));
+    sun(.008+.81*open+.34*pulse(beat,0,.47),calm,ease(beat,-3.8,2.65));
     s.lights.sun.intensity=1.3+.96*open;
     s.rim='#ffe2a0';
     const z=calm ? 642 : 598+50*ease(t,0,6.1)+52*k;
@@ -158,7 +157,7 @@ function lastEmber(s:FilmSet) {
   const ship=s.craft(orihime(),0,0,0,.9,.81,({t})=>({thrust:.72,loomAngle:.22*t}));
   const answer=s.flare('#ff9c5d',82,196,60,16,debris);
   const glow=s.glow('#ff6821',652,.39,-185,-118,-36);
-  s.tick(({t,k})=>{
+  s.tick(({t,k,calm})=>{
     debris.rotation.set(.09+.06*k,-.67+.13*k,-.38+.19*k);
     debris.position.set(31-58*k,8-35*k,0);
     ship.position.set(-92+31*t,-16+10*t,-583-51*t);
@@ -179,7 +178,7 @@ function beyondPluto(s:FilmSet) {
   const marker=ENTRANCES.actThree;
   const ship=s.craft(orihime(),0,0,0,1.02,1.31,({t})=>({thrust:.71+.21*ease(t,0,5),loomAngle:.22*(t+marker.cut)}));
   const tail=s.glow('#52abff',191,.22,0,0,0);
-  s.tick(({t,k})=>{
+  s.tick(({t,k,calm})=>{
     const beat=t+marker.cut-marker.accent;
     const open=ease(beat,-4.75,.3);
     const lift=calm ? .85 : ease(t,0,7);
@@ -187,7 +186,7 @@ function beyondPluto(s:FilmSet) {
     ship.rotation.set(-.2+.19*lift,.67+.57*lift,.095+.042*lift,'YZX');
     ship.localToWorld(tail.position.set(-131,2.6,0));
     tail.material.opacity=.12+.13*open+.094*sin(t*2);
-    sun(.17+.64*open+.34*pulse(beat,0,.52));
+    sun(.17+.64*open+.34*pulse(beat,0,.52),calm);
     const eye:V3=[-90+49*lift,51+58*lift,449+182*lift];
     s.cam(eye,eye,[-26+42*lift,18,0],undefined,36);
   });

@@ -346,7 +346,7 @@ export class Cinema {
       const lip=speaking && dubbed ? lipAt(now.clip,t-now.from) : undefined;
       const level=speaking ? lips ?? this.clock?.lips(now, t-now.from) ?? flap(t-now.from, now.len) : 0;
       const channel=set.command||set.portraitRoom?.command?transmission(this.cues,t):undefined;
-      set.pose({ t: st, score: t, k, delivery, channel, speaker: cue?.who ?? v.face?.who ?? null, feel: cue?.how?.feel ?? 'calm',
+      set.pose({ t: st, score: t, k, calm, delivery, channel, speaker: cue?.who ?? v.face?.who ?? null, feel: cue?.how?.feel ?? 'calm',
         lip, mouth: jawAt(lip,level), blink: blinkAt(t, shot) }, gap);
     }
     const [a, z] = (face ? null : s.move) ?? [[0, 0, 1], [0, 0, 1.04]];

@@ -914,6 +914,12 @@ async function arrival(): Promise<void> {
   await page.waitForFunction(() => (window as any).orihime.view().active === 1);
   await shot(page,'61-east');
   await finish(1);
+  // Silencing the east battery leads straight into Vane's school train
+  // rescue. The Mars set only resumes updating when the party returns.
+  await page.waitForFunction(() => (window as any).orihime.view().scene?.id === 'underRed');
+  await skip(page);
+  assert(await page.evaluate(() => (window as any).orihime.view().campaign.seen.includes('passengerList')),
+    'Missing the school train rescue after the east battery');
   await page.waitForFunction(() => (window as any).orihime.renderer.scene.getObjectByName('Battery trunnions')?.rotation.z < .25);
   await shot(page, '61-silenced');
   // Go directly to the lip of the crater.
@@ -934,7 +940,7 @@ async function arrival(): Promise<void> {
   await page.waitForFunction(() => (window as any).orihime.cinema.t > 10.81);
   await shot(page, '61-return-fire');
   await inScene(page, false);
-  await page.waitForFunction(() => document.querySelectorAll('.bosses b').length === 2);
+  await page.waitForFunction(() => document.querySelectorAll('.bosses .enemy-bar[data-foe=warden]').length === 2);
   const hud = await page.locator('#hud').innerText();
   assert(/Secure the crater/i.test(hud) && !/warden|carrion/i.test(hud), 'Combat HUD leaked an enemy name');
   await shot(page, '61-crater');
