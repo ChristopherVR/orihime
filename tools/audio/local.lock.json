@@ -1,0 +1,122 @@
+{
+ "carrionOut-1-0": {
+  "actor": "vael",
+  "text": "A single ship. They have sent a single ship.",
+  "fx": "hall",
+  "feel": "calm",
+  "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+  "anchor": "ae3133086b7518919b33e8ae1bc66f8f83ced77a651dde44596afa60c92ddc67",
+  "take": "0a075e648ecb",
+  "master": "83981ebfd744eada2fbf6f71d335527f80d129ac53733a1b9a9243fcd1819d5f",
+  "session": "vael-calm",
+  "source": "ae3133086b7518919b33e8ae1bc66f8f83ced77a651dde44596afa60c92ddc67"
+ },
+ "carrionOut-1-1": {
+  "actor": "corvane",
+  "text": "It has sunk the Carrion, Regent.",
+  "fx": "",
+  "feel": "stern",
+  "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+  "anchor": "d76268a92a3c9fdf1822a17bdf27f2fb8ff0091676dbde0db147437e2775615c",
+  "take": "ebbc6b8cca96",
+  "master": "a14d1ec7043328bd88d90d11ff7d8787681872044b48be18fd0d40c5372c19ba",
+  "session": "corvane-stern",
+  "source": "098c671ac024afe8e252339d479a608e027f488d0e006f63953140f24532555c"
+ },
+ "carrionOut-1-2": {
+  "actor": "vael",
+  "text": "Then it is a single ship with good luck. Tell Commander Vane to finish it at the Nightforge.",
+  "fx": "hall",
+  "feel": "stern",
+  "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+  "anchor": "ae3133086b7518919b33e8ae1bc66f8f83ced77a651dde44596afa60c92ddc67",
+  "take": "da392554b834",
+  "master": "264cb6ea88b936132f3795a5afaf49af878bac7be56e994b2f4a42a5808d1ea9",
+  "session": "vael-stern",
+  "source": "666eda88ff97892a403c2e0cb79ac9dbf6c8f27cde100c386368c4524c8a7c9b"
+ },
+ "choirOut-1-0": {
+  "actor": "corvane",
+  "text": "They came through the Choir alive. I should have liked to meet this captain in a better century.",
+  "fx": "",
+  "feel": "calm",
+  "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+  "anchor": "d76268a92a3c9fdf1822a17bdf27f2fb8ff0091676dbde0db147437e2775615c",
+  "take": "4210a38c4ea5",
+  "master": "738150e486aad137f7e826548fd83e3b488d999622cdee0a3aecd4bd3f02257c",
+  "session": "corvane-calm",
+  "source": "d76268a92a3c9fdf1822a17bdf27f2fb8ff0091676dbde0db147437e2775615c"
+ },
+ "choirOut-1-1": {
+  "actor": "corvane",
+  "text": "Bring the Rim Fleet about. We will wait for her at the Gate, and we will not insult her by hiding.",
+  "fx": "",
+  "feel": "stern",
+  "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+  "anchor": "d76268a92a3c9fdf1822a17bdf27f2fb8ff0091676dbde0db147437e2775615c",
+  "take": "79af3f9fafb0",
+  "master": "b43898428ab9ce34d25ee7b4526823e9712ee5d53af00ff9b9c153f17f151635",
+  "session": "corvane-stern",
+  "source": "098c671ac024afe8e252339d479a608e027f488d0e006f63953140f24532555c"
+ },
+ "gateIn-0-0": {
+  "actor": "corvane",
+  "text": "Captain of the Orihime. I am Corvane. Behind me is the last star of your galaxy. I am ordered to see you never pass it.",
+  "fx": "",
+  "feel": "stern",
+  "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+  "anchor": "d76268a92a3c9fdf1822a17bdf27f2fb8ff0091676dbde0db147437e2775615c",
+  "take": "bd58d41d04d8",
+  "master": "ee7f608f1ed55fbd3ff4655b64f3fb99cf17be401f91832c864ad35311387dfd",
+  "session": "corvane-stern",
+  "source": "098c671ac024afe8e252339d479a608e027f488d0e006f63953140f24532555c"
+ },
+ "gateIn-0-2": {
+  "actor": "corvane",
+  "text": "I cannot. I think you knew that.",
+  "fx": "",
+  "feel": "sad",
+  "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+  "anchor": "d76268a92a3c9fdf1822a17bdf27f2fb8ff0091676dbde0db147437e2775615c",
+  "take": "01ed967397bb",
+  "master": "4de1fa473cdf3d568907b55eddf13b9fb1a9b63f93c616ff2bbcfae5f131a1eb",
+  "session": "corvane-sad",
+  "source": "b6b6c572a41794528fbaa64e127a75b82530e3cdd37956c5a381bd0b86b30e1b"
+ },
+ "gateOut-0-0": {
+  "actor": "corvane",
+  "text": "Well fought. The Regent will tell my people that I failed. Tell yours that I did not mind losing to you.",
+  "fx": "",
+  "feel": "sad",
+  "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+  "anchor": "d76268a92a3c9fdf1822a17bdf27f2fb8ff0091676dbde0db147437e2775615c",
+  "take": "eb9cb2270528",
+  "master": "9ef1c378cd2384ce6c6e05105f82e2c9eb37c67a1122153f67b3050075a1b2c7",
+  "session": "corvane-sad",
+  "source": "b6b6c572a41794528fbaa64e127a75b82530e3cdd37956c5a381bd0b86b30e1b"
+ },
+ "r-gateCorvane-0": {
+  "actor": "corvane",
+  "text": "Escorts, withdraw. This is between the two of us.",
+  "fx": "comms",
+  "feel": "stern",
+  "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+  "anchor": "d76268a92a3c9fdf1822a17bdf27f2fb8ff0091676dbde0db147437e2775615c",
+  "take": "b5362c14d437",
+  "master": "40f2e5b53d53f878327af03b2cf8dec4e1938eb02d3b0abc466158287cf02f7c",
+  "session": "corvane-stern",
+  "source": "098c671ac024afe8e252339d479a608e027f488d0e006f63953140f24532555c"
+ },
+ "r-gateLow-0": {
+  "actor": "corvane",
+  "text": "Magnificent. All batteries. Give her everything we have!",
+  "fx": "comms",
+  "feel": "shout",
+  "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+  "anchor": "d76268a92a3c9fdf1822a17bdf27f2fb8ff0091676dbde0db147437e2775615c",
+  "take": "806dba986570",
+  "master": "d13eafdf00fed7581938122599431ab2121d70289dba3fe352ac57f6400a25d5",
+  "session": "corvane-shout",
+  "source": "b397a6a32367cd2ba8654f8b346022a1529f448159bf07362e8d4d19ce444f98"
+ }
+}

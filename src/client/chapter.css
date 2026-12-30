@@ -1,0 +1,201 @@
+.menu.chapter { overflow:hidden; background:#06091a; }
+.menu.chapter .key-art, .menu.chapter::before { display:none; }
+.nightforge {
+  --gutter:max(6.4vw,env(safe-area-inset-left));
+  --art:url('./art/painted/nightforge.webp');
+  --scale:clamp(14px,min(1.14vw,2.04vh),35px);
+  --line:rgba(210,205,200,.26);
+  background:linear-gradient(90deg,#02061555,transparent 60%),var(--art) 67% center / cover no-repeat;
+  color:var(--porcelain);
+  display:flex;
+  position:relative;
+  height:100dvh;
+  padding: max(3.2vh,env(safe-area-inset-top)) max(3vw,env(safe-area-inset-right)) max(3vh,env(safe-area-inset-bottom)) var(--gutter);
+  user-select:none;
+  font-size:var(--scale);
+  overflow:auto;
+}
+.nightforge button { border:0; background:none; padding:0; display:flex; align-items:center; min-height:2.4em; }
+.nightforge .glyph,.reel-visit .glyph { width:1.23em; height:1.23em; stroke-width:1.6; }
+.nightforge .chapter-exit {
+  position:absolute; top:max(4.1vh,env(safe-area-inset-top)); left:var(--gutter); z-index:2;
+  color:#c6cfea; font:600 .94em var(--type); text-transform:uppercase; letter-spacing:.115em; gap:.68em;
+}
+.nightforge .chapter-exit:hover { color:var(--gold); }
+.chapter-details { margin-block:auto; padding-top:2.7em; width:min(26.6em,42vw); }
+.chapter-details h1 {
+  font:500 min(3.28em,5.1vw)/1.08 var(--title); white-space:nowrap; letter-spacing:-.043em;
+  margin:.27em 0 .18em -.045em;
+  color:#ffeec7; text-shadow:0 1px 13px #ed8d361f;
+}
+.chapter-number, .chapter-orbit { text-transform:uppercase; display:flex; align-items:center; white-space:nowrap; }
+.chapter-number { gap:.78em; color:var(--gold); font:500 1.05em var(--type); letter-spacing:.19em; }
+.chapter-number b { font:500 1.09em var(--title); letter-spacing:.22em; }
+.chapter-number i { background:linear-gradient(90deg,#dda86462,#f5cc86 96%); width:3.2em; height:1px; }
+.chapter-number .glyph { height:.94em; width:.94em; fill:currentColor; }
+.chapter-orbit { color:#f2cd93; font:500 .98em var(--type); letter-spacing:.18em; gap:.93em; }
+.chapter-orbit i { width:.26em; height:.26em; background:currentColor; transform:rotate(45deg); }
+.chapter-intro { max-width:23em; margin:1.46em 0 1.54em; font:400 1.08em/1.51 Barlow,sans-serif; text-wrap:pretty; color:#dae1f1; text-shadow:0 1px 6px #000; }
+.chapter-crew { display:flex; align-items:center; gap:.84em; margin:0 0 1.52em; }
+.boarding-party { display:flex; align-items:center; gap:.4em; }
+.boarding-party button {
+  width:3.08em; height:3.08em; border-radius:50%; border:1px solid #b3caed80; position:relative;
+  background:linear-gradient(160deg,#2c3158,#070d21);
+}
+.boarding-party canvas { width:100%; height:100%; border-radius:50%; }
+.boarding-party button:hover { border-color:var(--gold); }
+.boarding-party button[aria-pressed=true] {
+  background:linear-gradient(150deg,#db9149,#772633);
+  border:2px solid #ffdf9e; box-shadow:0 0 .84em #df884338;
+}
+.boarding-party button[aria-pressed=true]::after { content:''; position:absolute; bottom:-.29em; left:calc(50% - .23em); width:.47em; height:.47em; background:#ffe6a7; rotate:45deg; }
+.chapter-crew > span { font:500 1.18em var(--type); }
+.nightforge .chapter-rank { color:#e1c69a; font:500 1.12em var(--type); margin-left:auto; gap:.4em; }
+.nightforge .chapter-rank:hover { color:#fff1c8; }
+.chapter-rank .glyph { width:1.09em; }
+.chapter-rank .glyph:last-child { width:.7em; }
+.chapter-actions { display:grid; gap:.27em; }
+.nightforge .chapter-actions > button {
+  gap:.8em; min-height:2.82em; padding:0 .94em; font:500 1.32em var(--type); color:#f3ebdd;
+  border-bottom:1px solid var(--line); transition:background-color .15s;
+}
+.chapter-actions b { font-weight:500; }
+.chapter-actions .glyph { width:1.08em; }
+.chapter-actions .glyph:first-child { color:#f5c67b; }
+.chapter-actions > button > :last-child { margin-left:auto; }
+.chapter-actions time { color:#c3cee0; font-size:.78em; font-variant-numeric:tabular-nums; }
+.chapter-actions button:is(:hover,:focus-visible) { background-color:#afcaf329; }
+.nightforge .chapter-actions .chapter-play {
+  border:1px solid #fff3c4;
+  background:linear-gradient(108deg,#efb866,#ffe6ad 63%,#ebb060);
+  color:#221829;
+  clip-path:polygon(0 0,calc(100% - .52em) 0,100% .52em,100% 100%,.52em 100%,0 calc(100% - .52em));
+}
+.chapter-actions .chapter-play b { font-weight:600; }
+.chapter-actions .chapter-play .glyph:first-child { color:inherit; fill:currentColor; width:.98em; }
+.chapter-actions .chapter-play:is(:hover,:focus-visible) { background:#ffe6ae; }
+.chapter-actions .chapter-play:focus-visible { box-shadow:inset 0 0 0 2px #ffdfa1,inset 0 0 0 4px #322440; }
+.chapter-note { color:#b6c1d9; display:flex; align-items:center; gap:.63em; font:400 .89em/1.4 Barlow,sans-serif; margin-top:1.68em; text-shadow:0 2px 5px #020716; }
+.chapter-note .glyph { width:1.04em; height:1.04em; }
+.reel-visit {
+  position:absolute; top:1em; right:1em; color:#ffdd9e; background:#090e1fee; border:1px solid #ddac6480;
+  display:flex; gap:.55em; align-items:center; font:600 1.02em var(--type); padding:.64em .91em;
+}
+.reel-visit .glyph { width:.88em; fill:currentColor; }
+.reel-visit:is(:hover,:focus-visible) { color:#051426; background:#ffda98; }
+@media (max-aspect-ratio:1.37) and (orientation:landscape) {
+  .nightforge { --scale:clamp(13px,1.5vw,27px); --gutter:4vw;
+    background:linear-gradient(90deg,#030717e8 4%,#050a1bad 36%,transparent 60%),var(--art) 61% center / cover no-repeat; }
+}
+@media (orientation:portrait) {
+  .nightforge {
+    --scale:clamp(14px,min(3.68vw,2.06vh),29px);
+    --gutter:max(6.5vw,env(safe-area-inset-left));
+    display:block; padding-inline:var(--gutter); padding-top:max(35dvh,73vw); padding-bottom:max(2em,env(safe-area-inset-bottom));
+    background:linear-gradient(0deg,#050918,transparent 24vw) top center / 100% max(42dvh,84vw) no-repeat,
+      var(--art) top right / auto max(42dvh,84vw) no-repeat, #050918;
+  }
+  .nightforge .chapter-exit { top:max(2.6dvh,env(safe-area-inset-top)); text-shadow:0 0 4px #01091b; background-color:#02071899; padding-inline:.88em; }
+  .chapter-details { width:100%; padding:0; }
+  .chapter-details h1 { font-size: min(3.25em,10.32vw); }
+  .chapter-number { font-size:.92em; }
+  .chapter-intro { margin:1em 0 1.23em; max-width:27em; }
+  .chapter-crew { margin-bottom:1.06em; gap:.7em; }
+  .boarding-party button { width:3em; height:3em; }
+  .chapter-note { margin-top:1.2em; }
+  .reel-visit { right:.6em; top:.55em; font-size:.93em; }
+}
+@media (max-width:365px) and (orientation:portrait) {
+  .nightforge { --gutter:5vw; }
+  .chapter-crew { gap:.53em; }
+  .boarding-party { gap:.32em; }
+  .boarding-party button { width:2.8em; height:2.8em; }
+  .chapter-note { font-size:.81em; }
+}
+@media (max-height:690px) and (orientation:landscape) {
+  .nightforge { --scale:clamp(12px,min(1.35vw,2.38vh),16px); --gutter:max(4.1vw,env(safe-area-inset-left)); }
+  .nightforge .chapter-exit { top:max(2vh,env(safe-area-inset-top)); }
+  .chapter-details { width: min(27em,45vw); padding-top:2em; }
+  .chapter-intro { margin:.86em 0; }
+  .chapter-crew { margin-bottom:1em; }
+  .chapter-note { margin-top:1em; }
+}
+@media (max-height:500px) and (orientation:landscape) {
+  .nightforge { padding-block:2.5vh; }
+  .chapter-details { padding-top:2.6em; }
+  .chapter-details h1 { font-size:min(4.94vw,3.2em); }
+  .chapter-intro { display:none; }
+  .chapter-number { position:absolute; top:2vh; left:29vw; min-height:2.35em; font-size:.91em; }
+  .chapter-number i,.chapter-number .glyph { display:none; }
+  .chapter-orbit { margin-bottom:.81em; }
+  .chapter-crew { margin:0 0 .8em; }
+  .nightforge .chapter-actions > button { min-height:2.52em; }
+}
+@media (max-height:355px) and (orientation:landscape) {
+  .nightforge { padding-block:0; }
+  .chapter-details { width:49vw; padding-top:2.15em; }
+  .chapter-details h1 { margin-block:.16em; }
+  .chapter-crew { margin-bottom:.44em; }
+  .chapter-orbit { display:none; }
+  .chapter-note { margin-top:.72em; font-size:.81em; }
+  .chapter-number { left:26vw; font-size:.8em; }
+}
+
+
+@media (orientation:portrait) and (max-height:750px) {
+  .nightforge { padding-top:36dvh; padding-bottom:max(1em,env(safe-area-inset-bottom)); background-size:100% 44dvh,auto 44dvh,auto; }
+  .chapter-intro { margin:.62em 0; }
+  .chapter-crew { margin-bottom:.85em; }
+  .chapter-note { margin-top:1em; }
+}
+@media (orientation:portrait) and (max-height:660px) {
+  .nightforge { padding-top:37.3dvh; background-position:center top,74% top,center; }
+  .chapter-intro { display:none; }
+  .chapter-orbit { margin-bottom:.85em; font-size:.86em; }
+  .chapter-actions { gap:0; }
+  .nightforge .chapter-actions > button { min-height:max(44px,2.44em); font-size:1.22em; }
+  .chapter-note { margin-top:.88em; }
+  .chapter-details h1 { margin-top:.18em; }
+}
+@media (max-height:500px) and (orientation:landscape) {
+  .nightforge {
+    background:linear-gradient(90deg,#0206154d,#02061581 45%,transparent 57%),var(--art) 54% center / cover no-repeat;
+  }
+  .chapter-crew > span { font-size:1.11em; }
+  .nightforge .chapter-rank { gap:.23em; }
+  .chapter-number { text-shadow:0 1px 4px #040517; }
+  .chapter-actions time { color:#e4eaf4; text-shadow:0 0 4px #040517; }
+}
+@media (orientation:landscape) and (max-width:620px) {
+  .chapter-number b { display:none; }
+  .chapter-number { left:30vw; }
+  .chapter-details { width:45vw; }
+  .chapter-crew > span { display:none; }
+}
+
+.nightforge { isolation:isolate; }
+.chapter-motion { position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:-1; }
+.chapter-motion canvas { position:absolute; display:block; }
+@media (orientation:portrait) {
+  .chapter-motion { mask-image:linear-gradient(black 54%,transparent 96%); }
+}
+
+@media (orientation:portrait) {
+  .nightforge .chapter-actions > button { min-height:2.47em; }
+  .chapter-intro { margin:.78em 0 .88em; line-height:1.38; }
+  .chapter-note { margin-top:.8em; }
+}
+@media (orientation:portrait) and (max-height:810px) {
+  .nightforge { padding-top:34dvh; padding-bottom:max(.76em,env(safe-area-inset-bottom)); }
+  .chapter-intro { font-size:1em; }
+}
+@media (orientation:portrait) and (max-height:710px) {
+  .chapter-intro { display:none; }
+  .chapter-orbit { margin-bottom:.8em; }
+  .nightforge .chapter-actions > button { font-size:1.2em; min-height:44px; }
+}
+@media (orientation:landscape) and (max-height:500px) {
+  .nightforge .chapter-actions > button { font-size:1.2em; min-height:2.43em; }
+  .chapter-actions { gap:0; }
+  .chapter-note { margin-top:.66em; }
+}

@@ -1,9 +1,14 @@
-import { addHazard, alarm, between, damageEnemy, deed, emit, free, radio, random, resolvePlayer, scale, setEnemy, stepHazard, stepPending, stepShot, isTargetable } from './combat.ts';
-import { BARRAGE, ROCK, SHIP, SIEGE, ENEMIES, PLAYER, STEALTH, isBoss, onGround } from './data.ts';
+import { VOYAGE_END } from '../story/acts.ts';
+import { BLUE_SIGNAL, RED_SIGNAL, isPassage, newPassage, stepPassage } from './passage.ts';
+import { asksToSpeak, gathered, yieldedVane } from './parley.ts';
+import { beside, districtSummary, reliefCells, TRANSFER_TICKS, wards } from './relief.ts';
+import { quote, type Finish } from './plans.ts';
+import { addHazard, alarm, between, damageEnemy, deed, emit, free, radio, random, resolvePlayer, scale, setEnemy, stepHazard, stepPending, stepShot, stepSupport, isTargetable } from './combat.ts';
+import { BARRAGE, ROCK, SHIP, SIEGE, ENEMIES, PLAYER, STEALTH, STORM, isBoss, onGround } from './data.ts';
 import { DIFFICULTIES } from './difficulty.ts';
 import { stepBoss, snareBoss } from './enemies/bosses.ts';
 import { stepGrunt } from './enemies/grunts.ts';
-import { onSpawn } from './enemies/moves.ts';
+import { onSpawn, PARRY_LANDS } from './enemies/moves.ts';
 import {
   BAG_SIZE, MAX_PART, MAX_PLUS, MAX_STAT, WORN, baseOf, derive, fits, levelCost, partCost, rollItem, salvageValue, upgradeCost,
   starterBag, type Item, type WornSlot,
@@ -11,23 +16,25 @@ import {
 import { dist, segmentDistance } from './math.ts';
 import { createPlayer, isStanding, setState, stepPlayer } from './player.ts';
 import { CLEAN, FAIR, JUMP, newStitch, pull, stitchScore } from './jump.ts';
-import { ACT_END, FIRST, STAGES, lightAt, unlocked, type StageId } from './stages.ts';
-import type { SceneId } from '../story/scenes.ts';
+import { ORDER_TICKS, award, extract, newSortie, stepRescue, winningOrder, type Order, type Mission } from './rescue.ts';
+import { FIRST, GROUND_EXIT_RADIUS, STAGES, berth, lightAt, needsJump, shuttleETA, unlocked, type StageId } from './stages.ts';
+import { sceneOf, type SceneId } from '../story/scenes.ts';
 import { talkOf, type LookId, type TalkId } from '../story/talks.ts';
 import type { CastId } from '../story/cast.ts';
-import { errandOf, isUnlocked, talkFor, type ErrandId } from './errands.ts';
-import { Btn, MAX_PLAYERS, type BossKind, type Campaign, type Craft, type Enemy, type EnemyKind, type Player, type PlayerInput, type Profile, type ShipPart, type Stat, type World } from './types.ts';
-import { confine, envOf, inside, type Env } from './zone.ts';
+import { LOCKED, errandOf, isUnlocked, talkFor, type ErrandId } from './errands.ts';
+import { Btn, MAX_PLAYERS, TICK_RATE, type BossKind, type Campaign, type Craft, type Enemy, type EnemyKind, type Player, type PlayerInput, type Profile, type ShipPart, type Stat, type World } from './types.ts';
+import { confine, envOf, inside, recoveryDirection, type Env } from './zone.ts';
 
 /** Plain data only, which is all that ever comes in here. */
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 export const LAMP_RANGE = 120;
 const WIPE_TICKS = 250;
-/** Longest a cinematic can hold the party if somebody has walked away. */
-const SCENE_LIMIT = 60 * 100;
+/** Give every client time to load and watch the full score before retiring a missing vote. */
+const sceneLimit = (id: SceneId) => Math.ceil(TICK_RATE * Math.max(100, (sceneOf(id).duration ?? 0) + 20));
 
 export const newCampaign = (): Campaign => ({
+  records: {},
   done: [], found: [], seen: [], ship: { hull: 0, guns: 0, missiles: 0, engine: 0, cannon: 0 }, difficulty: 1, told: {}, errands: {}, loop: 0,
 });
 
@@ -68,7 +75,7 @@ function spawnGroup(w: World, list: (typeof STAGES)[StageId]['roam'], room: numb
       if (room < 0 || quiet) continue;
       if (boss) {
         setEnemy(e, 'wake');
-        emit(w, { e: 'boss', kind: g.k as BossKind });
+        if (!STAGES[w.stage].rooms[room]!.siege && g.k !== 'warden') emit(w, { e: 'boss', kind: g.k as BossKind });
         if (g.k === 'carrion' && !STAGES[w.stage].rooms[room]!.siege) {
           for (const [ox, oy] of [[-150, -52], [-40, -66], [70, -60], [-90, 56]] as const) Object.assign(spawnEnemy(w, 'turret', e.x + ox, e.y + oy, room), { parent: e.id, ox, oy });
         }
@@ -99,13 +106,14 @@ export function refit(w: World, p: Player, heal = false): void {
 
 function place(w: World, p: Player): void {
   const stage = STAGES[w.stage];
-  const spot = w.lamp >= 0 ? stage.lamps[w.lamp]! : stage.start;
+  const lamp = w.lamp >= 0 ? stage.lamps[w.lamp] : undefined;
+  const spot = lamp ?? stage.start;
   const space = stage.mode === 'space';
   const k = [0, 1, -1, 2][p.slot % 4]!;
   const wide = p.craft === 'foot' ? 1 : 1.5;
-  const [x, y] = space ? [spot.x + (p.craft === 'ship' ? 0 : 90), spot.y + (p.craft === 'ship' ? 0 : k * 110)] : [spot.x + k * 62 * wide, spot.y + 62];
+  const [x, y] = space ? [spot.x + (p.craft === 'ship' ? 0 : 90), spot.y + (p.craft === 'ship' ? 0 : k * 110)] : [(lamp?.rallyX ?? spot.x) + k * 62 * wide, spot.y + 62];
   [p.x, p.y] = confine(envOf(w), x, y, 24, null);
-  Object.assign(p, { vx: 0, vy: 0, kx: 0, ky: 0, room: -1, heat: 0, jam: false, cool: 0, cool2: 0, revive: 0, pending: null, iframes: 40, dx: space ? 1 : 0, dy: space ? 0 : -1 });
+  Object.assign(p, { vx: 0, vy: 0, kx: 0, ky: 0, room: -1, heat: 0, jam: false, cool: 0, cool2: 0, jumpCool: 0, revive: 0, pending: null, iframes: 40, dx: space ? 1 : 0, dy: space ? 0 : -1 });
   setState(p, 'free');
 }
 
@@ -113,14 +121,37 @@ function takeHelm(w: World): void {
   if (!w.players.some((p) => p.id === w.helm)) w.helm = [...w.players].sort((a, b) => a.slot - b.slot)[0]?.id ?? 0;
 }
 
+/** A patrol arrives with its terrain. Opening a second route must not revive
+ * patrols the players have already defeated on the first one. */
+function patrols(w: World, before?: Env): void {
+  const env = envOf(w);
+  const groups = env.stage.roam.filter(({ x, y }) => {
+    const here = (area: Env) => area.floor.some((f) => inside(f, x, y, 0));
+    return here(env) && !(before && here(before));
+  });
+  spawnGroup(w, groups, -1);
+}
+
+function clearRoom(w: World, room: number): void {
+  const before = envOf(w);
+  w.done |= 1 << room;
+  w.active = -1;
+  patrols(w, before);
+}
+
 function populate(w: World): void {
-  w.enemies = [];
+  // A beacon visit resets patrols, but never removes the speaker.
+  const vane = yieldedVane(w);
+  w.enemies = vane ? [vane] : [];
   w.shots = [];
   w.hazards = [];
+  w.sortie.support = {};
   w.pickups = w.pickups.filter((k) => k.kind === 'grave');
   w.broken = 0;
   w.rocks = STAGES[w.stage].props.map((p) => (p.kind === 'rock' ? Math.round(p.r * ROCK.hp) : 0));
-  spawnGroup(w, STAGES[w.stage].roam, -1);
+  patrols(w);
+  const site = STAGES[w.stage].recovery;
+  if (site && w.recovery >= 0 && !w.complete) spawnGroup(w, site.reinforcements, -1);
 }
 
 /** Put somebody at the start (or last beacon) in whatever they should be driving there. */
@@ -134,7 +165,8 @@ function settle(w: World, p: Player): void {
 }
 
 export function loadStage(w: World, id: StageId): void {
-  Object.assign(w, { stage: id, alarm: false, siege: 0, done: 0, open: 0, active: -1, wave: 0, chests: 0, lamp: -1, complete: false, wipe: 0, said: [], pickups: [] });
+  w.sortie = newSortie();
+  Object.assign(w, { stage: id, alarm: false, siege: 0, recovery: -1, done: 0, open: 0, active: -1, wave: 0, chests: 0, lamp: -1, complete: false, wipe: 0, said: [], introduced: 0, pickups: [] });
   takeHelm(w);
   populate(w);
   for (const p of [...w.players, ...w.away]) {
@@ -165,7 +197,11 @@ export function foresee(now: Pick<World, 'tick' | 'campaign' | 'players' | 'helm
 /** Queue cinematics, then move to `next` (or carry on here if null). */
 export function playScenes(w: World, scenes: (SceneId | undefined)[], next: StageId | null): void {
   const queue = scenes.filter((s) => !!s);
-  if (queue.length) w.scene = { id: queue[0]!, t: 0, ready: [], queue: queue.slice(1), next, ...(queue[0] === 'jump' ? { stitch: newStitch() } : {}) };
+  const id = queue[0];
+  if (id) w.scene = { id, t: 0, ready: [], queue: queue.slice(1), next,
+    ...(id === 'jump' ? { stitch: newStitch() } : {}),
+    ...(isPassage(id) ? { passage: newPassage(id) } : {}),
+  };
   else if (next) loadStage(w, next);
 }
 
@@ -173,12 +209,24 @@ function stepScene(w: World): void {
   const s = w.scene!;
   s.t++;
   const everyone = w.players.every((p) => s.ready.includes(p.id));
-  if (!everyone && s.t < (s.stitch ? JUMP.end : SCENE_LIMIT)) return;
+  if (s.passage) {
+    // The party can explicitly hand over to the crew from the pause menu.
+    // There is no movie timeout. Handing over awards no unearned batteries.
+    if (s.passage.complete < 88 && !everyone) return;
+    if (s.id === 'blueRun') {
+      w.campaign.convoy = Math.max(w.campaign.convoy ?? 0, s.passage.saves);
+    }
+  } else if (!everyone && s.t < (s.stitch ? JUMP.end : s.id === 'rollCall' ? ORDER_TICKS : sceneLimit(s.id))) return;
+  if (s.id === 'rollCall') w.campaign.order = winningOrder(w);
   if (s.stitch) w.sewn = stitchScore(s.stitch);
   if (!w.campaign.seen.includes(s.id)) w.campaign.seen.push(s.id);
   w.scene = null;
   if (s.queue.length) playScenes(w, s.queue, s.next);
   else if (s.next) loadStage(w, s.next);
+  else {
+    const order = sceneOf(s.id).resume;
+    if (order) radio(w, order);
+  }
 }
 
 /** Where a finished mission leads: to the next one until there is a ship, and back aboard after that. */
@@ -186,9 +234,10 @@ const onward = (c: Campaign): StageId => (unlocked(c, 'orihime') ? 'orihime' : F
 
 export function createWorld(seed: number, campaign: Campaign): World {
   const w: World = {
+    sortie: newSortie(),
     tick: 0, rng: seed | 0, nextId: 1, campaign: clone(campaign), stage: 'harbor', done: 0, open: 0, broken: 0, active: -1, rocks: [],
-    players: [], away: [], enemies: [], shots: [], hazards: [], pickups: [], chests: 0, lamp: -1, wave: 0, alarm: false, siege: 0, helm: 0,
-    scene: null, complete: false, wipe: 0, sewn: 0, said: [], bags: new Map(), dirty: new Set(), events: [],
+    players: [], away: [], enemies: [], shots: [], hazards: [], pickups: [], chests: 0, lamp: -1, wave: 0, alarm: false, siege: 0, recovery: -1, helm: 0,
+    scene: null, complete: false, wipe: 0, sewn: 0, said: [], introduced: 0, bags: new Map(), dirty: new Set(), events: [],
   };
   const on = onward(w.campaign);
   if (on === 'orihime') loadStage(w, on);
@@ -208,6 +257,21 @@ export function addPlayer(w: World, profile: Profile): Player | null {
   w.players.push(p);
   takeHelm(w);
   settle(w, p);
+  // No checkpoint is required for the duel. A late local or network
+  // player joins on the court, outside speaking distance, with a clear
+  // path to Vane even when she has yielded at the far rim.
+  const v=yieldedVane(w);
+  if(v&&!w.scene){
+    const room=STAGES.nightforge.rooms.find(r=>r.goal)!.area;
+    if(room.kind==='circle'){
+      const x=room.x-v.x,y=room.y-v.y;
+      const bearing=Math.hypot(x,y)<room.r-294?0:Math.atan2(x,y);
+      const a=bearing+[0,-.36,.36,.72][slot]!;
+      [p.x,p.y]=confine(envOf(w),v.x+248*Math.sin(a),v.y+248*Math.cos(a),24,room);
+      p.dx=-Math.sin(a);
+      p.dy=-Math.cos(a);
+    }
+  }
   return p;
 }
 
@@ -216,6 +280,9 @@ export function removePlayer(w: World, id: number): void {
   w.away = w.away.filter((p) => p.id !== id);
   w.pickups = w.pickups.filter((g) => g.player !== id);
   w.bags.delete(id);
+  delete w.sortie.earned[id];
+  delete w.sortie.support[id];
+  if (w.sortie.result) delete w.sortie.result.votes[id];
   relieve(w, id);
 }
 
@@ -225,6 +292,7 @@ export function parkPlayer(w: World, id: number): void {
   if (!p) return;
   w.players = w.players.filter((o) => o !== p);
   w.away.push(p);
+  delete w.sortie.support[id];
   relieve(w, id);
   if (w.players.length) emit(w, { e: 'note', text: `${p.name} lost connection. Their place is being held.`, who: 0 });
 }
@@ -268,11 +336,12 @@ function relieve(w: World, id: number): void {
 function give(w: World, p: Player, item: Item): void {
   const bag = w.bags.get(p.id)!;
   if (bag.items.length >= BAG_SIZE) {
-    p.scrap += salvageValue(item);
+    award(w, p, salvageValue(item));
     emit(w, { e: 'note', text: 'Bag full: salvaged for scrap', who: p.id });
     return;
   }
   bag.items.push({ ...item, uid: bag.nextUid++ });
+  award(w, p, 0, 0, 1);
   w.dirty.add(p.id);
   emit(w, { e: 'loot', x: p.x, y: p.y, who: p.id, name: baseOf(item.base).name, rarity: item.rarity });
 }
@@ -293,6 +362,7 @@ export type Action =
   | { a: 'unequip'; slot: WornSlot }
   | { a: 'salvage'; uid: number }
   | { a: 'upgrade'; uid: number }
+  | { a: 'build'; mission: Mission; finish: Finish }
   | { a: 'level'; stat: Stat }
   | { a: 'part'; part: ShipPart }
   | { a: 'travel'; to: StageId }
@@ -302,7 +372,7 @@ export type Action =
   | { a: 'again' }
   /** The end of a conversation: `pick` is the answer given. */
   | { a: 'talk'; id: TalkId; pick: number }
-  | { a: 'ready'; scene: SceneId }
+  | { a: 'ready'; scene: SceneId; order?: Order }
   | { a: 'pull'; t: number };
 
 /** Returns why not, or null if it was done. The client never decides any of this. */
@@ -311,7 +381,10 @@ export function act(w: World, pid: number, m: Action): string | null {
   const bag = w.bags.get(pid);
   if (!p || !bag) return 'No such player.';
   if (m.a === 'ready') {
-    if (w.scene?.id === m.scene && !w.scene.ready.includes(pid)) w.scene.ready.push(pid);
+    if (w.scene?.id === m.scene && !w.scene.ready.includes(pid)) {
+      if (m.scene === 'rollCall' && w.sortie.result) w.sortie.result.votes[pid] = m.order ?? 'reserve';
+      w.scene.ready.push(pid);
+    }
     return null;
   }
   if (m.a === 'pull') {
@@ -319,6 +392,7 @@ export function act(w: World, pid: number, m: Action): string | null {
     return null;
   }
   if (w.scene) return 'Not during a scene.';
+  if ((m.a === 'equip' || m.a === 'unequip' || m.a === 'salvage') && !isUnlocked(w.campaign, 'gear')) return LOCKED.gear;
   const hub = STAGES[w.stage].mode === 'hub';
   const calm = w.active < 0;
   const heroes = w.players.map((o) => o.hero);
@@ -347,15 +421,29 @@ export function act(w: World, pid: number, m: Action): string | null {
       bag.items = bag.items.filter((i) => i !== item);
       p.scrap += salvageValue(item);
       break;
+    case 'build': {
+      if (!hub || !atStation(w,p,'workshop')) return 'Visit the Engine Workshop to build equipment.';
+      if (!isUnlocked(w.campaign,'workshop',heroes)) return 'Ask Mira to show you the bench first.';
+      const plan=quote(w.campaign,m.mission,m.finish);
+      if (!plan.rank) return 'Rescue a crew on that route first.';
+      if (!plan.unlocked) return 'Both crews are needed to tune this design.';
+      if (bag.items.length>=BAG_SIZE) return 'Free a slot in your bag first.';
+      if (!pay(plan.cost)) return 'Not enough scrap or cores.';
+      give(w,p,plan.item);
+      break;
+    }
     case 'upgrade':
       if (!hub) return 'Mira needs her workshop for that.';
       if (!isUnlocked(w.campaign, 'workshop', heroes)) return 'Ask Mira to show you the bench first.';
+      if (!atStation(w, p, 'workshop')) return 'Use the bench in the Engine Workshop.';
       if (!item || item.plus >= MAX_PLUS) return 'It cannot be improved further.';
       if (!pay(upgradeCost(item))) return 'Not enough scrap or cores.';
       item.plus++;
       break;
     case 'level': {
-      if (!hub && !nearLamp(w, p)) return 'Rest at a beacon first.';
+      if (!isUnlocked(w.campaign, 'training')) return LOCKED.training;
+      if (!calm) return 'Not in the middle of a fight.';
+      if (!atStation(w, p, 'training')) return hub ? 'Visit the Training Deck.' : 'Rest at a beacon first.';
       if (p.stats[m.stat] >= MAX_STAT) return 'Already at its peak.';
       if (!pay({ scrap: levelCost(p.stats), cores: 0 })) return 'Not enough scrap.';
       p.stats[m.stat]++;
@@ -366,6 +454,7 @@ export function act(w: World, pid: number, m: Action): string | null {
       const have = w.campaign.ship[m.part];
       if (!hub) return 'Only aboard ship.';
       if (!isUnlocked(w.campaign, 'workshop', heroes)) return 'Ask Mira to show you the bench first.';
+      if (!atStation(w, p, 'workshop')) return 'Use the bench in the Engine Workshop.';
       if (have >= MAX_PART) return 'Already as good as it gets.';
       if (!pay(partCost(have))) return 'Not enough scrap or cores.';
       w.campaign.ship[m.part]++;
@@ -373,12 +462,20 @@ export function act(w: World, pid: number, m: Action): string | null {
       emit(w, { e: 'levelup', x: p.x, y: p.y, who: p.id });
       return null;
     }
-    case 'travel':
+    case 'travel': {
       if (!hub) return 'Return to the ship first.';
       if (!isUnlocked(w.campaign, 'chart')) return 'The captain wants a word first.';
       if (STAGES[m.to].mode === 'hub' || !unlocked(w.campaign, m.to)) return 'No course to there yet.';
-      playScenes(w, STAGES[m.to].near ? [STAGES[m.to].intro] : [w.campaign.seen.includes('firstJump') ? undefined : 'firstJump', 'jump', STAGES[m.to].intro], m.to);
+      const { seen } = w.campaign;
+      const course: (SceneId | undefined)[] = !needsJump(berth(w.campaign), m.to) ? [] : [seen.includes('firstJump') ? undefined : 'firstJump', 'jump'];
+      // Older voyages can already be at Pluto without having met Vane.
+      if (m.to === 'nightforge' && !seen.includes('inTow')) {
+        if (!seen.includes('passengerList')) course.push(...RED_SIGNAL);
+        course.push(...BLUE_SIGNAL);
+      }
+      playScenes(w, [...course, STAGES[m.to].intro], m.to);
       return null;
+    }
     case 'difficulty':
       if (!hub && w.campaign.done.length) return 'Change this aboard ship.';
       if (!DIFFICULTIES[m.n]) return 'No such difficulty.';
@@ -404,9 +501,10 @@ export function act(w: World, pid: number, m: Action): string | null {
       return null;
     }
     case 'again':
-      if (!hub || !w.campaign.done.includes(ACT_END)) return 'Finish the act first.';
+      if (!hub || !w.campaign.done.includes(VOYAGE_END)) return 'Finish the voyage first.';
       w.campaign.loop++;
       w.campaign.done = [...FIRST];
+      w.campaign.berth = 'harbor';
       emit(w, { e: 'note', text: 'The voyage begins again. It remembers you.', who: 0 });
       return null;
   }
@@ -417,6 +515,15 @@ export function act(w: World, pid: number, m: Action): string | null {
 
 /** How close you stand to talk to somebody. */
 export const TALK_RANGE = 115;
+
+/** Physical stations have the same reach on the authoritative simulation
+ * and on the local HUD. A field beacon offers training away from the ship. */
+export function atStation(w: {stage: StageId; active: number}, p: {x:number; y:number}, station: 'workshop' | 'training' | 'jukebox'):boolean {
+  if (w.active >= 0) return false;
+  if (w.stage !== 'orihime') return station === 'training' && nearLamp(w, p);
+  const kind = station === 'workshop' ? 'bench' : station;
+  return STAGES[w.stage].spots!.some(o=>o.kind===kind && dist(p.x,p.y,o.x,o.y)<TALK_RANGE);
+}
 /** Who and what there is to talk to aboard. Nobody meets themselves. */
 export const crewSpots = (w: { stage: StageId; players: Pick<Player, 'hero'>[] }): { x: number; y: number; kind: string; who?: CastId; look?: LookId }[] =>
   (STAGES[w.stage].spots ?? []).filter((s) => (s.who || s.look) && !w.players.some((p) => p.hero === s.who));
@@ -472,6 +579,41 @@ function rest(w: World, lamp: number): void {
   emit(w, { e: 'rest' });
 }
 
+/** Creep and Use share a button. The handoff requires a deliberate
+ * stationary hold. A second player cannot finish someone else's choice. */
+function stepRelief(w:World,inputs:Map<number,PlayerInput[]>){
+  if(w.stage!=='harbor'&&w.stage!=='nightforge')return;
+  const member=w.players.find(p=>{
+    if(p.state!=='free'||!(p.prevButtons&Btn.Interact)||!beside(w,p))return false;
+    const m=inputs.get(p.id)?.at(-1);
+    return m && Math.hypot(m.mx,m.my)<.14 && !w.players.some(other=>other.state==='down'&&dist(other.x,other.y,p.x,p.y)<100);
+  });
+  if(!member){
+    // Preserve the bar across an empty network tick.
+    const hand=w.sortie.transfer;
+    if(hand&&inputs.get(hand.pid)?.length===0&&w.players.some(p=>p.id===hand.pid&&p.state==='free'&&beside(w,p)))return;
+    delete w.sortie.transfer;
+    return;
+  }
+  const station=beside(w,member)!;
+  const prev=w.sortie.transfer;
+  if(prev?.pid!==member.id)w.sortie.transfer={pid:member.id,ticks:0};
+  if(++w.sortie.transfer!.ticks<TRANSFER_TICKS)return;
+  delete w.sortie.transfer;
+  emit(w,{e:'open',x:station.x,y:station.y});
+  if(station.kind==='tug'){
+    w.campaign.tug=true;
+    radio(w,'rescueTug');
+    emit(w,{e:'note',text:'Tug dispatched early  ·  1 spare cell aboard',who:0});
+  }else{
+    const cells=reliefCells(w.campaign);
+    w.sortie.bank=-1;
+    radio(w,cells===1?'warmBeds':cells===2?'warmSchool':cells===3?'warmMains':'warmQuay');
+    w.campaign.districts=Math.max(w.campaign.districts??0,cells);
+    emit(w,{e:'note',text:cells===1?districtSummary(cells):districtSummary(cells)+'  ·  '+wards[cells-1]+' online',who:0});
+  }
+}
+
 /** Striking or interacting with the scenery. */
 function stepTouch(w: World, p: Player, before: number, input: PlayerInput): void {
   const stage = STAGES[w.stage];
@@ -487,7 +629,9 @@ function stepTouch(w: World, p: Player, before: number, input: PlayerInput): voi
     if (d < 420 && s.radio) radio(w, s.radio);
     const reached = p.craft === 'foot' ? swinging && d < 135 : p.craft === 'strider' ? (p.fire > 0 && d < 300) || (p.state === 'dodge' && d < 150) : d < (p.craft === 'skiff' ? 110 : 210);
     if (!reached) return;
+    const old = envOf(w);
     w.open |= 1 << i;
+    patrols(w, old);
     emit(w, { e: 'open', x: s.x, y: s.y });
   });
   if (!isStanding(p)) return;
@@ -497,10 +641,7 @@ function stepTouch(w: World, p: Player, before: number, input: PlayerInput): voi
     emit(w, { e: 'chest', x: c.x, y: c.y });
     deed(w, 'caches');
     lootAll(w, 99, c.tier);
-    for (const o of w.players) {
-      o.scrap += 25 + stage.level * 12;
-      if (c.tier >= 2) o.cores++;
-    }
+    for (const o of w.players) award(w, o, 25 + stage.level * 12, Number(c.tier >= 2));
   });
 }
 
@@ -562,7 +703,7 @@ function raise(w: World, p: Player, k: number): void {
   emit(w, { e: 'revived', x: p.x, y: p.y, who: p.id });
 }
 
-function startWave(w: World): void {
+export function startWave(w: World): void {
   const room = STAGES[w.stage].rooms[w.active]!;
   spawnGroup(w, room.waves[w.wave]!, w.active, w.wave === 0 && !!room.quiet);
   const call = room.calls?.[w.wave];
@@ -573,7 +714,6 @@ function startWave(w: World): void {
 function stepBarrage(w: World): void {
   const b = STAGES[w.stage].barrage;
   if (!b || w.complete || !(w.done & (1 << b.after)) || w.tick % BARRAGE.every) return;
-  radio(w, 'saturnRun');
   const up = w.players.filter(isStanding);
   const p = up[Math.floor(random(w) * up.length)];
   if (!p) return;
@@ -603,6 +743,16 @@ function stepFlak(w: World): void {
 
 function stepRules(w: World): void {
   const st = STAGES[w.stage];
+  // Ground at a pilot's present position. The warning stays put, so you can
+  // lead the strike across a turret and leave before the discharge.
+  if (st.rule === 'storm' && w.active >= 0 && w.tick % STORM.every === 0) {
+    const pilots = w.players.filter(isStanding);
+    const p = pilots.length && pilots[(w.tick / STORM.every) % pilots.length];
+    if (p) addHazard(w, {
+      kind: 'lightning', x: p.x, y: p.y, r: STORM.radius, delay: STORM.delay,
+      damage: STORM.damage * scale(w).damage, life: STORM.life,
+    });
+  }
   for (const l of st.lights ?? []) {
     const [x, y] = lightAt(l, w.tick);
     if (w.players.some((p) => isStanding(p) && p.state !== 'dodge' && dist(p.x, p.y, x, y) < l.r)) alarm(w, x, y, STEALTH.shout);
@@ -615,7 +765,7 @@ function stepRules(w: World): void {
     p.craft = craft;
     refit(w, p);
     p.hp = Math.max(1, Math.round(p.d.maxHp * k));
-    Object.assign(p, { vx: 0, vy: 0, cool: 0, cool2: 0 });
+    Object.assign(p, { vx: 0, vy: 0, cool: 0, cool2: 0, jumpCool: 0 });
     if (craft === 'foot' && st.ride.off) radio(w, st.ride.off);
     emit(w, { e: 'mount', x: p.x, y: p.y });
   }
@@ -627,13 +777,28 @@ function stepRooms(w: World): void {
     const i = rooms.findIndex((r, k) => !(w.done & (1 << k)) && (r.trigger === 'after' ? k > 0 && w.done & (1 << (k - 1)) : w.players.some((p) => isStanding(p) && p.room === k)));
     if (i < 0) return;
     [w.active, w.wave, w.alarm] = [i, 0, false];
+    if (w.stage === 'nightforge' && rooms[i]!.goal && w.sortie.bank === undefined) {
+      w.sortie.bank = reliefCells(w.campaign);
+      if (w.sortie.bank) emit(w,{e:'note',text:'Cells on standby for emergency healing',who:0});
+    }
     // Wanderers inside join the fight, so none are left behind to pester a healer afterwards.
     for (const e of w.enemies) if (e.room < 0 && inside(rooms[i]!.area, e.x, e.y, 0)) e.room = i;
     if (rooms[i]!.radio) radio(w, rooms[i]!.radio!);
     w.siege = (rooms[i]!.siege ?? 0) * 60;
     startWave(w);
+    if (rooms[i]!.trigger === 'ambush') {
+      // Keep the pursuit live across the trigger boundary. No clear bonus or projectile purge.
+      for (const e of w.enemies) if (e.room === i) e.room = -1;
+      clearRoom(w, i);
+    }
     const scene = rooms[i]!.scene;
-    if (scene) playScenes(w, [scene], null);
+    if (scene && !(w.introduced & (1 << i))) {
+      w.introduced |= 1 << i;
+      // Only play their reunion after Jupiter. Training and the shortcut
+      // into the duel still go straight to Vane's salute.
+      const reunion = scene === 'firstCut' && w.campaign.seen.includes('inTow');
+      playScenes(w, reunion ? ['atGate', scene] : [scene], null);
+    } else if (rooms[i]!.retry) radio(w, rooms[i]!.retry!);
     return;
   }
   const room = rooms[w.active]!;
@@ -650,23 +815,52 @@ function stepRooms(w: World): void {
   if (room.quiet && !w.alarm && w.wave === 0) {
     // Nobody ever knew you were there, so nobody called for help.
     w.wave = room.waves.length;
-    for (const p of w.players) p.scrap += 40 + STAGES[w.stage].level * 16;
+    for (const p of w.players) award(w, p, 40 + STAGES[w.stage].level * 16);
     lootAll(w, 0.75, 1);
     emit(w, { e: 'note', text: 'Unseen. No reinforcements.', who: 0 });
   }
   if (++w.wave < room.waves.length) return startWave(w);
-  w.done |= 1 << w.active;
-  w.active = -1;
+  clearRoom(w, w.active);
   w.shots = w.shots.filter((b) => b.owner);
   w.hazards = w.hazards.filter((h) => h.owner);
   for (const p of [...w.players, ...w.away]) if (!isStanding(p)) raise(w, p, DIFFICULTIES[w.campaign.difficulty]!.revive);
   emit(w, { e: 'cleared' });
   if (room.goal) {
-    w.complete = true;
-    const bye = STAGES[w.stage].bye;
-    if (bye) radio(w, bye);
+    const site = STAGES[w.stage].recovery;
+    if (site) {
+      w.recovery = 0;
+      radio(w, site.call);
+      spawnGroup(w, site.reinforcements, -1);
+    } else complete(w);
   }
-  if (room.after) playScenes(w, [room.after], null);
+  if (w.stage === 'harbor' && w.done === 1 && !w.campaign.tug && w.campaign.seen.includes('passengerList')) radio(w, 'tugStandby');
+  if (w.stage === 'harbor' && (w.done & 2) && !w.campaign.tug && w.campaign.seen.includes('passengerList')) radio(w, 'rescueTug');
+  if (room.after) {
+    const queue = typeof room.after === 'string' ? [room.after] : [...room.after];
+    if (queue[0] === 'twoKnocks' && !w.campaign.seen.includes('passengerList')) queue.unshift(...RED_SIGNAL);
+    playScenes(w, queue, null);
+  }
+}
+
+function complete(w: World): void {
+  w.complete = true;
+  const bye = STAGES[w.stage].bye;
+  if (bye) radio(w, bye);
+}
+
+/** One person can cover the recovery while the others screen incoming drones. */
+function stepRecovery(w: World): void {
+  const site = STAGES[w.stage].recovery;
+  if (!site || w.recovery < 0) return;
+  if (w.complete) {
+    if (shuttleETA(w)) w.recovery++;
+    return;
+  }
+  const held = w.players.some((p) => isStanding(p) && p.state !== 'held' && dist(p.x, p.y, site.x, site.y) <= site.radius);
+  w.recovery = held ? w.recovery + 1 : Math.max(0, w.recovery - 2);
+  if (w.recovery < site.ticks) return;
+  emit(w, { e: 'chest', x: site.x, y: site.y });
+  complete(w);
 }
 
 function reap(w: World): void {
@@ -674,29 +868,45 @@ function reap(w: World): void {
     if (e.hp > 0 || e.state === 'dead') continue;
     const def = ENEMIES[e.kind];
     const spared = !!e.mem.cooldowns.spared;
-    setEnemy(e, 'dead');
+    if (e.kind === 'leviathan') w.sortie.choirSpared = spared;
+    setEnemy(e, 'dead', spared ? 'farewell' : e.move);
     e.z = 0;
+    if (e.kind === 'tessaly' && w.stage==='nightforge') {
+      // Face the closest survivor before the parrying blade lands. Both
+      // weapons stay in this frame if the player subsequently moves.
+      const near=w.players.filter(isStanding).sort((a,b)=>dist(a.x,a.y,e.x,e.y)-dist(b.x,b.y,e.x,e.y))[0];
+      if(near)[e.dx,e.dy]=recoveryDirection(near,e);
+    }
     if (e.kind === 'fighter') deed(w, 'fighters');
     const depth = 1 + STAGES[w.stage].level * 0.12 + w.campaign.loop;
     // Full bounty for everyone.
-    for (const p of w.players) p.scrap += Math.round(def.scrap * depth * scale(w).luck * (e.elite ? 3 : 1) * p.d.luck);
+    for (const p of w.players) award(w, p, Math.round(def.scrap * depth * scale(w).luck * (e.elite ? 3 : 1) * p.d.luck));
     const space = STAGES[w.stage].mode === 'space';
-    emit(w, space ? { e: 'boom', x: e.x, y: e.y, r: e.radius * (def.half ? 3 : 2) } : { e: 'poof', x: e.x, y: e.y });
+    if (spared) emit(w, { e: 'song', moment: 'reply', x: e.x, y: e.y });
+    else if (e.kind!=='tessaly') emit(w, space ? { e: 'boom', x: e.x, y: e.y, r: e.radius * (def.half ? 3 : 2) } : { e: 'poof', x: e.x, y: e.y });
     if (def.boss) {
-      for (const p of w.players) p.cores += (def.boss === 'boss' ? 2 : 1) + (spared ? 2 : 0);
+      for (const p of w.players) award(w, p, 0, (def.boss === 'boss' ? 2 : 1) + (spared ? 2 : 0));
       lootAll(w, 99, def.boss === 'boss' ? (spared ? 3 : 2) : 1);
       if (def.boss === 'boss') lootAll(w, 0.6, 1);
       for (const o of w.enemies) if (o.room === e.room && !ENEMIES[o.kind].boss) o.hp = 0;
       // The other warden takes it personally.
       for (const o of w.enemies) if (o !== e && ENEMIES[o.kind].boss && o.phase === 1 && o.state !== 'dead') o.hp = Math.min(o.hp, o.maxHp * 0.5);
-      emit(w, { e: 'victory' });
+      // At the crater the other attacker is still fighting.
+      if (!spared && !w.enemies.some(o => o.room === e.room && o.state !== 'dead' && isBoss(o.kind))) emit(w, { e: 'victory' });
     } else {
       lootAll(w, e.elite ? 0.8 : 0.045, e.elite ? 1 : 0);
       if (random(w) < 0.1) w.pickups.push({ id: w.nextId++, kind: 'heal', player: 0, x: e.x, y: e.y, amount: 0.22 });
     }
   }
-  w.enemies = w.enemies.filter((e) => e.state !== 'dead' || e.t < (ENEMIES[e.kind].boss ? 240 : 1));
-  for (const e of w.enemies) if (e.state === 'dead') e.t++;
+  w.enemies = w.enemies.filter((e) => e.state !== 'dead' || e.kind === 'tessaly' || e.t < (e.move === 'farewell' ? 360 : ENEMIES[e.kind].boss ? 240 : 1));
+  for (const e of w.enemies) if (e.state === 'dead') {
+    // Vane stays on the court while the party finishes exploring.
+    if (e.kind==='tessaly') {
+      if(e.t===PARRY_LANDS) emit(w,{e:'bladeFall',x:e.x,y:e.y});
+      if(e.t>=TICK_RATE) continue;
+    }
+    e.t++;
+  }
 }
 
 function stepPickups(w: World): void {
@@ -723,8 +933,11 @@ function stepWipe(w: World): void {
   }
   if (w.wipe++ === 0) emit(w, { e: 'wipe' });
   if (w.wipe < WIPE_TICKS) return;
+  w.sortie.losses++;
+  for (const call of w.sortie.calls) call.progress = 0;
   w.wipe = 0;
   w.siege = 0;
+  if (w.recovery >= 0 && !w.complete) w.recovery = 0;
   w.active = -1;
   w.wave = 0;
   // Souls tax: drop your scrap where you fell. Fall again before fetching it and the old pile is gone.
@@ -741,14 +954,17 @@ function stepWipe(w: World): void {
 }
 
 /** Everyone standing on the way out leaves together. */
-function stepExits(w: World, env: Env): void {
+function stepExits(w: World, env: Env, speak: boolean): void {
   const stage = env.stage;
   if (w.active >= 0) return;
   const up = w.players.filter(isStanding);
   if (!up.length) return;
   for (const x of stage.exits) {
-    if (x.secret !== undefined ? !(w.open & (1 << x.secret)) : !w.complete) continue;
-    if (!up.every((p) => dist(p.x, p.y, x.x, x.y) < (onGround(p.craft) ? 130 : 260))) continue;
+    if (x.secret !== undefined ? !(w.open & (1 << x.secret)) : !w.complete || shuttleETA(w) > 0) continue;
+    const vane = x.secret === undefined && yieldedVane(w);
+    if (vane) {
+      if (!speak || !gathered(up,vane)) continue;
+    } else if (!up.every((p) => dist(p.x, p.y, x.x, x.y) < (onGround(p.craft) ? GROUND_EXIT_RADIUS : 260))) continue;
     const c = w.campaign;
     if (x.to) {
       if (!c.found.includes(x.to)) c.found.push(x.to);
@@ -756,10 +972,13 @@ function stepExits(w: World, env: Env): void {
     }
     const first = !c.done.includes(w.stage);
     if (first) c.done.push(w.stage);
+    c.berth = w.stage;
+    extract(w);
     deed(w, 'done');
-    const last = w.stage === ACT_END;
+    const last = w.stage === VOYAGE_END;
     const next = onward(c);
-    return playScenes(w, [stage.outro, last ? 'crossing' : undefined, next === 'orihime' ? undefined : STAGES[next].intro], next);
+    const ending = w.stage === 'choir' && w.sortie.choirSpared === false ? 'choirLost' : stage.outro;
+    return playScenes(w, [ending, last ? 'crossing' : undefined, last && first ? 'afterglow' : undefined, 'rollCall', next === 'orihime' ? undefined : STAGES[next].intro], next);
   }
 }
 
@@ -770,6 +989,7 @@ function stepExits(w: World, env: Env): void {
 export function stepWorld(w: World, inputs: Map<number, PlayerInput[]>): void {
   w.tick++;
   if (w.scene) {
+    if (w.scene.passage) stepPassage(w.scene.passage, w.players, inputs, w.campaign.difficulty);
     for (const p of w.players) {
       const last = inputs.get(p.id)?.at(-1);
       if (last) [p.lastSeq, p.prevButtons] = [last.seq, last.buttons];
@@ -777,6 +997,32 @@ export function stepWorld(w: World, inputs: Map<number, PlayerInput[]>): void {
     return stepScene(w);
   }
   const env = envOf(w);
+  const vane = yieldedVane(w);
+  const speak = !!vane && asksToSpeak(w.players,inputs,vane);
+  stepCombat(w, inputs, env);
+  if (w.stage === 'nightforge' && w.active >= 0 && w.sortie.bank && w.sortie.bank > 0) {
+    // One shared reserve. Heal the first crew member in danger without
+    // resurrecting a fallen player or refilling the bank on a retry.
+    const patient = w.players.find(p=>isStanding(p) && p.hp < p.d.maxHp*.41);
+    if (patient) {
+      patient.hp += Math.ceil(patient.d.maxHp*.27);
+      w.sortie.bank--;
+      emit(w,{e:'heal',x:patient.x,y:patient.y,who:patient.id});
+      emit(w,{e:'note',text:`Emergency cell used  ·  ${w.sortie.bank} left`,who:0});
+    }
+  }
+  stepRelief(w, inputs);
+  stepRecovery(w);
+  stepRooms(w);
+  stepWipe(w);
+  stepRescue(w);
+  stepExits(w, env, speak);
+}
+
+/** Both the voyage and the simulator resolve exactly the same combat tick.
+ * Their clocks, reinforcement schedules and win conditions differ. */
+export function stepCombat(w: World, inputs: Map<number, PlayerInput[]>, env = envOf(w)): void {
+  stepSupport(w);
   for (const p of w.players) {
     for (const input of inputs.get(p.id) ?? []) {
       const before = p.prevButtons;
@@ -791,12 +1037,9 @@ export function stepWorld(w: World, inputs: Map<number, PlayerInput[]>): void {
   stepThreads(w);
   if (env.stage.mode === 'space') stepFlak(w);
   for (const e of [...w.enemies]) if (e.state !== 'dead') (isBoss(e.kind) ? stepBoss : stepGrunt)(w, e, env);
-  w.shots = w.shots.filter((b) => b.life > 0 && stepShot(w, b));
+  if (w.shots.length) w.shots = w.shots.filter((b) => b.life > 0 && stepShot(w, b, env.solid));
   w.hazards = w.hazards.filter((h) => stepHazard(w, h));
   stepPickups(w);
   stepFallen(w);
   reap(w);
-  stepRooms(w);
-  stepWipe(w);
-  stepExits(w, env);
 }

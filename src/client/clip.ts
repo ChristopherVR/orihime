@@ -1,8 +1,8 @@
 /** Developer check, not part of the build: is anybody in a film set standing in the furniture, in the air or in each other? */
 import * as THREE from 'three';
-import type { ShotArt } from '../story/scenes.ts';
+import { SCENES, type Scene, type ShotArt } from '../story/scenes.ts';
 import type { CastId } from '../story/cast.ts';
-import { seated } from './three/people.ts';
+import { seated, type Feel } from './three/people.ts';
 import { buildSet, type FilmSet } from './three/stages.ts';
 
 type V = THREE.Vector3;
@@ -37,14 +37,15 @@ function toTriangle(p: V, q: V, t: THREE.Triangle): number {
 }
 
 const cache = new WeakMap<THREE.Object3D, { m: THREE.Matrix4; list: Solid[] }>();
-/** Every opaque surface in the set, as triangles where they really are. */
+/** Solid set surfaces, including the shadow-receiving floors over painted backgrounds. */
 function solids(s: FilmSet, near: THREE.Box3): Solid[] {
   const out: Solid[] = [];
   s.scene.updateMatrixWorld(true);
   s.scene.traverseVisible((o) => {
-    if (!(o instanceof THREE.Mesh)) return;
+    // Multi-draw costumes keep their separate posed parts in the hierarchy.
+    if (!(o instanceof THREE.Mesh) || o instanceof THREE.BatchedMesh) return;
     const mat = o.material as THREE.Material;
-    if (mat.transparent || mat.side === THREE.BackSide || mat instanceof THREE.ShaderMaterial) return;
+    if ((mat.transparent && !(mat instanceof THREE.ShadowMaterial)) || mat.side === THREE.BackSide || mat instanceof THREE.ShaderMaterial) return;
     const geo = o.geometry as THREE.BufferGeometry;
     geo.computeBoundingBox();
     const had = cache.get(o);
@@ -105,7 +106,7 @@ function under(p: V, all: Solid[]): number {
   for (const w of all) if (w.box.intersectsBox(reach)) each(w, reach, (t) => { if (ray.intersectTriangle(t.a, t.b, t.c, false, hit)) y = Math.max(y, hit.y); });
   return y;
 }
-const STANDS = ['idle', 'talk', 'command', 'ease', 'brace', 'aim', 'thread'];
+const STANDS = ['idle', 'talk', 'command', 'ease', 'brace', 'aim', 'thread', 'atEase', 'read'];
 
 export const clip = (art: ShotArt, on?: CastId): string[] => check(art, () => buildSet(art, on));
 /** The same for any set, however it is built. */
@@ -115,11 +116,19 @@ export function check(art: string, build: () => FilmSet): string[] {
   const built = performance.now() - t0;
   const found = new Map<string, number>();
   const note = (what: string, depth: number) => found.set(what, Math.max(found.get(what) ?? 0, depth));
-  const talkers = [null, ...s.cast.keys()];
-  const steps = Math.max(5, talkers.length);
+  const poses: { speaker: CastId | null; feel?: Feel; delivery?: number }[] = [{ speaker: null }];
+  for (const speaker of s.cast.keys()) {
+    poses.push({ speaker });
+    const gestures = new Set<Feel>();
+    for (const scene of Object.values<Scene>(SCENES)) for (const shot of scene.shots) {
+      if (shot.art === art) for (const line of shot.lines ?? []) if (line.who === speaker) gestures.add(line.how?.feel ?? 'calm');
+    }
+    for (const feel of gestures) for (const delivery of [0, .5, 1]) poses.push({ speaker, feel, delivery });
+  }
+  const steps = Math.max(5, poses.length);
   for (let n = 0; n < steps; n++) {
     const t = 0.15 + n * 1.37;
-    for (let i = 0; i < 6; i++) s.pose({ t: t + i / 12, k: Math.min(1, t / 6), speaker: talkers[n % talkers.length]!, mouth: 0.5, blink: false }, 1 / 12);
+    for (let i = 0; i < 6; i++) s.pose({ t: t + i / 12, k: Math.min(1, t / 6), ...poses[n % poses.length]!, mouth: 0.5, blink: false }, 1 / 12);
     for (const { name, f, anim, free } of s.people) {
       if (!f.root.visible) continue;
       const bones = f.bones();
@@ -131,6 +140,9 @@ export function check(art: string, build: () => FilmSet): string[] {
         const reach = new THREE.Box3().setFromPoints([b.a, b.b]).expandByScalar(r);
         for (const w of all) {
           if (!w.box.intersectsBox(reach)) continue;
+          // Only the cuff and its own modelled hand share an intentional joint.
+          const side = w.root.userData.wrists?.[f.root.id];
+          if (side === 'both' ? / (hand|forearm)$/.test(b.part) : side && (b.part === side + ' hand' || b.part === side + ' forearm')) continue;
           let d = Infinity;
           each(w, reach, (q) => { if (d > 0) d = Math.min(d, toTriangle(b.a, b.b, q)); });
           if (d < r) note(`${name}: ${b.part} in ${w.name}`, b.r - d);

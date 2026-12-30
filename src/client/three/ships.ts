@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import type { EnemyKind } from '../../sim/types.ts';
+import { leviathan } from './singer.ts';
 import { asteroid } from './stone.ts';
+import { cruiser } from './cruiser.ts';
+export { wreck } from './cruiser.ts';
 import { Kit, Plume, Skin, dice, glowSprite, mark, marks, part, shade, type V3 } from './toon.ts';
 import { SHIP } from '../../sim/data.ts';
 
@@ -10,6 +13,8 @@ const { PI, sin, cos } = Math;
 export interface Craft3 {
   root: THREE.Group;
   skin: Skin;
+  battery?: Turret[];
+  spinal?: THREE.Object3D;
   pose: (t: number, s: CraftState) => void;
 }
 export interface CraftState {
@@ -23,6 +28,8 @@ export interface CraftState {
   limp: boolean;
   /** 0..1 how fast the loom is turning, for a jump. */
   loom?: number;
+  /** Independent supply to the starboard auxiliary nozzle. */
+  thirdDrive?: number;
   /** Gun elevation, radians. */
   lift?: number;
 }
@@ -46,6 +53,8 @@ const row = (k: Kit, n: number, from: V3, to: V3, color: string, size: V3 = [2.6
 
 interface Turret {
   root: THREE.Group;
+  bores: THREE.Object3D[];
+  train: (target: THREE.Vector3) => void;
   /** Train round, and raise the barrels: both in radians. */
   aim: (a: number, up?: number) => void;
 }
@@ -73,13 +82,27 @@ export function turret(skin: Skin, key: string, s: number, body: string, barrel:
       k.ball(0.8, 0.8, 0.8, glow, { at: [28, 0, 0], glow: 1.3, n: 8 });
     });
     g.position.set(9.4, 6, z);
-    if (!z) g.add(mark('gun', 29, 0, 0));
+    // Centre marker for a gameplay shell, individual bores for a filmed salvo.
+    g.add(mark('bore', 28.8, 0, 0));
+    if (!z) g.add(mark('gun', 28.8, 0, 0));
     top.add(g);
     return g;
   });
   top.scale.setScalar(s);
   root.add(top);
-  return { root, aim: (a, up = 0) => { top.rotation.y = -a; guns.forEach((g, i) => (g.rotation.z = up * (1 - i * 0.08))); } };
+  const local = new THREE.Vector3();
+  return {
+    root,
+    bores: marks(root, 'bore'),
+    aim: (a, up = 0) => { top.rotation.y = -a; guns.forEach((g, i) => (g.rotation.z = up * (1 - i * 0.08))); },
+    train(target) {
+      root.worldToLocal(local.copy(target)).divideScalar(s);
+      top.rotation.y = -Math.atan2(local.z, local.x);
+      const pivot = guns[1]!.position;
+      const up = Math.atan2(local.y - pivot.y, Math.hypot(local.x, local.z) - pivot.x);
+      for (const gun of guns) gun.rotation.z = up;
+    },
+  };
 }
 
 /** Where a turret `x` along the hull has to point for the whole broadside to meet on the same spot. */
@@ -136,24 +159,45 @@ export function orihime(): Craft3 {
     k.slab([[-46, 0], [-42, 6], [30, 6], [36, 0]], 23, IVORY, { at: [-2, 10.6, 0], bevel: 1.2 });
     k.slab([[-34, 0], [-31, 5], [22, 5], [26, 0]], 17, shade(IVORY, -0.06), { at: [-1, 16.6, 0], bevel: 1 });
     k.box(74, 0.6, 25, IRON, { at: [-4, 16.7, 0], r: 0.2 });
-    // The loom frame: two swept pylons with threads strung between them
-    k.slab([[-6, 0], [-32, 34], [-34, 41], [-20, 41], [-14, 32], [22, 0]], 3.6, IVORY, { at: [12, 21, 10], rot: [-0.1, 0, 0], bevel: 1.1, gloss: 0.3, mirror: true });
-    k.slab([[2, 0], [-20, 30], [-16, 30], [12, 0]], 4.4, NAVY, { at: [12, 21.4, 10], rot: [-0.1, 0, 0], bevel: 0.5, mirror: true });
-    for (let i = 0; i < 7; i++) k.limb([24 - i * 4, 22.4, 0], [2 - i * 2.6, 50 + i * 1.1, 0], 0.32, 0.32, i % 3 ? WATER : '#ffd48a', { glow: 1.3 });
-    for (const [x, y] of [[15.5, 30], [6, 41]] as const) k.box(2.2, 1.4, 22 - (y - 30) * 0.2, GOLD, { at: [x, y, 0], rot: [0, 0, 0.7], gloss: 0.7, r: 0.4 });
-    // The bridge, slung across the top like a shuttle
-    k.loft([[-30, 2.6, 57, 61, 2], [-22, 9.6, 55, 63, 2.4], [-8, 11.4, 54.6, 62.8, 2.6], [2, 9.4, 55, 60.6, 2.4], [9, 4.6, 55.8, 58, 2]], IVORY, { gloss: 0.35, n: 26 });
-    k.loft([[-9, 11.8, 57.6, 60, 2.6], [2.2, 9.8, 57.4, 59.4, 2.4], [8, 5.6, 57, 58.4, 2]], '#ffd48a', { glow: 1.25, n: 26 });
-    for (let i = 0; i < 5; i++) k.limb([4.6 - Math.abs(i - 2) * 1.6, 56.6, -8 + i * 4], [2.6 - Math.abs(i - 2) * 1.6, 60.6, -8 + i * 4], 0.36, 0.36, IVORY, { bare: true });
-    k.slab([[-24, 0], [-40, 11], [-34, 12], [-10, 0]], 1.2, RED, { at: [0, 61.6, 0], bevel: 0.4 });
-    k.limb([-26, 60, 8], [-58, 70, 11], 0.6, 0.2, STEEL, { mirror: true });
-    k.ball(0.8, 0.8, 0.8, '#ff6a5a', { at: [-58, 70, 11], glow: 2, n: 8, mirror: true });
+    // The loom. Keep the passage between the two swept uprights open.
+    // The shuttle bridge steps forward in three lit tiers across their tips.
+    k.slab([[-14, 21], [-19, 41], [-16, 46], [2, 46], [19, 21]], 3.9, IVORY, { at: [0, 0, 9.2], bevel: .68, mirror: true });
+    k.slab([[-14, 23], [-17, 41], [-14, 41], [-5, 23]], 4.35, IRON, { at: [0, 0, 9.2], bevel: .3, mirror: true });
+    for (let i = 0; i < 7; i++) k.limb([18 - i * 4.6, 23, 0], [5 - i * 3.2, 43, 0], .29, .29, i % 3 ? WATER : LAMP, { glow: 1.3 });
+    for (let i = 0; i < 3; i++) {
+      const [x, y, w] = [15.5 - 3.5 * i, 27.6 + i * 7.5, 12.8 - i * .63];
+      const back = -7 - i * 3.4;
+      k.slab([[back, y], [back - 2.8, y + 7.4], [x - 3.4, y + 7.4], [x, y]], w * 2, IVORY, { bevel: .32, gloss: .22 });
+      k.box(x - back + 1, 1.2, w * 2 + 1.8, NAVY, { at: [(back + x) / 2 - 1.4, y + 6.6, 0], r: .38 });
+      k.box(x - back + 1.2, .53, w * 2 + 2, STEEL, { at: [(back + x) / 2 - 1.4, y + 7.4, 0], r: .15 });
+      // Navigation gallery, recessed glass between the deck and its visor.
+      k.box(14, 1.85, .54, IRON, { at: [x - 10, y + 4.35, w + .04], mirror: true, r: .14 });
+      row(k, 6, [x - 15.8, y + 4.35, w + .31], [x - 4.1, y + 4.35, w + .31], LAMP, [1.44, 1.14, .18], 1.6);
+      k.box(.56, 1.5, w * 1.8, LAMP, { at: [x - 1.94, y + 4.35, 0], rot: [0, 0, .43], glow: 1.5, r: 0 });
+      for (let j = -2; j <= 2; j++) k.box(.74, 2.5, .45, IRON, { at: [x - 1.87, y + 4.35, j * 3.62], rot: [0, 0, .43], r: .08 });
+    }
+    // Signal mast and the little red port and green starboard beacons.
+    k.slab([[-16, 49], [-15, 55], [-5, 55], [-1, 49]], 15.4, shade(IVORY, -.08), { bevel: .5 });
+    k.box(12, 3.1, 16, NAVY, { at: [-9, 52.5, 0], r: .65 });
+    k.box(12, 1, 16.9, IVORY, { at: [-9.8, 54.7, 0], r: .45 });
+    k.limb([-11, 53, 0], [-19, 82, 0], 1.88, .34, STEEL);
+    k.limb([-13.6, 65, 0], [-27, 57, 0], .82, .38, STEEL);
+    k.limb([-13.6, 65, -11], [-13.6, 65, 11], .32, .32, IRON);
+    for (const h of [58, 65, 70, 76]) k.tube(.87, 1.18, 1, IRON, { at: [-11 - (h - 53) * .276, h, 0], n: 8 });
+    for (const [x, y] of [[-19, 82], [-27, 57]] as const) k.ball(1, 1, 1, '#ff3826', { at: [x, y, 0], n: 8, glow: 2.8 });
+    for (const side of [-1, 1]) k.ball(.76, .76, .76, side > 0 ? '#54f8cd' : '#ff4826', { at: [-13.6, 65, side * 11], n: 8, glow: 2.3 });
     // Forward deckhouse under the frame, and the missile deck behind it: low, with its cells let into the roof
     k.slab([[-8, 0], [-6, 7], [6, 7], [14, 0]], 12, shade(IVORY, 0.08), { at: [14, 21, 0], bevel: 1.2, gloss: 0.25 });
     k.box(1, 1.3, 9.4, '#ffd48a', { at: [24.4, 24.8, 0], rot: [0, 0, 0.85], glow: 1.15, r: 0 });
     k.slab([[-26, 0], [-22, 7], [12, 7], [16, 0]], 15, IVORY, { at: [-20, 21, 0], bevel: 1.3 });
     for (let i = 0; i < 7; i++) for (const z of [-4, 0, 4]) k.box(2.6, 0.7, 2.6, i % 2 ? '#140c26' : shade(IVORY, -0.35), { at: [-38 + i * 4.2, 28.3, z], r: 0.3 });
     row(k, 6, [-38, 24.6, 7.7], [-14, 24.6, 7.7], LAMP, [1, 0.8, 0.3], 1.3);
+    // Red-capped thruster intakes flank the aft missile rack.
+    k.slab([[-47, 18], [-51, 32], [-31, 32], [-24, 18]], 3.5, IVORY, { at: [0, 0, 8.2], mirror: true, bevel: .45 });
+    k.slab([[-51, 31], [-52.3, 35.2], [-32.2, 35.2], [-30, 31]], 4.15, RED, { at: [0, 0, 8.2], mirror: true, bevel: .4 });
+    for (let i = 0; i < 3; i++) k.box(13, .65, .4, IRON, { at: [-39 - i * .55, 25 + i * 1.7, 10.02], mirror: true, r: .1 });
+    k.limb([-55, 21, 0], [-58, 42, 0], .96, .25, STEEL);
+    k.ball(.65, .65, .65, '#ff3826', { at: [-58, 42, 0], glow: 2, n: 8 });
     // Light guns in tiers along both sides
     for (let i = 0; i < 6; i++) flak(k, -32 + i * 8.6, 17.2, 10);
     for (let i = 0; i < 5; i++) flak(k, -25 + i * 8.6, 11, 13.4, 0.9);
@@ -230,17 +274,18 @@ export function orihime(): Craft3 {
     return p;
   });
   const charge = glowSprite('#ffe08a', 1, 2);
-  charge.position.set(106, 4.4, 0);
+  const spinal = mark('eye', 106, 4.4, 0);
+  spinal.add(charge);
   const web = glowSprite('#8fe6ff', 1, 1.1);
   web.position.set(-80, 1, 0);
-  root.add(main.root, ...small.map((p) => p.root), charge, web);
+  root.add(main.root, ...small.map((p) => p.root), spinal, web);
   let [was, turned] = [0, 0];
   return {
-    root, skin,
+    root, skin, spinal, battery: guns,
     pose: (t, s) => {
       const loom = s.loom ?? 0;
       main.set(s.limp ? 0 : 0.3 + s.thrust * 0.8, t);
-      small.forEach((p) => p.set(s.limp ? 0 : 0.25 + s.thrust * 0.8, t));
+      small.forEach((p,i) => p.set(s.limp ? 0 : (0.25 + s.thrust * 0.8)*(i===0?s.thirdDrive??1:1), t));
       // The rings gather speed, so their angle is added up rather than worked out from the clock.
       turned += Math.min(0.2, Math.max(0, t - was)) * (s.limp ? 0 : 0.22 + s.power * 2 + loom * 9);
       was = t;
@@ -254,32 +299,234 @@ export function orihime(): Craft3 {
   };
 }
 
+/** The nine winches on the foredeck. The lines stay fast to these as the hull rolls. */
+export const GRAPNELS: V3[] = Array.from({ length: 9 }, (_, i) => {
+  const x = 2 + i * 7;
+  return [x, 11 - 0.063 * x, (i % 2 ? -1 : 1) * (9.1 - x * 0.052)];
+});
+
+/** Red rudder, nine grapnel drums and ivory shoulders distinguish Elias's ship from her sisters. */
+function penelope(k: Kit, broken: boolean): void {
+  const black = '#242238',
+    copper = '#dd8d49',
+    white = '#e2dfcf';
+  const pair = { mirror: true, bare: true };
+  const around: V3 = [0, PI / 2, 0];
+  k.loft(
+    [
+      [-54, 8.9, -17, -10],
+      [-32, 9.5, -20, -9],
+      [31, 8.2, -16, -9],
+      [75, 4.2, -9, -4],
+    ],
+    RED,
+    { n: 18 },
+  );
+  k.loft(
+    [
+      [36, 10.8, -6.7, 10.8],
+      [42, 10.5, -6.5, 10.4],
+    ],
+    RED,
+    { n: 24 },
+  );
+  k.loft(
+    [
+      [77, 6.6, -4.1, 8.4],
+      [94, 3.5, -1.6, 6.1],
+      [105, 1.5, -0.1, 4.3],
+    ],
+    white,
+    { gloss: 0.68 },
+  );
+  k.loft(
+    [
+      [74, 7, -4.6, 8.5],
+      [77.3, 6.8, -4.4, 8.6],
+    ],
+    NAVY,
+  );
+  k.slab(
+    [
+      [-16, -2.2],
+      [10, -2.2],
+      [13, 0],
+      [10, 2.2],
+      [-16, 2.2],
+    ],
+    0.85,
+    NAVY,
+    { at: [9, -2, 11.5], bevel: 0.22, ...pair },
+  );
+  k.slab(
+    [
+      [-6, 0],
+      [0, -1.9],
+      [7, 0],
+      [0, 1.9],
+    ],
+    0.8,
+    GOLD,
+    { at: [10, -2, 12.1], bevel: 0.1, ...pair },
+  );
+  for (let i = 0; i < 5; i++) k.box(3, 1.6, 1.4, IRON, { at: [-4 + i * 4.8, -9, 8.6], rot: [0, 0, 0.08], r: 0.1, ...pair });
+  // Bridge glass, flag hoists and wardroom.
+  k.box(15, 2.6, 10, NAVY, { at: [-23, 27.7, 0], r: 0.6 });
+  row(k, 4, [-28, 28, 5], [-18, 28, 5], broken ? '#9d6743' : LAMP, [1.9, 1.2, 0.66], broken ? 0.48 : 1.65);
+  k.box(18, 1.45, 12.5, white, { at: [-24, 30, 0], r: 0.3 });
+  k.slab(
+    [
+      [-18, -2],
+      [17, -2],
+      [14, 2],
+      [-16, 2],
+    ],
+    1.1,
+    IRON,
+    { at: [-23, 14, 6], bevel: 0.26, ...pair },
+  );
+  k.box(29, 1.55, 1, white, { at: [-24, 17.2, 6.4], r: 0, ...pair });
+  k.torus(3, 0.72, GOLD, { at: [-25, 14, 7.3], n: 18, ...pair });
+  k.limb([-34, 19, 4], [-43, 38, 4], 0.64, 0.21, white, { mirror: true });
+  k.limb([-29, 34, 0], [-55, 13, 0], 0.18, 0.22, STEEL);
+  k.ball(1, 1, 1, '#ff693d', { at: [-37, 54, 0], glow: 1.95, n: 8 });
+  for (const [x, y, z] of GRAPNELS) {
+    const side = Math.sign(z);
+    k.box(4.9, 4.4, 4.6, IRON, { at: [x, y - 2.16, z - side * 1.9], r: 0.52 });
+    k.tube(1.84, 1.84, 4.6, black, { at: [x, y - 0.8, z], rot: [0, 0, PI / 2], n: 10 });
+    k.torus(1.64, 0.46, copper, { at: [x + 1.8, y - 0.8, z], rot: around, n: 12 });
+  }
+  if (!broken) {
+    k.slab(
+      [
+        [-81, 29],
+        [-73, 29],
+        [-47, 12],
+        [-61, 12],
+      ],
+      2.35,
+      RED,
+      { bevel: 0.35 },
+    );
+    k.slab(
+      [
+        [-76, 25],
+        [-65, 25],
+        [-60, 21],
+        [-71, 21],
+      ],
+      2.59,
+      white,
+      { bevel: 0.26 },
+    );
+    for (const x of [-103, -99, -92, -88, -84])
+      k.torus(x < -94 ? 5.6 : 6.62, 0.76, x === -88 ? GOLD : IRON, { at: [x, 0, 21], rot: around, n: 18, ...pair });
+    k.loft(
+      [
+        [-81, 6.83, -6.72, 6.72],
+        [-56, 5.9, -5.98, 5.98],
+        [-47, 5.47, -5.5, 5.5],
+      ],
+      white,
+      { at: [0, 0, 21], gloss: 0.56, n: 20, mirror: true },
+    );
+    k.loft(
+      [
+        [-59, 6.27, -6.32, 6.32],
+        [-53, 6, -6.1, 6.1],
+      ],
+      RED,
+      { at: [0, 0, 21], n: 20, mirror: true },
+    );
+    row(k, 6, [-79, 0, 27.6], [-63, 0, 27.1], NAVY, [1.55, 3.48, 1.07], 0.77);
+    return;
+  }
+  // Sheared stern, exposed frames, a single boom hanging off its broken spar.
+  const rng = dice(1138);
+  k.loft(
+    [
+      [-66, 7, -8, 6],
+      [-58, 11.6, -12, 10],
+      [-49, 12.1, -10, 11.4],
+    ],
+    black,
+    { n: 14 },
+  );
+  for (let i = 0; i < 20; i++) {
+    const a = i * PI * 0.1,
+      y = 8.6 * sin(a),
+      z = 10 * cos(a);
+    k.limb(
+      [-53, y, z],
+      [-62 - rng() * 16, y * (1 + rng() * 0.7), z * (1 + rng() * 0.6)],
+      1.8,
+      0.25 + rng(),
+      [IRON, black, STEEL, copper][i % 4]!,
+      { n: 5 },
+    );
+  }
+  k.limb([-33, 0, 9], [-58, -7, 23], 3.6, 2.3, IRON);
+  k.loft(
+    [
+      [-18, 5, -6, 5],
+      [-13, 6, -6, 6],
+      [5, 5, -5, 5],
+      [18, 1.9, -1.9, 1.9],
+    ],
+    STEEL,
+    { at: [-55, -7, 23], rot: [0, 0.31, 0.35] },
+  );
+  for (const [x, y, z] of [
+    [-66, -11, 26],
+    [-60, -9, 24],
+    [-56, -7, 23],
+  ] as const) {
+    k.torus(5.83, 1.03, x === -56 ? RED : black, { at: [x, y, z], rot: [0, PI / 2 + 0.31, 0.35], n: 16 });
+  }
+  for (const x of [-46, -34, -20]) {
+    k.slab(
+      [
+        [-11, -6],
+        [-6, 3],
+        [1, 1],
+        [3, 5],
+        [6, 4],
+        [8, 6],
+        [7, -3],
+        [3, -6],
+      ],
+      1.4,
+      black,
+      { at: [x, 0, 11.7], bevel: 0.1, ...pair },
+    );
+    k.limb([x - 5, -2, 12.6], [x + 5, 4, 12.6], 0.65, 0.14, copper, { mirror: true });
+  }
+  k.lock(
+    [
+      [-50, -7, 9],
+      [-61, -22, 12],
+      [-69, -23, 12],
+      [-75, -18, 17],
+    ],
+    0.47,
+    '#9b7047',
+  );
+}
+
 /** Earth's old navy, the one that went to Saturn: slate spindles with a white band, all engine and gun. */
-export function earthship(kind: 'cruiser' | 'escort'): Craft3 {
-  const skin = new Skin(kind === 'cruiser' ? 8 : 6);
+export function earthship(kind: 'cruiser' | 'escort' | 'penelope' | 'derelict'): Craft3 {
+  const big = kind !== 'escort';
+  const broken = kind === 'derelict';
+  const skin = new Skin(big ? 8 : 6);
   skin.width.value = 0.00105;
   const root = new THREE.Group();
   const [HULL, DARK, BAND] = ['#76818f', '#3a4252', '#d8d8d2'];
-  const big = kind === 'cruiser';
   root.add(part(skin, `earth:${kind}`, (k) => {
     if (big) {
-      k.loft([[-92, 7, -6, 8, 1.8], [-70, 11, -9, 11, 2.2], [-10, 12, -9, 11, 2.4], [40, 10, -7, 10, 2.2], [78, 6, -4, 8, 1.8], [104, 1.4, 0, 4, 1.4]], HULL, { gloss: 0.3, n: 24 });
-      k.loft([[-86, 7, -15, -6, 1.6], [-30, 9, -19, -6, 1.8], [40, 7, -14, -5, 1.6], [84, 2, -7, -2, 1.4]], DARK, { n: 22 });
-      k.loft([[26, 11.2, -6.8, 10.9, 2.3], [36, 10.8, -6.6, 10.7, 2.3]], BAND, { n: 24 });
-      k.loft([[42, 10.4, -6.4, 10.3, 2.2], [45, 10.2, -6.2, 10.1, 2.2]], BAND, { n: 24 });
-      // Engines carried out on booms
-      k.loft([[-104, 5, -5, 5], [-86, 6.6, -6.6, 6.6], [-46, 5, -5, 5], [-30, 1.4, -1.4, 1.4]], shade(HULL, -0.12), { at: [0, 0, 21], mirror: true, n: 18, gloss: 0.3 });
-      k.slab([[-88, 0], [-82, 14], [-58, 14], [-48, 0]], 2.2, DARK, { at: [0, 1, 8], rot: [PI / 2, 0, 0], mirror: true });
-      k.slab([[-24, 0], [-20, 9], [8, 9], [18, 0]], 12, HULL, { at: [-22, 10, 0], bevel: 1.2 });
-      k.slab([[-9, 0], [-10, 13], [4, 13], [9, 0]], 8, shade(HULL, 0.14), { at: [-22, 18, 0], bevel: 1.1 });
-      k.box(1, 1.5, 7.4, '#ffd48a', { at: [-15.6, 28, 0], rot: [0, 0, 0.36], glow: 1.4, r: 0 });
-      k.box(2, 1.6, 17, DARK, { at: [-25, 33, 0], r: 0.5 });
-      k.limb([-27, 31, 0], [-37, 54, 0], 0.7, 0.3, DARK);
-      for (const [t, w] of [[0.4, 12], [0.7, 7]] as const) k.box(0.6, 0.6, w, DARK, { at: [-27 - 10 * t, 31 + 23 * t, 0], r: 0 });
-      k.slab([[-60, 0], [-84, 21], [-72, 22], [-40, 0]], 1.8, DARK, { at: [0, 9, 0] });
+      cruiser(k, broken);
+      if (kind === 'penelope' || broken) penelope(k, broken);
       for (let i = 0; i < 4; i++) flak(k, -42 + i * 11, 10.6, 8.4, 0.8);
-      row(k, 15, [-64, 3, 11.4], [22, 3, 11.8], LAMP, [1, 0.8, 0.5], 1.3);
-      for (let i = 0; i < 3; i++) k.tube(1.6, 1.6, 0.8, '#140c26', { at: [58 + i * 6, 2, 8.6 - i * 0.8], rot: [PI / 2, 0, 0], bare: true, mirror: true, n: 10 });
+      if (!broken) row(k, 15, [-64, 3, 11.4], [22, 3, 11.8], LAMP, [1, 0.8, 0.5], 1.3);
     } else {
       k.loft([[-52, 5, -5, 6, 1.8], [-20, 7, -6, 7, 2.2], [24, 5.4, -4, 6, 2], [62, 1, 0, 2, 1.4]], HULL, { gloss: 0.3, n: 20 });
       k.loft([[6, 7, -5.4, 7.2, 2.1], [12, 6.6, -5, 7, 2.1]], BAND, { n: 20 });
@@ -297,15 +544,21 @@ export function earthship(kind: 'cruiser' | 'escort'): Craft3 {
     root.add(g.root);
     return g;
   });
-  const jets = (big ? [[-105, 0, 21, 52, 14], [-105, 0, -21, 52, 14], [-92, 1, 0, 40, 12]] : [[-62, -2, 11, 30, 8], [-62, -2, -11, 30, 8]]).map(([x, y, z, l, w]) => {
+  const jets = (broken ? [] : big ? [[-105, 0, 21, 52, 14], [-105, 0, -21, 52, 14], [-92, 1, 0, 40, 12]] : [[-62, -2, 11, 30, 8], [-62, -2, -11, 30, 8]]).map(([x, y, z, l, w]) => {
     const p = new Plume(l!, w!, '#ff9a4a');
     p.root.position.set(x!, y!, z!);
     root.add(p.root);
     return p;
   });
+  const beacon = broken ? glowSprite('#ff7742', 35, 1.35) : null;
+  if (beacon) {
+    beacon.position.set(-37, 54, 0);
+    root.add(beacon);
+  }
   return {
-    root, skin,
+    root, skin, battery: guns,
     pose: (t, s) => {
+      if (beacon) beacon.material.opacity = .18 + .82 * Math.max(0,sin(t*3.8))**12;
       jets.forEach((j) => j.set(s.limp ? 0 : 0.3 + s.thrust * 0.7, t));
       guns.forEach((g) => g.aim(s.aim, s.lift ?? 0));
       root.position.y = sin(t * 0.9 + (big ? 0 : 2)) * 2;
@@ -328,16 +581,50 @@ export function magpie(): Craft3 {
     k.loft([[-84, 8, -1, 9, 2], [-56, 15, -1, 14, 2.4], [-8, 17, 0, 15, 2.6], [38, 14, 0, 12.6, 2.4], [70, 9.4, 0, 9.4, 2], [92, 4, -1, 5, 1.6]], INK, { n: 28, gloss: 0.4 });
     k.loft([[66, 9.9, 2.4, 10, 2], [74, 8.8, 2, 8.9, 1.9]], BLUE, { n: 26, gloss: 0.5 });
     k.lock([[84, 0, 0], [104, 0.6, 0], [116, -3, 0]], 6, IRONY, { tip: 0.2, gloss: 0.5, n: 14 });
-    // Shoulder patches where new plate was welded over old holes
-    for (const [x, y, w, h, c] of [[-34, 3, 17, 7, PALE], [-12, 7, 10, 5, RUST], [12, 2, 14, 6, IRONY], [30, 6, 9, 5, PALE], [-54, 5, 11, 6, RUST]] as const) {
-      k.box(w, h, 1.4, c, { at: [x, y, 15.2 - Math.abs(x + 6) * 0.045], rot: [0, x > 0 ? 0.08 : -0.03, 0], r: 0.4 });
-      for (const q of [-1, 1]) k.box(0.7, 0.7, 0.6, IRONY, { at: [x + q * w * 0.4, y + h * 0.3, 16.1 - Math.abs(x + 6) * 0.045], r: 0, bare: true });
+    // Each armour belt follows the taper of the hull. Stagger the repair plates
+    // and the lamps along its outer edge to keep the patched broadside legible.
+    const ribs = [[-74, 11.3], [-56, 15], [-8, 17], [38, 14], [68, 9.8]] as const;
+    for (let i = 1; i < ribs.length; i++) {
+      const [x0, z0] = ribs[i - 1]!, [x1, z1] = ribs[i]!;
+      const n = Math.ceil((x1 - x0) / 12);
+      const turn = -Math.atan2(z1 - z0, x1 - x0);
+      const w = Math.hypot(x1 - x0, z1 - z0) / n;
+      const rot: V3 = [0, turn, 0];
+      for (let j = 0; j < n; j++) {
+        const x = x0 + (x1 - x0) * (j + .5) / n, z = z0 + (z1 - z0) * (j + .5) / n;
+        const panel = i === 4 ? BLUE : [IRONY, '#4b5c75', '#64718a', '#3e475e'][(i * 2 + j) % 4]!;
+        k.box(w - .28, 5.6, 2.5, panel, { at: [x, 5.7, z - .15], rot, r: .55, mirror: true });
+        k.box(w, .55, 1.6, GOLD, { at: [x, 1.1, z], rot, r: 0, mirror: true });
+        k.box(w - .45, .82, 1.4, i === 2 && j === 1 ? RUST : PALE, { at: [x, 8.6, z - .28], rot, r: 0, mirror: true });
+        for (const offset of [-.19, .19]) {
+          const dx = offset * w;
+          k.box(1.55, 1.05, .42, i === 2 || j % 2 ? LAMP : WATER, {
+            at: [x + dx * cos(turn), 4.62, z + 1.24 - dx * sin(turn)], rot, r: 0, glow: 1.95, mirror: true,
+          });
+        }
+      }
     }
-    for (const [x, y, w, h, c] of [[20, 3, 18, 7, RUST], [-22, 5, 14, 6, IRONY], [-46, 3, 12, 6, PALE]] as const) k.box(w, h, 1.4, c, { at: [x, y, -15.2 + Math.abs(x + 6) * 0.045], r: 0.4 });
+    // Aft belt vents, fore torpedo hatches and a reinforced keel.
+    for (let i = 0; i < 6; i++) {
+      k.box(1.55, 3, 3.5, INK, { at: [-57 + i * 2.9, 10.7, 12.8 + i * .16], rot: [.24, -.03, -.3], r: .24, mirror: true });
+    }
+    k.loft([[-74, 4.5, -12, -9], [-44, 5, -19, -14], [15, 5, -20, -15], [55, 2.8, -11, -8]], IRONY, { n: 10 });
+    row(k, 7, [-43, -14, 12], [17, -14, 12], WATER, [2.1, .69, 1], 1.65);
     // Folded wings: sponsons with a blue leading edge
     k.slab([[-44, 0], [-60, 26], [-36, 29], [26, 6], [32, 0]], 4, INK, { at: [0, -1, 13], rot: [PI / 2 + 0.16, 0, 0], mirror: true, bevel: 1 });
     k.slab([[-57, 23], [-60, 27], [-36, 30], [27, 7], [30, 3]], 2, BLUE, { at: [0, -0.4, 13.4], rot: [PI / 2 + 0.16, 0, 0], mirror: true });
-    for (const x of [-34, -20, -6]) k.tube(1.6, 1.6, 9, IRONY, { at: [x, -4.6, 32 - (x + 34) * 0.36], rot: [0, 0, -PI / 2], mirror: true, n: 10 });
+    // Outboard hangar doors, heat shields and the blue tracking lights along the rails.
+    for (const side of [-1, 1]) {
+      const y = -1 + side * 2.21;
+      k.slab([[-44, 4], [-56, 23], [-38, 24], [13, 5]], .7, '#47536c', { at: [0, y, 13], rot: [PI / 2 + .16, 0, 0], mirror: true, bevel: .2 });
+      k.slab([[-38, 4], [-48, 20], [-42, 20], [-29, 4]], .9, PALE, { at: [0, y + side * .27, 13], rot: [PI / 2 + .16, 0, 0], mirror: true, bevel: 0 });
+      for (let i = 0; i < 4; i++) {
+        k.box(10.5, .74, 1.45, INK, { at: [-23 - i * 1.8, y - .78 - i * .49 + side * .39, 18 + i * 3], rot: [.16, .11, 0], r: .15, mirror: true });
+      }
+    }
+    k.loft([[-61, 2.4, -7, -3], [-46, 3, -8, -2.3], [-35, 2.7, -7, -2.3], [-28, .5, -5, -4]], IRONY, { at: [0, 0, 39], mirror: true, n: 12 });
+    row(k, 3, [-53, -4.9, 42], [-41, -4.9, 42], WATER, [2.6, .83, .62], 2);
+    k.box(4, 4.6, 5, RUST, { at: [-58, -5, 39], mirror: true, r: .9 });
     // The tail: one long boom, notched at the end, with the engines clustered at its root
     k.slab([[-70, -3], [-150, 3], [-158, 8], [-146, 9], [-152, 13], [-70, 9]], 5, INK, { at: [0, 0, 0], bevel: 1.2, gloss: 0.4 });
     k.slab([[-96, 6.4], [-150, 10], [-152, 13], [-90, 10]], 5.8, BLUE, { at: [0, 0, 0], bevel: 0.6, gloss: 0.5 });
@@ -345,13 +632,23 @@ export function magpie(): Craft3 {
     for (const [y, z] of [[-6, 10], [6, 8]] as const) {
       k.tube(5.4, 6.4, 17, IRONY, { at: [-84, y, z], rot: [0, 0, PI / 2], mirror: true, n: 20, gloss: 0.5 });
       k.torus(5.6, 0.9, RUST, { at: [-93, y, z], rot: [0, PI / 2, 0], mirror: true });
+      for (const x of [-88, -80]) k.tube(6.3, 6.4, x === -88 ? 1.1 : 2.3, x === -88 ? GOLD : INK, { at: [x, y, z], rot: [0, 0, PI / 2], mirror: true, n: 16 });
+      k.tube(4.9, 4.9, 1, '#211f31', { at: [-93.05, y, z], rot: [0, 0, PI / 2], mirror: true, n: 16 });
     }
     // Deckhouse, a low bridge like a brow, and masts at all angles
     k.slab([[-34, 0], [-30, 8], [16, 8], [26, 0]], 17, IRONY, { at: [-8, 13, 0], bevel: 1.4 });
     k.slab([[-13, 0], [-12, 12], [6, 12], [13, 4], [12, 0]], 11, PALE, { at: [-8, 20, 2], bevel: 1.4, gloss: 0.25 });
     k.slab([[-14, 0], [-15, 4], [8, 4], [12, 0]], 14, INK, { at: [-8, 31, 2], bevel: 0.8 });
     k.box(1, 2.6, 10, '#ffd48a', { at: [3.4, 28.4, 2], rot: [0, 0, 0.7], glow: 1.5, r: 0 });
-    k.box(9, 1.6, 0.6, '#ffd48a', { at: [-9, 28, 8.6], glow: 1.3, r: 0 });
+    k.box(35, 1.1, 19.6, INK, { at: [-15, 21, 0], r: .32 });
+    k.box(22, 1, 13.5, IRONY, { at: [-10, 25, 2], r: .24 });
+    k.box(16, 3.4, 11.7, INK, { at: [-11, 28.6, 2], r: .4 });
+    for (const z of [8.05, -4.05]) for (let i = 0; i < 5; i++) {
+      k.box(2.4, 1.4, .45, LAMP, { at: [-17 + i * 3.15, 28.6, z], glow: 1.9, r: 0 });
+    }
+    k.slab([[-10, 0], [-9, 2.6], [3, 2.6], [6, 0]], 10, IRONY, { at: [-8, 35, 2], bevel: .5 });
+    k.box(11, 2.4, 9.2, RED, { at: [-34, 29, 0], r: .3 });
+    row(k, 7, [-31, 18.3, 8.65], [3, 18.3, 8.65], LAMP, [2.4, 1.1, .5], 1.68);
     k.limb([-14, 35, 2], [-26, 64, 2], 0.8, 0.3, IRONY);
     k.limb([-10, 35, -3], [-6, 52, -8], 0.5, 0.2, IRONY);
     for (const [t, w] of [[0.4, 13], [0.7, 8]] as const) k.box(0.6, 0.6, w, IRONY, { at: [-14 - 12 * t, 35 + 29 * t, 2], r: 0 });
@@ -362,7 +659,11 @@ export function magpie(): Craft3 {
     k.ball(3, 2.2, 0.8, '#f0c04a', { at: [68, 3.4, 8.8], rot: [0, 0.22, 0], mirror: true, n: 16 });
     k.ball(1.3, 1.4, 0.8, '#14121c', { at: [68.6, 3.5, 9.4], rot: [0, 0.22, 0], mirror: true, n: 12, bare: true });
     for (let i = 0; i < 5; i++) flak(k, -30 + i * 11, 14, 9.4, 0.85);
-    for (let i = 0; i < 4; i++) k.tube(1.6, 1.6, 0.8, '#140c26', { at: [44 + i * 6, -4, 10.6 - i * 1.1], rot: [PI / 2, 0, 0], bare: true, mirror: true, n: 10 });
+    for (let i = 0; i < 4; i++) {
+      const at: V3 = [44 + i * 6, -4, 12.65 - i * .91];
+      k.tube(1.7, 1.7, .94, '#140c26', { at, rot: [PI / 2, .14, 0], bare: true, mirror: true, n: 12 });
+      k.torus(1.7, .33, IRONY, { at, rot: [0, .14, 0], bare: true, mirror: true, n: 12 });
+    }
     row(k, 16, [-62, -3, 14.6], [30, -3, 15], LAMP, [1, 0.8, 0.5], 1.4);
     row(k, 8, [-40, -9, 15.4], [6, -9, 15.8], LAMP, [0.9, 0.7, 0.5], 1.2);
   }));
@@ -381,7 +682,7 @@ export function magpie(): Craft3 {
     return p;
   });
   return {
-    root, skin,
+    root, skin, battery: guns,
     pose: (t, s) => {
       // `loom` is not hers to use: it counts engines still alight instead, from 1 down to 0.
       const up = s.loom === undefined ? 4 : Math.round(s.loom * 4);
@@ -397,13 +698,32 @@ export function wing(color: string): Craft3 {
   const skin = new Skin(7);
   const root = new THREE.Group();
   root.add(part(skin, `wing:${color}`, (k) => {
-    k.loft([[-24, 4.5, -4, 4], [-8, 7, -5, 6], [12, 5, -4, 5], [38, 0.8, -1.6, 0.4]], IVORY, { gloss: 0.4, n: 14 });
-    k.ball(11, 5.5, 4.2, '#5fb8e8', { at: [6, 4.5, 0], gloss: 1 });
-    k.slab([[-22, 4], [10, 5], [-10, 36], [-24, 38]], 1.8, color, { rot: [PI / 2, 0, 0], at: [0, 0, 0], mirror: true });
-    k.slab([[-25, 0], [-34, 17], [-24, 17], [-10, 2]], 1.6, color, { at: [0, 3, 5], rot: [0.35, 0, 0], mirror: true });
-    k.tube(1.1, 0.8, 25, STEEL, { at: [2, -2, 21], rot: [0, 0, -PI / 2], mirror: true, n: 8 });
-    k.tube(4.4, 3.6, 8, shade(STEEL, -0.4), { at: [-26, 0, 4.5], rot: [0, 0, PI / 2], mirror: true, n: 12 });
-    k.box(14, 0.8, 3, IVORY, { at: [-12, 1.2, 24], mirror: true });
+    // A twin keel, a long needle nose and a smoked canopy framed in enamel.
+    k.loft([[-24, 4.5, -4, 4], [-8, 7, -5, 6], [12, 5, -4, 5], [38, .8, -1.6, .4]], IVORY, { gloss: .4, n: 14 });
+    k.loft([[-24, 3, -5, 0], [-10, 5.9, -6, -.6], [14, 4, -4, -1], [35, .64, -1.75, -.48]], NAVY, { n: 10 });
+    k.loft([[-6, 3.5, 3.6, 6.4], [2, 4.2, 4, 10], [9, 3.9, 4, 9], [19, .8, 2, 3.8]], '#18527f', { gloss: 1, n: 18 });
+    k.slab([[-7, 0], [1, 5], [9, 4.25], [19, -1], [9, 3.4], [1, 4]], .7, IRON, { at: [0, 5.2, 0], bevel: .13 });
+    k.tube(.91, .56, 16, STEEL, { at: [32, -.56, 0], rot: [0, 0, -PI / 2], n: 8 });
+    // Swept main planes, leading-edge trim, navigation lights and wing cannons.
+    const plane: V3 = [PI / 2, 0, 0];
+    k.slab([[-22, 4], [12, 4], [-10, 36], [-24, 38]], 1.8, IVORY, { rot: plane, mirror: true });
+    k.slab([[-24, 38], [-19, 31], [-6, 30], [-10, 36]], 2, color, { rot: plane, mirror: true });
+    k.slab([[12, 4], [5, 4], [-15, 36], [-10, 36]], 2, color, { rot: plane, mirror: true });
+    k.slab([[-22, 9], [-18, 9], [-19, 28], [-23, 31]], 2, IRON, { rot: plane, mirror: true, bevel: .12 });
+    k.box(8, 2.2, 1, NAVY, { at: [-19, 0, 37.4], rot: [0, .12, 0], r: .26, mirror: true });
+    for (const z of [-37.9, 37.9]) k.ball(1.1, .9, .88, z > 0 ? '#ff5555' : '#5dffdb', { at: [-19, 0, z], glow: 1.8, n: 8 });
+    // Twin vertical stabilisers are painted in the pilot's colours.
+    for (const [points, depth, paint] of [
+      [[[-25, 0], [-34, 17], [-24, 17], [-10, 2]], 1.6, color],
+      [[[-34, 17], [-30, 17], [-22, 2], [-25, 2]], 1.8, NAVY],
+      [[[-31, 15], [-23, 15], [-21, 12.8], [-30, 12.8]], 1.95, IVORY],
+    ] as [[number, number][], number, string][]) k.slab(points, depth, paint, { at: [0, 3, 5], rot: [.35, 0, 0], bevel: .2, mirror: true });
+    // Nacelles, dorsal cooling slots and three separate rings around each exhaust.
+    k.loft([[-25, 4.4, -4.1, 4.2], [-15, 5.3, -5, 6], [-5, 4.1, -3, 4], [6, 2, -2, 2.5]], IVORY, { at: [0, 0, 5.5], n: 12, mirror: true });
+    for (let i = 0; i < 4; i++) k.box(1.4, .58, 4.6, IRON, { at: [-18 + i * 2.4, 5.6 - .22 * i, 5.7], r: .15, mirror: true });
+    for (const [x, r, w, c] of [[-24.7, 4.7, 3.6, IRON], [-26.6, 4.5, 1.2, GOLD], [-28.6, 4.3, 3.6, '#25304c'], [-30, 3.3, 1, WATER]] as const) {
+      k.tube(r, r * .93, w, c, { at: [x, 0, 4.5], rot: [0, 0, PI / 2], mirror: true, n: 14, gloss: .6, ...(c === WATER ? { glow: 1.3 } : {}) });
+    }
   }));
   const jets = [4.5, -4.5].map((z) => {
     const p = new Plume(34, 10, '#4ab4ff');
@@ -411,9 +731,73 @@ export function wing(color: string): Craft3 {
     root.add(p.root);
     return p;
   });
-  for (const z of [-21, 21]) root.add(mark('gun', 15, -2, z));
+  // The paired autocannons converge a little under five fuselage lengths out.
+  for (const z of [-21, 21]) {
+    const gun = part(skin, 'wingCannon', (k) => {
+      k.tube(1.1, .8, 25, STEEL, { at: [8, 0, 0], rot: [0, 0, -PI / 2], n: 8 });
+      k.tube(1.85, 1.3, 14, IRON, { at: [0, 1, 0], rot: [0, 0, -PI / 2], n: 10 });
+    });
+    gun.position.set(-6, -2, z);
+    gun.rotation.y = Math.atan2(z, 264);
+    gun.add(mark('gun', 20.5, 0, 0));
+    root.add(gun);
+  }
   root.add(mark('tube', 18, -6, 0));
-  return { root, skin, pose: (t, s) => jets.forEach((j) => j.set(0.35 + s.thrust * 0.9, t)) };
+  return { root, skin, pose: (t, s) => jets.forEach((j) => j.set(s.limp ? 0 : 0.35 + s.thrust * 0.9, t)) };
+}
+
+/** Blue One carries a pressurised rescue module and a pair of swivel engines. */
+export function shuttle(): Craft3 & { ramp: (open: number, step?: number) => void } {
+  const craft = wing('#ecad3b');
+  const cargo = part(craft.skin, 'blue:lander', (k) => {
+    k.loft([[-31, 9, -10, 2], [-25, 13, -14, 3], [8, 13, -14, 2], [17, 7, -9, 0], [24, 4, -4, 0]], IVORY, { n: 12 });
+    // Armoured tailgate, boarding ramp, recessed porthole and descent lights.
+    k.loft([[-32.8, 6, -10, .3], [-31.7, 8, -11, 1], [-25, 10, -13, .4]], IRON, { n: 12 });
+    k.box(1.3, 8, 11, '#20314a', { at: [-32.8, -5.5, 0], r: .58 });
+    k.box(.35, 7.85, 10.2, '#0e192e', { at: [-33.45, -5.5, 0], r: .12 });
+    k.box(.25, 7.4, .46, WATER, { at: [-33.6, -5.5, 4.8], glow: 1.4, r: 0, mirror: true });
+    k.box(2, 3.65, 1.6, '#ffa837', { at: [-31.35, -6.8, 7.74], mirror: true, r: .5 });
+    k.box(.7, 1.02, 1.16, '#ff7748', { at: [-32.5, -6, 7.74], mirror: true, r: .1, glow: 1.8 });
+    k.box(20, 1.5, 18, NAVY, { at: [-14, -13.2, 0], r: .4 });
+    k.box(30, 6, 2, '#354661', { at: [-9, -6, 12.6], r: 0.8, mirror: true });
+    for (let i = 0; i < 5; i++) k.box(3.6, 2, 2.2, '#a0ecff', { at: [-20 + 5.6 * i, -5, 13.1], mirror: true, glow: 1.4 });
+    k.tube(6.7, 5.4, 12, '#4d607c', { at: [-9, -1, 25], mirror: true });
+    for (const y of [-4.2, -1.7]) k.tube(6.9, 6.9, .89, NAVY, { at: [-9, y, 25], n: 16, mirror: true });
+    k.torus(5.5, .95, '#ffb24b', { at: [-9, -6.8, 25], rot: [PI / 2, 0, 0], mirror: true });
+    k.tube(5.9, 5, 2, '#ffba48', { at: [-9, 4, 25], mirror: true });
+    k.tube(4.2, 4.2, 2, '#85caff', { at: [-9, -7, 25], mirror: true, glow: 2 });
+    for (const x of [-22, 5]) k.limb([x, -12, 5], [x - 5, -17, 12], 2, 1.3, STEEL, { mirror: true });
+    k.box(44, 2, 4, '#33425d', { at: [-10, -18, 12], mirror: true });
+    k.box(19, 1, 4.2, '#76859c', { at: [-21, -16.6, 12], mirror: true });
+    k.limb([-22, -11.4, 7], [-24, -17.2, 12], .85, .78, GOLD, { mirror: true, n: 8 });
+  });
+  // A hinged pressure door becomes the upper half of the boarding ramp.
+  const door = part(craft.skin, 'blue:door', k => {
+    k.box(1.1, 8.8, 10.8, '#65728b', { at: [0, 4.4, 0], r: .26 });
+    k.box(.56, 1.8, 6.6, NAVY, { at: [-.45, 5.7, 0], r: .12 });
+    k.box(.32, 1, 2.3, WATER, { at: [-.7, 5.7, 1.55], glow: 1.6, r: 0, mirror: true });
+    for (const y of [.35, 1.2]) k.box(.22, .44, 9.5, GOLD, { at: [-.54, y, 0], r: 0 });
+    k.box(.7, 9, .65, GOLD, { at: [.38, 4.5, 5.2], r: .08, mirror: true });
+    for (let i = 0; i < 5; i++) k.box(.16, .54, 9.5, IRON, { at: [.55, i*1.65+.85, 0], r: 0 });
+  });
+  const slide = part(craft.skin, 'blue:slide', k => {
+    k.box(.65, 8.6, 10, NAVY, { at: [0, 4.3, 0], r: .08 });
+    k.box(.34, 8.5, .6, GOLD, { at: [.25, 4.3, 4.66], mirror: true, r: 0 });
+    for (let i = 0; i < 5; i++) k.box(.14, .58, 8.5, STEEL, { at: [.34, i*1.6+.83, 0], r: 0 });
+    k.box(.36, .38, 9.65, WATER, { at: [.28, 8.38, 0], r: .06, glow: 1.5 });
+  });
+  door.name = 'Shuttle ramp';
+  door.position.set(-34.32, -10, 0);
+  door.add(slide);
+  craft.root.add(cargo, door);
+  function ramp(open: number, step = 0): void {
+    // The skids sit 9 units below the hinge. Extend only once the hatch clears the sill.
+    door.rotation.z = (PI / 2 + Math.asin((9 + step) / 17.1)) * Math.min(1, open / .86);
+    slide.visible = open > .42;
+    slide.position.y = 8.5 * Math.max(0, (open - .42) / .58);
+  }
+  ramp(0);
+  return { ...craft, ramp };
 }
 
 // ---------------------------------------------------------------- the Regency: lacquered wing-cases, brass horns, lamplight between the ribs
@@ -510,10 +894,12 @@ function warship(key: string, h: number, t: number, o: { tubes?: V3[]; shell?: s
   });
   for (const q of o.tubes ?? [[h * 0.7, -t * 0.3, t * 0.5], [h * 0.7, -t * 0.3, -t * 0.5]] as V3[]) root.add(mark('tube', q[0], q[1], q[2]));
   const heat = glowSprite('#ff5a3a', 1, 1.6);
-  heat.position.set(h * 1.15, -t * 0.02, 0);
-  root.add(heat);
+  const spinal = new THREE.Object3D();
+  spinal.position.set(h * 1.12, -t * 0.02, 0);
+  spinal.add(heat);
+  root.add(spinal);
   return {
-    root, skin,
+    root, skin, spinal, battery: guns,
     pose: (time, s) => {
       jets.forEach((j) => j.set(s.limp ? 0.05 : 0.4 + s.thrust * 0.6, time));
       guns.forEach((g) => g.aim(s.aim, s.lift ?? 0));
@@ -628,61 +1014,7 @@ export const VESSELS: Partial<Record<EnemyKind, () => Craft3>> = {
       k.lock([[150, 0, 0], [220, -2, 0], [306, 0, 0]], 13, '#ffffff', { gloss: 1 });
     },
   }),
-  leviathan: () => {
-    const skin = new Skin();
-    const root = new THREE.Group();
-    const [hide, frill, light] = ['#2c2a66', '#221c54', '#ff9af0'];
-    root.add(part(skin, 'leviathan', (k) => {
-      // Something very old: a long skull, a throat of pleats, eyes far too small for the size of it
-      k.loft([[-100, 17, -14, 16, 1.7], [-56, 44, -28, 33, 1.9], [0, 60, -33, 40, 2], [52, 54, -27, 36, 2], [100, 38, -13, 27, 1.9], [150, 25, -4, 17, 1.8], [196, 11, 0, 9, 1.6]], hide, { gloss: 0.35, n: 40 });
-      k.loft([[-84, 14, -30, -8, 1.8], [-20, 42, -48, -10, 2], [50, 43, -42, -8, 2], [110, 29, -27, -5, 1.9], [160, 18, -14, -3, 1.7], [188, 8, -8, -2, 1.5]], '#8f86c8', { n: 32 });
-      for (let i = -4; i <= 4; i++) { const z = i * 8.4; const w = Math.abs(i); k.limb([-24, -46 + w * 2.6, z], [70, -40 + w * 2.8, z], 0.9, 0.9, '#4a4488'); k.limb([70, -40 + w * 2.8, z], [150 - w * 5, -17 + w * 1.7, z * 0.46], 0.9, 0.5, '#4a4488'); }
-      // The line of the mouth, lit from inside where it sings
-      for (const z of [-1, 1]) for (const [p, q] of [[[62, -9, 51], [104, -6, 36]], [[104, -6, 36], [152, -2.6, 24]], [[152, -2.6, 24], [194, 2, 9.4]]] as const) k.limb([p[0], p[1], p[2] * z], [q[0], q[1], q[2] * z], 1.5, 1.2, light, { glow: 1.6 });
-      for (const [x, y, z, r] of [[78, 5, 47.6, 3.6], [90, 8, 42.4, 2.4], [68, 1.5, 51, 2]] as const) { k.ball(r * 1.9, r * 1.3, r, '#0c0a24', { at: [x, y, z], mirror: true }); k.ball(r, r * 0.7, r * 0.7, '#fff0d0', { at: [x + 0.8, y, z + r * 0.8], mirror: true, glow: 1.9, n: 10 }); }
-      // Ridge plates down the spine, scars, and the lights it talks with
-      for (let i = 0; i < 9; i++) { const x = 84 - i * 20; k.slab([[-9, 0], [-17, 13 - Math.abs(i - 3) * 1.4], [-11, 13 - Math.abs(i - 3) * 1.4], [9, 0]], 5, frill, { at: [x, 28 + 10 * Math.max(0, 1 - Math.abs(x - 8) / 100), 0], bevel: 1.2 }); }
-      for (const z of [-1, 1]) for (const [y0, w] of [[24, 0.86], [9, 1.02]] as const) for (let i = 0; i < 15; i++) {
-        const x = 66 - i * 10.4; const g = 61 * Math.sqrt(Math.max(0.04, 1 - ((x - 8) / 124) ** 2));
-        k.ball(2.5 - (i % 3) * 0.6, 1.5, 1.6, i % 4 ? '#8fe6ff' : light, { at: [x, y0 - Math.abs(i - 6) * 0.9, z * g * w * (y0 > 20 ? 0.86 : 0.97)], glow: 1.7, n: 8 });
-      }
-    }));
-    const wings = [1, -1].map((z) => {
-      const g = new THREE.Group();
-      g.position.set(10, 6, z * 58);
-      g.add(part(skin, `levwing${z}`, (k) => {
-        const turn = (z * PI) / 2;
-        k.slab([[58, 0], [40, 44], [4, 104], [-62, 176], [-46, 112], [-62, 74], [-50, 38], [-64, 0]], 4, frill, { rot: [turn, 0, 0], bevel: 1.6 });
-        for (let i = 1; i < 6; i++) k.ball(2, 1.2, 2, i % 2 ? light : '#8fe6ff', { at: [36 - i * 14, 4, z * i * 25], glow: 1.6, n: 8 });
-        for (const [x, l] of [[30, 58], [-6, 112], [-40, 150]] as const) k.lock([[x * 0.4 + 14, 3, 0], [x * 0.7 + 8, 5, z * l * 0.5], [x, 3, z * l]], 4, hide);
-      }));
-      root.add(g);
-      return g;
-    });
-    const tails = Array.from({ length: 7 }, (_, i) => {
-      const joints: THREE.Group[] = [];
-      let at: THREE.Object3D = root;
-      for (let j = 0; j < 6; j++) {
-        const g = new THREE.Group();
-        g.position.set(j ? -27 : -92, j ? 0 : -4 + (i % 2) * 14, j ? 0 : (i - 3) * 8);
-        g.add(part(skin, `levtail${i % 2}${j}`, (k) => k.limb([0, 0, 0], [-27, 0, 0], 6 - j * 0.95, 5 - j * 0.95, hide, { gloss: 0.4 }).ball(1.7, 1.7, 1.7, i % 2 ? light : '#8fe6ff', { at: [-27, 0, 0], glow: 1.6, n: 8 })));
-        at.add(g);
-        joints.push(g);
-        at = g;
-      }
-      return joints;
-    });
-    return {
-      root, skin,
-      pose: (t, s) => {
-        const beat = sin(t * (s.power ? 5 : 2));
-        wings.forEach((g, i) => (g.rotation.x = (i ? -1 : 1) * (beat * 0.36 - 0.1 - s.power * 0.4)));
-        tails.forEach((js, i) => js.forEach((g, j) => g.rotation.set(0, sin(t * 2.4 - j * 0.6 + i) * 0.17 + (j ? 0 : (i - 3) * 0.06), cos(t * 1.9 - j * 0.5 + i * 2) * 0.13)));
-        root.position.y = sin(t * 1.2) * 10;
-        root.rotation.z = s.limp ? -0.25 : beat * 0.04;
-      },
-    };
-  },
+  leviathan,
   lantern: () => {
     const skin = new Skin();
     const root = new THREE.Group();
@@ -713,26 +1045,5 @@ export function rock(seed: number, r: number, crystal = false, o: Parameters<typ
       for (let i = 0; i < 9; i++) { const [a, l] = [d() * PI * 2, r * (0.6 + d() * 0.8)]; k.tube(r * 0.15, 0, l, d() < 0.5 ? '#9ff0ff' : '#ffb0f0', { at: [cos(a) * r * 0.6, r * 0.6, sin(a) * r * 0.6], rot: [sin(a) * 0.8, 0, -cos(a) * 0.8], n: 6, gloss: 1 }); }
     }));
   }
-  return g;
-}
-export function wreck(seed: number): THREE.Group {
-  const g = new THREE.Group();
-  const s = new Skin(8);
-  const a = part(s, 'wreckA', (k) => {
-    k.loft([[-110, 14, -14, 12], [-40, 24, -20, 18, 2], [30, 24, -20, 18, 2]], '#7d8098');
-    k.slab([[-20, 0], [-14, 20], [10, 18], [18, 0]], 16, '#8f92aa', { at: [-30, 16, 0] });
-    for (let i = 0; i < 6; i++) k.limb([28, -10 + i * 5, -18 + i * 7], [46 + (i % 3) * 9, -12 + i * 5, -18 + i * 7], 1.8, 1, '#4a4a62');
-    // The torn end: decks and frames showing, a few of them still hot
-    for (let i = 0; i < 4; i++) k.box(26, 1.4, 38 - i * 4, '#3a3f54', { at: [34 + (i % 2) * 7, -12 + i * 7, 0], rot: [0.05 * i, 0.1 * i, 0.06], r: 0.3 });
-    for (let i = 0; i < 5; i++) k.limb([30, -14, -16 + i * 8], [34 + (i % 3) * 5, 14, -14 + i * 7], 1, 0.7, '#4a4a62');
-    k.ball(1.6, 1.6, 1.6, '#ff6a4a', { at: [36, -4, 8], glow: 1.8 }).ball(1.2, 1.2, 1.2, '#ffb45a', { at: [38, 6, -7], glow: 1.8 });
-    k.box(9, 25, 48.6, '#c4c6c8', { at: [-4, 1, 0], r: 8 });
-    for (let i = 0; i < 5; i++) k.box(1.4, 1, 0.6, '#1a1c28', { at: [-80 + i * 12, 4, 20.6 - (4 - i) * 1.4], r: 0, bare: true });
-  });
-  const b = part(s, 'wreckB', (k) => k.loft([[0, 22, -18, 16, 2], [50, 14, -12, 12], [90, 4, -4, 5]], '#7d8098'));
-  a.rotation.set(0.3, seed, 0.12);
-  b.position.set(cos(-seed) * 78, -14, sin(-seed) * 78);
-  b.rotation.set(-0.4, seed + 0.4, -0.2);
-  g.add(a, b);
   return g;
 }

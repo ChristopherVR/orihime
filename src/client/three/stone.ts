@@ -22,6 +22,14 @@ const ridge = (x: number, y: number, z: number) => 1 - abs(noise(x, y, z) * 2 - 
 const cache = new Map<string, THREE.BufferGeometry>();
 /** A broken lump about one unit across its middle. `fine` is how many times each face is cut. */
 function lump(seed: number, fine: number, pitted: boolean): THREE.BufferGeometry {
+  const work = carve(seed, fine, pitted);
+  let result = work.next();
+  while (!result.done) result = work.next();
+  return result.value;
+}
+
+/** A level may need a rock immediately. The title can spread the same work over several frames. */
+function* carve(seed: number, fine: number, pitted: boolean): Generator<void, THREE.BufferGeometry> {
   const key = `${seed}:${fine}:${pitted}`;
   const had = cache.get(key);
   if (had) return had;
@@ -32,7 +40,10 @@ function lump(seed: number, fine: number, pitted: boolean): THREE.BufferGeometry
   // Old collisions took slabs off it; the breaks have worn soft at the edges
   const breaks = Array.from({ length: 5 + floor(d() * 4) }, () => ({ n: dir(), at: 0.62 + d() * 0.3, soft: 0.08 + d() * 0.25 }));
   // Few big craters, many small: each is older or fresher than the last
-  const pits = pitted ? Array.from({ length: fine > 15 ? 40 : 8 }, (_, i) => ({ n: dir(), w: 0.05 + 0.5 * (d() * 0.6 + 0.4) / (1 + i * 0.45), age: d() })) : [];
+  const pits = pitted ? Array.from({ length: fine > 15 ? 40 : 8 }, (_, i) => {
+    const n = dir(), w = .05 + .5 * (d() * .6 + .4) / (1 + i * .45);
+    return { n, w, age: d(), edge: Math.cos(2 * w) };
+  }) : [];
   const o = d() * 40;
   const shape = (q: THREE.Vector3): [number, number] => {
     const along = q.dot(long);
@@ -42,8 +53,9 @@ function lump(seed: number, fine: number, pitted: boolean): THREE.BufferGeometry
     for (const c of breaks) { const t = q.dot(c.n); if (t > 0.15) { const over = f * t - c.at; if (over > 0) f -= (over / t) * (1 - c.soft); } }
     let dust = 0;
     for (const p of pits) {
-      const a = acos(min(1, q.dot(p.n))) / p.w;
-      if (a > 2) continue;
+      const projection = q.dot(p.n);
+      if (projection < p.edge) continue;
+      const a = acos(min(1, projection)) / p.w;
       const deep = (1 - p.age * 0.65) * p.w;
       // Flat floor, steep wall, raised lip that feathers out
       f += (a < 1 ? -0.2 * (1 - max(0, (a - 0.45) / 0.55) ** 2) + 0.06 * max(0, (a - 0.8) / 0.2) : 0.06 * exp(-(a - 1) * 4.5)) * deep * 1.5;
@@ -58,6 +70,11 @@ function lump(seed: number, fine: number, pitted: boolean): THREE.BufferGeometry
   const seen = new Map<number, [THREE.Vector3, THREE.Vector3, number]>();
   const step = fine > 15 ? 0.035 : 0.12;
   for (let i = 0; i < p.count; i++) {
+    if (i % 1536 === 0) {
+      yield;
+      const built = cache.get(key);
+      if (built) return built;
+    }
     const q = new THREE.Vector3().fromBufferAttribute(p, i).normalize();
     const id = (Math.round(q.x * 4e3) + 5e3) * 1e8 + (Math.round(q.y * 4e3) + 5e3) * 1e4 + Math.round(q.z * 4e3) + 5e3;
     let hit = seen.get(id);
@@ -167,15 +184,26 @@ const still = { value: 0 };
 /** Shaping a big rock takes a moment, so there are four, turned to show different faces. */
 const BIG = 4;
 const shapeOf = (seed: number, r: number) => (r > 70 ? lump(seed % BIG, 20, true) : lump(10 + (seed % 5), 9, true));
-/** Shape them ahead of time, one at a time, while nobody is waiting; then hand over one of each kind to be compiled. */
-export function warmStone(compile: (all: THREE.Object3D[]) => void, i = 0): void {
-  const go = () => {
-    if (i === BIG) return compile([asteroid(0, 100), iceField(8, [9, 9, 9], [0, 0, 0], 1).root]);
-    shapeOf(i, 100);
-    warmStone(compile, i + 1);
+/** Use short slices of spare time to get the ice and asteroids ready before Saturn. */
+export function warmStone(compile: (all: THREE.Object3D[]) => void): void {
+  function* shapes() {
+    for (let i = 0; i < BIG; i++) yield* carve(i, 20, true);
+    for (let i = 0; i < 5; i++) yield* carve(10 + i, 9, true);
+    for (let i = 1; i <= 8; i++) yield* carve(100 + i, i > 4 ? 9 : 2, i > 4);
+  }
+  const work = shapes();
+  const schedule = () => {
+    if ('requestIdleCallback' in window) requestIdleCallback(go, { timeout: 500 });
+    else setTimeout(go, 20);
   };
-  // Safari has no idle callback
-  if ('requestIdleCallback' in window) requestIdleCallback(go, { timeout: 2000 }); else setTimeout(go, 400);
+  function go(deadline?: IdleDeadline) {
+    const until = performance.now() + min(5, deadline ? deadline.timeRemaining() : 4);
+    do {
+      if (work.next().done) return compile([asteroid(0, 100), iceField(8, [9, 9, 9], [0, 0, 0], 1).root]);
+    } while (performance.now() + 1.5 < until);
+    schedule();
+  }
+  schedule();
 }
 /** One asteroid of radius `r`. */
 export function asteroid(seed: number, r: number, o: { stone?: Stone; sun?: V3 } = {}): THREE.Mesh {

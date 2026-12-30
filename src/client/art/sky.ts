@@ -2,6 +2,7 @@ import { TAU, lerp } from '../../sim/math.ts';
 import type { Theme } from '../../sim/stages.ts';
 import { alpha, glow, pen, type Ctx } from './ink.ts';
 import { saturnSky } from './rings.ts';
+import { panorama, settings } from './panorama.ts';
 import { world, type World } from './worlds.ts';
 
 /** The places this story passes, as they look from space. */
@@ -77,6 +78,8 @@ export function galaxy(c: Ctx, x: number, y: number, r: number, tilt: number, co
 
 /** Backdrop behind the space missions. */
 export function drawSky(c: Ctx, w: number, h: number, theme: Theme): void {
+  const plate = settings[theme];
+  if (plate && theme !== 'rings' && panorama(c, w, h, plate, { exposure: theme === 'storm' ? .84 : .95 })) return;
   switch (theme) {
     case 'luna':
       wash(c, w, h, ['#060716', '#0d1030', '#1a1740']);

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="theme-color" content="#080f20" />
+  <title>Crew portraits · Orihime</title>
+  <link rel="icon" href="/src/client/art/insignia.svg" />
+  <link rel="stylesheet" href="/src/client/crew.css" />
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <symbol id="reset" viewBox="0 0 24 24"><path d="M3.5 10A8.5 8.5 0 1 1 5 17M3 4v6.5h6.5"/></symbol>
+    <symbol id="spin" viewBox="0 0 24 24"><path d="M11 17c-5.2-.2-9-2.3-9-5s4.5-5 10-5 10 2.3 10 5c0 2-2 3.5-5 4.4m-2.8-2.9 2.3 3.3-3.3 3"/></symbol>
+    <symbol id="split" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="1.5"/><path d="M12 3v18"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+  </defs></svg>
+  <main>
+    <header>
+      <img src="/src/client/art/insignia.svg" alt="" width="38" height="38"/>
+      <span>Orihime</span><span>Crew portraits</span>
+      <a href="/">Play game <svg><use href="#arrow"/></svg></a>
+    </header>
+    <section class="crew" aria-label="Officer portraits">
+      <div class="meta">
+        <div aria-live="polite">
+          <p id="role"></p>
+          <h1 id="name"></h1>
+        </div>
+        <nav aria-label="Choose an officer"></nav>
+      </div>
+      <div class="diptych">
+        <figure class="illustrated">
+          <figcaption>
+            <span id="art-label">Illustration</span>
+            <span id="art-switch" role="group" aria-label="Compare with" hidden>
+              <button type="button" data-art="portrait" aria-label="Show illustrated portrait" aria-pressed="true">Portrait</button>
+              <button type="button" data-art="title" aria-label="Show title art" aria-pressed="false">Title art</button>
+            </span>
+          </figcaption>
+          <div role="img" id="drawing" class="plate"></div>
+        </figure>
+        <figure class="render">
+          <figcaption><span id="rig-label">In game</span>
+            <a id="live-shot" hidden title="Open Vane’s close-up in the live film">In game <svg><use href="#arrow"/></svg></a>
+            <span id="turnTip"><svg><use href="#spin"/></svg>Drag to rotate · Pinch or scroll to zoom</span></figcaption>
+          <div class="plate" id="studio">
+            <canvas tabindex="0" aria-describedby="turnTip" aria-label="Use the arrow keys to turn, plus and minus to zoom, or Home to reset."></canvas>
+          </div>
+        </figure>
+      </div>
+      <footer>
+        <div role="group" aria-label="Model">
+          <button data-view="portrait">Uniform</button>
+          <button data-view="flight">Flight suit</button>
+          <button data-view="kit">Field kit</button>
+        </div>
+        <div class="utility">
+          <button id="compare" aria-label="Show illustration" title="Show illustration" aria-pressed="true"><svg><use href="#split"/></svg></button>
+          <button id="rotate" aria-label="Auto-rotate" title="Auto-rotate" aria-pressed="false"><svg><use href="#spin"/></svg></button>
+          <button id="home" aria-label="Reset angle" title="Reset angle"><svg><use href="#reset"/></svg></button>
+        </div>
+      </footer>
+    </section>
+  </main>
+  <script type="module" src="/src/client/crew.ts"></script>
+</body>
+</html>

@@ -19,6 +19,21 @@ function chat(w: World, who: string, pick = 0): string | null {
 }
 const aboard = (campaign = {}) => party('orihime', ['kaito'], campaign);
 
+test('a second shell can cross the face of a rock shattered earlier in the same tick',()=>{
+  const { w } = party('moon',['mira']);
+  const i = STAGES.moon.props.findIndex(o=>o.kind==='rock');
+  const rock=STAGES.moon.props[i]!;
+  w.rocks[i]=1;
+  w.enemies=[];
+  for(const id of [23,24])w.shots.push({
+    kind:'shell',id,owner:0,x:rock.x-rock.r*.85-3,y:rock.y,vx:1260,vy:0,
+    damage:14,poise:0,r:4,life:30,pierce:false,homing:0,pink:false,hit:[],
+  });
+  run(w,1);
+  expect(w.events.filter(v=>v.e==='shatter')).toHaveLength(1);
+  expect(w.shots.map(b=>b.id)).toEqual([24]);
+});
+
 test('asteroids chip, then break, stop being in the way, and pay a little', () => {
   const { w, ps: [p] } = party('moon', ['mira'], { told: { maro1: 0 } });
   const i = STAGES.moon.props.findIndex((o) => o.kind === 'rock');
@@ -62,10 +77,11 @@ test('the chart waits for the captain, and the bench for Mira', () => {
 
 test('the interface opens a part at a time, and never closes again', () => {
   const steps: string[][] = [[], ['saturn'], ['saturn', 'mars'], ['saturn', 'mars', 'harbor'], ['saturn', 'mars', 'harbor', 'moon']];
-  const all: Feature[] = ['gear', 'training', 'days', 'chart', 'workshop', 'journal', 'trials', 'jukebox'];
+  const all: Feature[] = ['gear', 'training', 'days', 'chart', 'workshop', 'journal', 'jukebox'];
   const open = steps.map((done) => all.filter((f) => isUnlocked(cleanCampaign({ done }), f)));
   expect(open[0]).toEqual([]);
-  expect(open[1]).toEqual(['gear', 'training']);
+  expect(open[1]).toEqual([]);
+  expect(open[2]).toEqual(['gear', 'training', 'days']);
   expect(open[3]).not.toContain('chart');
   expect(open[4]).toEqual(expect.arrayContaining(['chart', 'workshop', 'jukebox']));
   open.forEach((o, i) => i && expect(o).toEqual(expect.arrayContaining(open[i - 1]!)));

@@ -1,0 +1,134 @@
+.bosses {
+  width: 94%;
+  display: grid;
+  gap: .38em;
+  max-width: 100%;
+}
+.enemy-bar {
+  margin-left: 2.55em;
+  position: relative;
+  min-width: 0;
+  --tone: #a5d5ff;
+  --accent: var(--gold);
+}
+.enemy-bar[data-cue=dodge] { --tone: #ff9772; }
+.enemy-bar[data-cue=parry] { --tone: #ff92ce; }
+.enemy-bar[data-cue=fire], .enemy-bar[data-cue=critical] { --tone: #ffdd83; }
+.enemy-bar[data-cue=hold] { --tone: #85f6dc; --accent: var(--tone); }
+.enemy-bar[data-cue=critical] .hp { --f: linear-gradient(90deg, #df8836, #ffeaa1); }
+.enemy-bar[data-cue=hold] .enemy-call { background: linear-gradient(90deg,#092b3ddd,#031929f7 35%,#092b3ddd); }
+.enemy-bar[data-cue=hold] strong { color: #b7fff4; }
+.enemy-bar[data-cue=hold] .hp { --f: var(--tone); }
+.enemy-crest {
+  display: grid;
+  position: absolute;
+  place-items: center;
+  width: 1.94em;
+  height: 1.94em;
+  top: .15em;
+  left: -2.46em;
+  color: var(--accent);
+  isolation: isolate;
+  font-weight: 700;
+}
+.enemy-crest::before {
+  content: '';
+  position: absolute;
+  inset: .14em;
+  transform: rotate(45deg);
+  border: 1px solid var(--accent);
+  box-shadow: inset 0 0 0 2px #040d1f, inset 0 0 0 3px #ffeaae36, 0 0 .3em #041128;
+  background: linear-gradient(-45deg,#0c1b33,#331d26);
+  z-index: -1;
+}
+.enemy-crest .glyph { width: 1.18em; height: 1.18em; stroke-width: 1.6; }
+.enemy-name {
+  display: flex;
+  align-items: center;
+  gap: .6em;
+  text-shadow: 0 1px 2px #03091e, 0 0 .35em #03091e;
+}
+.enemy-name b.short-name { display: none; }
+.enemy-name b {
+  color: #fff2d4;
+  font: 600 .89em/1.18 var(--wide);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.enemy-phase { display: flex; gap: .22em; align-items: center; flex: none; }
+.enemy-phase i { width: .35em; height: .35em; transform: rotate(45deg); border: 1px solid #e7be7b; }
+.enemy-phase .lit { background: var(--accent); box-shadow: 0 0 .24em #ffc66c70; }
+.enemy-percent { font: 600 .88em/1 var(--type); font-variant-numeric: tabular-nums; margin-left: auto; }
+.enemy-bar .hp { height: .42em; background: #60252ee0; box-shadow: 0 0 .28em #02071b; }
+.enemy-bar .poise { height: max(2px, .19em); background: #0b1831d9; }
+.enemy-gate { position: absolute; top: 0; height: 100%; width: max(2px, .12em); background: #380f19; box-shadow: 1px 0 0 #ffcca875; }
+.enemy-call {
+  position: relative;
+  display: flex;
+  gap: .58em;
+  width: fit-content;
+  min-width: 57%;
+  max-width: 100%;
+  align-items: baseline;
+  padding: .27em 1.1em .33em;
+  margin: .12em auto 0;
+  font: 600 .9em/1 var(--type);
+  letter-spacing: .03em;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(90deg, #051223a3, #040b1bea 22%, #040b1bea 78%, #051223a3);
+  clip-path: polygon(0 0,100% 0,calc(100% - .75em) 100%,.75em 100%);
+  white-space: nowrap;
+}
+.enemy-call[hidden] { display: none; }
+.enemy-call strong { color: var(--tone); font-size: .96em; letter-spacing: .075em; text-transform: uppercase; }
+.enemy-call .glyph { width: 1em; height: 1em; vertical-align: -.14em; margin-right: .28em; stroke-width: 2.25; }
+.enemy-move { margin-right: auto; }
+.enemy-timer:empty { display: none; }
+.enemy-clock { position: absolute; inset: auto .7em 0; background: #b0caff40; height: max(2px, .13em); }
+.enemy-clock i { display: block; height: 100%; background: var(--tone); transform-origin: left; }
+.enemy-bar:is([data-cue=critical],[data-cue=hold]) .enemy-clock i { box-shadow: 0 0 .35em var(--tone); }
+.bosses:has(> :nth-child(2)) { grid-template-columns: 1fr 1fr; gap: 1em; }
+.bosses:has(> :nth-child(2)) .enemy-call { width: 100%; padding-inline: .75em; }
+
+@media (min-width: 960px) {
+  .enemy-bar[data-cue=hold] .enemy-call { min-width: 77%; font-size: 1.05em; padding: .46em 1.5em; }
+}
+@media (max-width: 1200px) {
+  .enemy-name { gap: .4em; }
+  .enemy-name b { font: 600 1em/1.05 var(--type); letter-spacing: .02em; }
+  .bosses:has(> :nth-child(2)) { grid-template-columns: 1fr; gap: .26em; }
+  .bosses:has(> :nth-child(2)) .enemy-call { min-width: 68%; width: fit-content; }
+}
+@media (max-width: 960px), (max-height: 540px) {
+  .enemy-bar { margin-left: 2.15em; }
+  .enemy-crest { font-size: .86em; }
+  .enemy-call { width: 100%; gap: .4em; font-size: max(12px,.86em); margin-top: .1em; padding: .15em .7em .3em; }
+  .enemy-call strong { letter-spacing: .03em; }
+  .enemy-bar .hp { margin-top: 2px; }
+  .enemy-bar .poise { margin-top: 1px; }
+  .enemy-name b { font-size: .93em; }
+  .bosses:has(> :nth-child(2)) .enemy-phase { display: none; }
+}
+@media (max-width: 760px) and (min-height: 521px), (max-width: 680px) {
+  .enemy-name b.long-name, .enemy-phase { display: none; }
+  .enemy-name b.short-name { display: block; }
+  .enemy-call { margin-left: -2.15em; max-width: calc(100% + 2.15em); width: calc(100% + 2.15em); }
+  .bosses:has(> :nth-child(2)) .enemy-call { width: calc(100% + 2.15em); }
+}
+/* The two sashes stay put while either attacker is idle. */
+@media (max-width: 1200px) {
+  .bosses:has(> :nth-child(2)) .enemy-bar { min-height: 3.5em; }
+}
+@media (max-width: 760px) and (min-height: 521px), (max-width: 559px) {
+  .bosses:has(> :nth-child(2)) .enemy-bar { min-height: 28px; }
+  .bosses:has(> :nth-child(2)) .enemy-crest { top: 0; }
+  .bosses:has(> :nth-child(2)) .enemy-bar:has(.enemy-call:not([hidden])) .enemy-name { display: none; }
+  .bosses:has(> :nth-child(2)) .enemy-call { width: 100%; margin: 0; padding-inline: .42em; clip-path: none; }
+  #hud:has(.bosses:not(:empty)) .card { visibility: hidden; }
+  #hud:has(.bosses > :nth-child(2)) .radio { top: calc(172px + var(--allies, 0px)); margin-top: 0; }
+}
+@media (min-width: 560px) and (max-height: 520px) {
+  #hud:has(.bosses:not(:empty)) .card { visibility: hidden; }
+  #hud:has(.bosses > :nth-child(2)) .radio { width: 31vw; }
+}

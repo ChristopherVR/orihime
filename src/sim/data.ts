@@ -74,6 +74,10 @@ export const PLAYER = {
   cooling: 30,
 } as const;
 
+/** A voyage-wide firing decision. The first phrase lets everyone release a held
+ * trigger, including a remote wing arriving a few snapshots behind the helm. */
+export const CHOIR = { call: .14, listen: 7 * 60, grace: 75 } as const;
+
 export const SHIP = {
   /** Half-length and half-height of the hull. */
   half: 105, radius: 34,
@@ -107,7 +111,7 @@ export const STRIDER = {
   radius: 34, accel: 3400, drag: 0.82,
   guns: { cool: 8, damage: 8, speed: 1000, life: 46 },
   rockets: { cool: 200, count: 5, damage: 24, speed: 480, life: 120 },
-  leap: { ticks: 34, iframes: 24, speed: 560, stamina: 30 },
+  leap: { ticks: 34, iframes: 24, speed: 560, stamina: 30, cooldown: 3 * 60 },
   stomp: { radius: 165, damage: 42, poise: 40 },
 } as const;
 /** Sand skiff. Never quite stops; the bow is a weapon. */
@@ -125,6 +129,8 @@ export const STEALTH = { notice: 42, cone: 0.6, close: 110, tiptoe: 46, knife: 6
 /** Where it is dark, the hollow crew can only be hurt while somebody's lamp is on them. */
 /** Fire from something enormous and out of sight, straight down the way out. */
 export const BARRAGE = { every: 200, delay: 85, life: 24, width: 58, back: 2300, len: 4600, damage: 21 } as const;
+/** Jupiter. An idle cruiser has time to turn and burn clear of the strike. */
+export const STORM = { every: 420, delay: 132, life: 24, radius: 158, damage: 24, enemyDamage: 103 } as const;
 /** A fight that can only be outlasted: fresh fighters this often, this many at a time. */
 export const SIEGE = { every: 13 * 60, fighters: 3 } as const;
 export const LAMP = { reach: 470, half: 0.5, close: 85 } as const;
@@ -176,7 +182,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   turret: foe('Battery', 170, 999, 30, 0, 1700, 15, 20, { heavy: true }),
 
   walker: foe('Bulwark Walker', 1820, 85, 58, 105, 900, 40, 70, { boss: 'mini', heavy: true, title: 'Wearing half a building' }),
-  warden: foe('Relay Warden', 2050, 90, 32, 225, 900, 46, 45, { boss: 'mini', title: 'One of two' }),
+  warden: foe('Armoured hostile', 2050, 90, 32, 225, 900, 46, 45, { boss: 'mini' }),
   burrower: foe('The Burrower', 4900, 115, 54, 260, 900, 74, 75, { boss: 'mini', heavy: true, title: 'It listens for footsteps' }),
   loader: foe('Dock Loader Nine', 1470, 110, 60, 85, 900, 36, 80, { boss: 'mini', heavy: true, title: 'Still on shift' }),
   tessaly: foe('Commander Tessaly Vane', 2660, 90, 28, 170, 1200, 35, 220, { boss: 'boss', title: 'Warden of the Nightforge' }),

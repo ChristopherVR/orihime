@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { COSTUME, TOOTH } from './illustration.ts';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -20,6 +21,8 @@ export interface Put {
   glow?: number;
   /** Also add a copy mirrored across the model's centre line. */
   mirror?: boolean;
+  /** Use the opposite side only, for a left limb on its own joint. */
+  reflect?: boolean;
   /** Leave this piece out of the ink outline. */
   bare?: boolean;
   /** Change the colour from point to point. */
@@ -35,6 +38,8 @@ ramp.needsUpdate = true;
 export const cel = new THREE.DataTexture(new Uint8Array(Array.from({ length: 64 }, (_, i) => (i < 33 ? 0 : i === 33 ? 128 : 255))), 64, 1, THREE.RedFormat);
 cel.minFilter = cel.magFilter = THREE.LinearFilter;
 cel.needsUpdate = true;
+/** A painted patch already includes its own light and dark areas. */
+export const WASH = -1;
 /** Added to `gloss` to say "this is hair": it takes a jagged band of shine instead of a spot, and it sways. */
 export const HAIR = 2;
 /** Colour for the shaded side of skin: warmer, never greyer. */
@@ -84,57 +89,95 @@ const SWAY = /* glsl */ `uniform vec2 uSway;
 
 /** Materials for one actor, so it can flash or fade without touching its neighbours. */
 export class Skin {
+  /** How far the ferry has moved beyond the reach of the lantern. */
+  readonly night = { value: 0 };
   readonly flash = { value: new THREE.Color(0, 0, 0) };
+  /** Contact in world space and inverse squared radius. Zero lights the whole model. */
+  readonly contact = { value: new THREE.Vector4(0, 0, 0, 0) };
   readonly solid = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: ramp });
   readonly light = new THREE.MeshBasicMaterial({ vertexColors: true });
   readonly ink = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide });
+  readonly layers: THREE.Material[] = [];
   readonly width = { value: 0.0014 };
   /** Which way loose hair is blowing, in head units: back, then sideways. */
   readonly sway = { value: new THREE.Vector2() };
 
   /** `plates`: size of the armour plates scribed into the surface, in model units. 0 leaves it smooth. */
-  constructor(plates = 0, drawn = false) {
+  constructor(plates = 0, drawn = false, costume = false) {
     if (drawn) this.solid.gradientMap = cel;
     this.solid.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, { uFlash: this.flash, uRim: rimLight, uSway: this.sway, uPlates: { value: plates } });
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute float gloss;\nvarying float vGloss;\n${SWAY}`).replace('#include <begin_vertex>', '#include <begin_vertex>\nvGloss = gloss;\ntransformed += blown(position, gloss);');
       if (plates) {
+        s.uniforms.uContact = this.contact;
         s.vertexShader = s.vertexShader.replace('varying float vGloss;', 'varying float vGloss;\nvarying vec3 vAt;\nvarying vec3 vFace;').replace('vGloss = gloss;', 'vGloss = gloss;\nvAt = position;\nvFace = normal;');
-        s.fragmentShader = s.fragmentShader.replace('#include <common>', PLATES).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= plating(vAt, vFace);');
+        s.fragmentShader = s.fragmentShader.replace('#include <common>', PLATES + '\nuniform vec4 uContact;\n').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= plating(vAt, vFace);');
+      }
+      const uniforms = '#include <common>\nuniform vec3 uFlash;\nuniform vec3 uRim;\nvarying float vGloss;';
+      if (costume) {
+        s.fragmentShader = s.fragmentShader
+          .replace('#include <common>',uniforms + TOOTH + COSTUME)
+          .replace('#include <opaque_fragment>', /* glsl */ `
+            vec3 key = vec3(.42,.63,.61);
+            #if NUM_DIR_LIGHTS > 0
+              key = directionalLights[0].direction;
+            #endif
+            outgoingLight = paintCostume(diffuseColor.rgb,outgoingLight,normal,normalize(vViewPosition),key,vGloss) + uFlash;
+            #include <opaque_fragment>`);
+        return;
       }
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform vec3 uFlash;\nuniform vec3 uRim;\nvarying float vGloss;')
+        .replace('#include <common>', uniforms)
         .replace('#include <opaque_fragment>', /* glsl */ `
           vec3 eye = normalize(vViewPosition);
           float edge = 1.0 - saturate(dot(normal, eye));
-          outgoingLight += uRim * smoothstep(0.66, 0.74, edge) * smoothstep(-0.2, 0.35, normal.y)${drawn ? ' * 0.3 * step(vGloss, 1.5)' : ''};
-          ${drawn ? `if (vGloss > 1.5) {
+          outgoingLight += uRim * smoothstep(0.66, 0.74, edge) * smoothstep(-0.2, 0.35, normal.y)${drawn ? ' * 0.47 * step(vGloss, 1.5)' : ''};
+          ${drawn ? `if (vGloss <= 1.5) {
+            float trim = smoothstep(.62,.82,edge)*smoothstep(.27,.82,abs(normal.x)) * smoothstep(-.6,.12,normal.y);
+            outgoingLight += uRim * vec3(.25,.64,.92) * trim;
+          } else {
             // Shine on hair is drawn as one broken band across the crown
             float lean = atan(normal.x, normal.z);
             float jag = abs(fract(lean * 4.1) - 0.5) * 0.17 + abs(fract(lean * 9.7 + 0.3) - 0.5) * 0.08;
-            float band = step(0.47 + jag, normal.y) * step(normal.y, 0.66 - jag * 0.7);
-            outgoingLight += (diffuseColor.rgb * 0.75 + vec3(0.035, 0.04, 0.06)) * band;
+            float band = smoothstep(.44 + jag, .49 + jag, normal.y) * (1. - smoothstep(.62 - jag * .7, .68 - jag * .7, normal.y));
+            float glint = smoothstep(-.22, .9, normal.x + .46) * band;
+            float rim = smoothstep(.47, .94, edge) * smoothstep(-.12, .79, -normal.x + .32 * normal.y);
+            outgoingLight += (diffuseColor.rgb * .32 + vec3(.042, .037, .055)) * glint;
+            outgoingLight += uRim * vec3(.48, .74, 1.) * rim * .82;
           }` : ''}
           #if NUM_DIR_LIGHTS > 0
             vec3 halfway = normalize(directionalLights[0].direction + eye);
             float spec = pow(saturate(dot(normal, halfway)), 48.0);
-            outgoingLight += (diffuseColor.rgb * 0.5 + 0.35) * step(1.0 - vGloss * 0.9, spec) * step(0.02, vGloss) * step(vGloss, 1.5);
+            float shine = ${drawn ? 'smoothstep(.02, .66, vGloss)' : 'step(.02, vGloss)'} * step(vGloss, 1.5);
+            outgoingLight += (diffuseColor.rgb * 0.5 + 0.35) * step(1.0 - vGloss * 0.9, spec) * shine;
           #endif
-          outgoingLight = outgoingLight + uFlash;
+          ${plates ? `vec3 delta = vViewPosition + (viewMatrix * vec4(uContact.xyz, 1.)).xyz;
+          outgoingLight += uFlash / (1. + dot(delta, delta) * uContact.w);` : 'outgoingLight += uFlash;'}
           #include <opaque_fragment>`);
     };
-    this.solid.customProgramCacheKey = () => (plates ? 'toon-plated' : drawn ? 'toon-drawn' : 'toon');
+    this.solid.customProgramCacheKey = () => (costume ? 'cut-cloth' : plates ? 'toon-plated' : drawn ? 'toon-drawn' : 'toon');
     this.ink.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, { uWidth: this.width, uSway: this.sway });
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec3 onorm;\nattribute float gloss;\nuniform float uWidth;\n${SWAY}`)
-        .replace('#include <begin_vertex>', 'vec3 transformed = position;\nfloat depth = -(modelViewMatrix * vec4(position, 1.0)).z;\ntransformed += onorm * uWidth * depth + blown(position, gloss);');
+        .replace('#include <begin_vertex>', /* glsl */ `
+          vec4 at = vec4(position, 1.);
+          #ifdef USE_BATCHING
+            at = batchingMatrix * at;
+          #endif
+          #ifdef USE_INSTANCING
+            at = instanceMatrix * at;
+          #endif
+          float depth = -(modelViewMatrix * at).z;
+          vec3 transformed = position + onorm * uWidth * depth * mix(1., .45, step(1.5, gloss)) + blown(position, gloss);
+        `);
       // Coloured line art: every line is a very dark version of what it surrounds.
-      s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = diffuseColor.rgb * 0.13 + vec3(0.008, 0.004, 0.016);');
+      s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' +
+        (costume ? 'diffuseColor.rgb = diffuseColor.rgb * .034 + vec3(.009,.003,.006);' : 'diffuseColor.rgb = diffuseColor.rgb * 0.13 + vec3(0.008, 0.004, 0.016);'));
     };
-    this.ink.customProgramCacheKey = () => 'ink';
+    this.ink.customProgramCacheKey = () => costume ? 'cut-line' : 'ink';
   }
   fade(a: number): void {
-    for (const m of [this.solid, this.light, this.ink]) {
+    for (const m of [this.solid, this.light, this.ink, ...this.layers]) {
       const see = a < 0.995;
       if (m.transparent !== see) {
         m.transparent = see;
@@ -147,6 +190,7 @@ export class Skin {
     this.solid.dispose();
     this.light.dispose();
     this.ink.dispose();
+    for (const layer of this.layers) layer.dispose();
   }
 }
 
@@ -155,7 +199,7 @@ interface Baked {
   ink: THREE.BufferGeometry | null;
   light: THREE.BufferGeometry | null;
 }
-const baked = new Map<string, Baked>();
+export const baked = new Map<string, Baked>();
 
 const matrix = new THREE.Matrix4();
 const colorOf = new THREE.Color();
@@ -173,9 +217,9 @@ export class Kit {
     const s = o.s ?? 1;
     matrix.compose(v(o.at ?? [0, 0, 0]), new THREE.Quaternion().setFromEuler(new THREE.Euler(...(o.rot ?? [0, 0, 0]))), typeof s === 'number' ? new THREE.Vector3(s, s, s) : v(s));
     g.applyMatrix4(matrix);
-    this.push(g, color, o);
-    if (o.mirror) {
-      const m = g.clone();
+    if (!o.reflect) this.push(g, color, o);
+    if (o.mirror || o.reflect) {
+      const m = o.reflect ? g : g.clone();
       m.scale(1, 1, -1);
       // Mirroring turns triangles inside out; swap two corners to put them right.
       for (const name of ['position', 'normal']) {
@@ -200,7 +244,9 @@ export class Kit {
     for (let i = 0; i < n; i++) {
       if (o.paint) o.paint(colorOf.set(color), at.fromBufferAttribute(spot, i));
       const q = k * (o.tint?.[i] ?? 1);
-      col.set([colorOf.r * q, colorOf.g * q, colorOf.b * q], i * 3);
+      col[i * 3] = colorOf.r * q;
+      col[i * 3 + 1] = colorOf.g * q;
+      col[i * 3 + 2] = colorOf.b * q;
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     if (o.glow) return void this.lights.push(g);
@@ -233,19 +279,26 @@ export class Kit {
       sum[at * 3 + 1]! += nor.getY(i);
       sum[at * 3 + 2]! += nor.getZ(i);
     }
+    // A corner can occur dozens of times in a triangle list.
+    for (let at = 0; at < corner.size * 3; at += 3) {
+      const len = Math.hypot(sum[at]!, sum[at + 1]!, sum[at + 2]!) || 1;
+      sum[at]! /= len;
+      sum[at + 1]! /= len;
+      sum[at + 2]! /= len;
+    }
     for (let i = 0; i < n; i++) {
       const at = which[i]! * 3;
-      const [x, y, z] = [sum[at]!, sum[at + 1]!, sum[at + 2]!];
-      const len = Math.hypot(x, y, z) || 1;
-      out[i * 3] = x / len;
-      out[i * 3 + 1] = y / len;
-      out[i * 3 + 2] = z / len;
+      out[i * 3] = sum[at]!;
+      out[i * 3 + 1] = sum[at + 1]!;
+      out[i * 3 + 2] = sum[at + 2]!;
     }
     const line = new THREE.BufferGeometry();
-    line.setAttribute('position', pos.clone());
-    line.setAttribute('color', g.getAttribute('color').clone());
+    // bake() merges body and ink into independent geometry. Until then
+    // both layers only read these three attributes.
+    line.setAttribute('position', pos);
+    line.setAttribute('color', g.getAttribute('color'));
     line.setAttribute('onorm', new THREE.BufferAttribute(out, 3));
-    line.setAttribute('gloss', g.getAttribute('gloss').clone());
+    line.setAttribute('gloss', g.getAttribute('gloss'));
     this.inks.push(line);
     bend();
   }
@@ -463,13 +516,14 @@ export function part(skin: Skin, key: string, build: (k: Kit) => void): THREE.Gr
 }
 
 /** An empty node that says where something on a model happens: a gun's muzzle, a missile cell. */
-export function mark(name: 'gun' | 'tube' | 'flak', x: number, y: number, z: number): THREE.Object3D {
+type Hardpoint = 'gun' | 'bore' | 'tube' | 'flak' | 'eye' | 'edge';
+export function mark(name: Hardpoint, x: number, y: number, z: number): THREE.Object3D {
   const o = new THREE.Object3D();
   o.name = `at:${name}`;
   o.position.set(x, y, z);
   return o;
 }
-export function marks(root: THREE.Object3D, name: 'gun' | 'tube' | 'flak'): THREE.Object3D[] {
+export function marks(root: THREE.Object3D, name: Hardpoint): THREE.Object3D[] {
   const out: THREE.Object3D[] = [];
   root.traverse((o) => void (o.name === `at:${name}` && out.push(o)));
   return out;
@@ -498,7 +552,7 @@ const sprites = new Map<string, THREE.Texture>();
 export function glowTexture(kind: 'dot' | 'flame' | 'ring' | 'slash' | 'beam' | 'star' | 'smoke' | 'streak'): THREE.Texture {
   const had = sprites.get(kind);
   if (had) return had;
-  const c = document.createElement('canvas');
+  const c = typeof document==='undefined'?new OffscreenCanvas(8,8):document.createElement('canvas');
   c.width = c.height = 256;
   const g = c.getContext('2d')!;
   const radial = (stops: [number, number][]) => {
@@ -524,7 +578,9 @@ export function glowTexture(kind: 'dot' | 'flame' | 'ring' | 'slash' | 'beam' | 
       for (let x = 0; x < 256; x++) {
         const u = x / 255;
         const e = Math.abs(y / 127.5 - 1);
-        const a = kind === 'beam' ? (1 - e) ** 0.8 : kind === 'flame' ? Math.max(0, 1 - e / Math.max(0.02, (1 - u) ** 0.6)) * (1 - u) ** 0.8 : u ** 2.2 * Math.max(0, 1 - Math.max(0, y / 255 - 0.12) * 1.15) ** 1.6 * Math.min(1, y / 10);
+        const a = kind === 'beam' ? (1 - e) ** 1.5 * Math.min(1, u * 13, (1 - u) * 10)
+          : kind === 'flame' ? Math.max(0, 1 - e / Math.max(0.02, (1 - u) ** 0.6)) * (1 - u) ** 0.8
+          : u ** 2.2 * Math.max(0, 1 - Math.max(0, y / 255 - 0.12) * 1.15) ** 1.6 * Math.min(1, y / 10);
         d.data.set([255, 255, 255, Math.round(255 * Math.min(1, a))], (y * 256 + x) * 4);
       }
     }
@@ -562,6 +618,7 @@ export function glowSprite(color: string, size: number, k = 1): THREE.Sprite {
   return s;
 }
 
+const plumeCard = new THREE.PlaneGeometry(1, 1).translate(0.5, 0, 0).rotateY(Math.PI);
 /** Engine plume: two crossed cards plus a hot core. Points along -x from its origin. */
 export class Plume {
   readonly root = new THREE.Group();
@@ -570,15 +627,14 @@ export class Plume {
   private readonly wide: number;
   constructor(len: number, wide: number, color: string) {
     [this.len, this.wide] = [len, wide];
-    const card = new THREE.PlaneGeometry(1, 1);
-    card.translate(0.5, 0, 0);
-    card.rotateY(Math.PI);
     const mat = (k: number) => new THREE.MeshBasicMaterial({ map: glowTexture('flame'), color: new THREE.Color(color).multiplyScalar(k), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, side: THREE.DoubleSide });
     const [outer, core] = [mat(1.5), new THREE.MeshBasicMaterial({ map: glowTexture('flame'), color: new THREE.Color(2.4, 2.4, 2.4), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, side: THREE.DoubleSide })];
+    // Each card is flat and additive. Front and back never overlap.
+    outer.forceSinglePass = core.forceSinglePass = true;
     for (const a of [0, Math.PI / 2]) {
-      const m = new THREE.Mesh(card, outer);
+      const m = new THREE.Mesh(plumeCard, outer);
       m.rotation.x = a;
-      const n = new THREE.Mesh(card, core);
+      const n = new THREE.Mesh(plumeCard, core);
       n.rotation.x = a;
       n.scale.set(0.55, 0.45, 1);
       this.root.add(m, n);

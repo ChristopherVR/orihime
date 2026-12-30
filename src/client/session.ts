@@ -1,3 +1,5 @@
+import { startChapter, type ChapterStart } from './chapter.ts';
+import type { Trial } from '../sim/drills.ts';
 import { HOLD_SECONDS, INTERP_TICKS, Room } from '../net/room.ts';
 import { PROTOCOL, type ClientMsg, type ServerMsg, type Snapshot } from '../net/protocol.ts';
 import { angleDiff, clamp, lerp } from '../sim/math.ts';
@@ -7,6 +9,7 @@ import type { Campaign, GameEvent, Player, PlayerInput, Profile, World } from '.
 import type { Action } from '../sim/world.ts';
 import { envOf } from '../sim/zone.ts';
 import type { Device } from './input.ts';
+import type { DeckRoute } from './course.ts';
 import { forgetPlace, keepPlace, loadPlace } from './save.ts';
 
 /** Snapshots come twenty times a second, so this long without a word means the connection is dead. */
@@ -46,6 +49,10 @@ export type View = Omit<Snapshot, 'events'> & { events: GameEvent[] };
 
 export class Session {
   readonly online: boolean;
+  readonly trial?: Trial;
+  readonly chapter?: ChapterStart;
+  /** Navigation belongs to the local screen, never another network peer. */
+  route?: DeckRoute;
   room = '';
   rtt = 0;
   /** The connection dropped and we are trying to get back in. */
@@ -70,10 +77,14 @@ export class Session {
   /** Claims our players back after a drop. */
   private token = '';
   /** Our vote to end the current cinematic, in case it is lost with the connection. */
-  private ready: Action | null = null;
+  private readonly ready = new Map<number, Extract<Action, { a: 'ready' }>>();
 
-  constructor(mode: { online: false } | { online: true; code: string }, players: { profile: Profile; device: Device }[], campaign: Campaign, on: SessionEvents) {
+  constructor(mode: { online: false; trial?: Trial; chapter?: ChapterStart } | { online: true; code: string }, players: { profile: Profile; device: Device }[], campaign: Campaign, on: SessionEvents) {
     this.online = mode.online;
+    if (!mode.online) {
+      this.trial = mode.trial;
+      this.chapter = mode.chapter;
+    }
     this.delay = mode.online ? INTERP_TICKS : 1;
     this.on = on;
     this.devices = players.map((p) => p.device);
@@ -88,14 +99,16 @@ export class Session {
 
   /** Couch play is the online game with the server living in this tab. */
   private loopback(profiles: Profile[], campaign: Campaign): Link {
-    const room = new Room('', (Math.random() * 2 ** 31) | 0, campaign, 1);
+    const room = new Room('', this.trial ? 7017 : (Math.random() * 2 ** 31) | 0, campaign, 1);
+    if (this.chapter) startChapter(room.world,this.chapter);
     this.debugWorld = room.world;
     // Clone right away, as a socket would: the room keeps mutating its own objects.
     const seat = room.join((m) => {
       const copy = structuredClone(m);
       queueMicrotask(() => this.receive(copy));
     }, profiles);
-    return { send: (m) => seat.receive(m), close: () => seat.leave(), tick: (frozen) => (frozen ? room.sync() : room.tick()) };
+    this.trial?.begin(room.world);
+    return { send: (m) => seat.receive(m), close: () => seat.leave(), tick: (frozen) => (frozen ? room.sync() : room.tick(this.trial?.tick)) };
   }
 
   private dial(code: string, players: Profile[], campaign: Campaign): Link {
@@ -173,7 +186,7 @@ export class Session {
   }
 
   act(pid: number, act: Action): void {
-    if (act.a === 'ready') this.ready = act;
+    if (act.a === 'ready') this.ready.set(pid, act);
     this.send({ t: 'act', pid, act });
   }
 
@@ -207,7 +220,8 @@ export class Session {
     // Whatever we predicted since the drop never happened.
     for (const l of this.locals) {
       Object.assign(l, { unacked: [], now: null, ex: 0, ey: 0 });
-      if (this.ready) this.act(l.pid, this.ready);
+      const pending = this.ready.get(l.pid);
+      if (pending) this.act(l.pid, pending);
     }
   }
 
@@ -241,7 +255,7 @@ export class Session {
         this.on.onNotice(m.msg);
         break;
       case 'snap':
-        if (!m.s.scene) this.ready = null;
+        for (const [pid, act] of this.ready) if (act.scene !== m.s.scene?.id) this.ready.delete(pid);
         this.snaps.push(m.s);
         if (this.snaps.length > 40) this.snaps.shift();
         this.reconcile(m.s);
@@ -284,7 +298,11 @@ export class Session {
   step(sample: (l: Local) => Omit<PlayerInput, 'seq'>): void {
     const latest = this.snaps.at(-1);
     // The world holds its breath during a cinematic, so there is nothing to predict.
-    if (latest && !latest.scene && !this.frozen && !this.lost) {
+    if (latest?.scene?.passage && !this.frozen && !this.lost) {
+      // Movement on the train and in formation belongs to the scene. Keep
+      // the regular player and its prediction queue parked in the room.
+      for (const l of this.locals) this.send({ t:'in', pid:l.pid, i:{seq:++l.seq,...sample(l)} });
+    } else if (latest && !latest.scene && !this.frozen && !this.lost) {
       const env = envOf(latest);
       for (const l of this.locals) {
         if (!l.now) continue;
@@ -330,8 +348,31 @@ export class Session {
       });
     };
 
+    // A pass crosses most of the screen in a second. Move it on the
+    // same sub-tick playhead as its target, without modifying snapshots.
+    let sortie = a.sortie;
+    if (a.stage === b.stage && a.sortie.flybys && k > 0) {
+      for (const p of a.players) {
+        const previous = a.sortie.support[p.id];
+        const flight = previous?.flight, after = b.sortie.support[p.id]?.flight;
+        if (!flight || !after || flight.target !== after.target) continue;
+        if (sortie === a.sortie) sortie = { ...a.sortie, support: { ...a.sortie.support } };
+        sortie.support[p.id] = { ...previous, flight: { ...flight, age: lerp(flight.age, after.age, k),
+          x: lerp(flight.x, after.x, k), y: lerp(flight.y, after.y, k) } };
+      }
+    }
+    let scene = a.scene;
+    const before = scene?.passage, after = b.scene?.passage;
+    if (scene && before && after && k && before.kind === after.kind && before.restarts === after.restarts) {
+      scene = {...scene, passage:{...before,
+        vaneX:lerp(before.vaneX,after.vaneX,k), vaneY:lerp(before.vaneY,after.vaneY,k),
+        vaneRun:lerp(before.vaneRun,after.vaneRun,k),
+        crew:mix(before.crew,after.crew,(o,n)=>({stride:lerp(o.stride,n.stride,k)})),
+        enemies:mix(before.enemies,after.enemies),
+      }};
+    }
     return {
-      ...a,
+      ...a, sortie, scene,
       players: mix(a.players, b.players, (o, n) => ({ t: o.state === n.state ? o.t + ahead : o.t })).map((p) => {
         const l = this.locals.find((q) => q.pid === p.id);
         if (!l?.now) return p;
@@ -340,7 +381,8 @@ export class Session {
       enemies: mix(a.enemies, b.enemies, (o, n) => {
         const ang = Math.atan2(o.dy, o.dx);
         const turn = ang + angleDiff(ang, Math.atan2(n.dy, n.dx)) * k;
-        return { t: o.state === n.state ? o.t + ahead : o.t, z: lerp(o.z, n.z, k), dx: Math.cos(turn), dy: Math.sin(turn) };
+        return { t: o.state === n.state ? o.t + ahead : o.t, z: lerp(o.z, n.z, k),
+          tx: lerp(o.tx, n.tx, k), ty: lerp(o.ty, n.ty, k), dx: Math.cos(turn), dy: Math.sin(turn) };
       }),
       shots: mix(a.shots, b.shots),
       hazards: mix(a.hazards, b.hazards, (o, n) => ({ r: lerp(o.r, n.r, k), a: o.a + angleDiff(o.a, n.a) * k, delay: Math.max(0, o.delay - ahead) })),

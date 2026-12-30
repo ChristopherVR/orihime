@@ -33,7 +33,7 @@ export type ErrandId = keyof typeof ERRANDS;
 export const ERRAND_IDS = Object.keys(ERRANDS) as ErrandId[];
 export const errandOf = (id: ErrandId): Errand => ERRANDS[id];
 
-type Voyage = Pick<Campaign, 'done' | 'told' | 'errands'> & { loop?: number };
+type Voyage = Pick<Campaign, 'done' | 'told' | 'errands'> & Partial<Pick<Campaign,'loop'|'seen'>>;
 /** Under way and not yet finished. */
 export const isOpen = (c: Voyage, id: ErrandId) => c.errands[id] !== undefined && c.errands[id] < errandOf(id).n;
 /** Finished, and the person who asked has not heard yet. */
@@ -44,6 +44,8 @@ export { isPaid };
 function ready(c: Voyage, id: TalkId): boolean {
   const t = talkOf(id);
   if (!t.idle && c.told[id] !== undefined) return false;
+  if (t.saw && !c.seen?.includes(t.saw)) return false;
+  if (t.before && c.done.includes(t.before)) return false;
   if (t.needs?.some((s) => !c.done.includes(s))) return false;
   if (t.after?.some((a) => c.told[a as TalkId] === undefined)) return false;
   if (t.chose && c.told[t.chose[0] as TalkId] !== t.chose[1]) return false;
@@ -60,28 +62,27 @@ export const hasNews = (c: Voyage, at: { who?: CastId; look?: LookId }): boolean
 };
 
 /** Parts of the interface that wait for the story to reach them. */
-export type Feature = 'gear' | 'training' | 'days' | 'chart' | 'workshop' | 'journal' | 'trials' | 'jukebox';
+export type Feature = 'gear' | 'training' | 'days' | 'chart' | 'workshop' | 'journal' | 'jukebox';
 export const FEATURES: Record<Feature, string> = {
-  gear: 'Loadout', training: 'Training', days: 'Earth\'s calendar', chart: 'Star chart', workshop: 'Ship workshop', journal: 'Journal', trials: 'Difficulty', jukebox: 'Jukebox',
+  gear: 'Loadout', training: 'Training', days: 'Earth\'s calendar', chart: 'Star chart', workshop: 'Ship workshop', journal: 'Journal', jukebox: 'Jukebox',
 };
 /** What stands between you and each of them, for anybody who asks early. */
 export const LOCKED: Record<Feature, string> = {
-  gear: 'Nothing to change yet. Your kit opens after Saturn.', training: 'Training opens after Saturn.', days: '',
+  gear: 'Loadout unlocks after extraction from Mars.', training: 'Training opens after extraction from Mars.', days: '',
   chart: 'Captain Maro has the chart. Go and say hello first.', workshop: 'Mira has the keys to the workshop. Go and say hello first.',
-  journal: 'Nobody has asked you for anything yet.', trials: 'Difficulty can be changed once you are aboard the Orihime.', jukebox: 'The club opens after the Moon.',
+  journal: 'Speak to the captain for the voyage log or accept a crew request.', jukebox: 'The jukebox comes online after the Moon.',
 };
 /** `crew`: the heroes being played, who are not standing about waiting to be spoken to. */
 export function isUnlocked(c: Voyage, f: Feature, crew: HeroId[] = []): boolean {
   // Whoever has been all the way round once knows their way about
-  if (c.loop && f !== 'journal') return true;
+  if (c.loop) return true;
   const been = (s: StageId) => c.done.includes(s);
   switch (f) {
-    case 'gear': case 'training': return been('saturn');
+    case 'gear': case 'training':
     case 'days': return been('mars');
     case 'chart': return been('harbor') && (c.told.maro1 !== undefined || been('moon'));
     case 'workshop': return been('harbor') && (c.told.mira1 !== undefined || crew.includes('mira') || been('moon'));
-    case 'journal': return Object.keys(c.errands).length > 0;
-    case 'trials': return been('harbor');
+    case 'journal': return Object.keys(c.errands).length > 0 || isUnlocked(c,'chart',crew);
     case 'jukebox': return been('moon');
   }
 }

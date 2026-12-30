@@ -1,14 +1,14 @@
+import { iconFor, moveName, reading, symbols, type Move } from './actions.ts';
 import { isUnlocked } from '../sim/errands.ts';
 import { STAGES } from '../sim/stages.ts';
-import { Btn, type Craft, type Player, type PlayerInput } from '../sim/types.ts';
+import { Btn, type Player, type PlayerInput } from '../sim/types.ts';
 import { autoAim } from './aim.ts';
 import { startAudio } from './audio.ts';
-import { el } from './dom.ts';
+import { el, glyph } from './dom.ts';
 import type { View } from './session.ts';
-import { specialOf } from './special.ts';
 
 /** A phone or tablet: no keys, no mouse, thumbs over the lower corners. */
-export const touchy = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
+export {touchy} from './video.ts';
 /** True where fingers are the main way in, before anyone has touched anything. */
 export const fingersFirst = () => matchMedia('(pointer: coarse)').matches;
 
@@ -23,20 +23,9 @@ export async function toggleFullscreen(): Promise<void> {
 }
 
 type Raw = Omit<PlayerInput, 'seq'>;
-type Name = 'attack' | 'shoot' | 'heavy' | 'dodge' | 'parry' | 'special' | 'heal' | 'use';
-const BIT: Record<Name, number> = { attack: Btn.Attack, shoot: Btn.Shoot, heavy: Btn.Heavy, dodge: Btn.Dodge, parry: Btn.Parry, special: Btn.Special, heal: Btn.Heal, use: Btn.Interact };
-/** What each button is called in each thing you can be. Nothing listed, no button. */
-const FOOT: Partial<Record<Name, string>> = { attack: 'Attack', shoot: 'Gun', heavy: 'Heavy', dodge: 'Roll', parry: 'Parry', special: 'Special', heal: 'Repair', use: 'Use' };
-const FLY: Partial<Record<Name, string>> = { attack: 'Guns', heavy: 'Missile', dodge: 'Burn', parry: 'Deflect', special: 'Special', heal: 'Repair', use: 'Use' };
-const LABELS: Partial<Record<Craft, Partial<Record<Name, string>>>> = {
-  ship: { ...FLY, parry: 'Screen', special: 'Cannon' },
-  wing: FLY,
-  strider: { ...FLY, heavy: 'Rockets', dodge: 'Boost' },
-  skiff: { ...FLY, heavy: 'Charge', dodge: 'Boost', special: undefined },
-};
+type Name = Move | 'use';
+const BIT: Record<Name, number> = { attack: Btn.Attack, shoot: Btn.Shoot, heavy: Btn.Heavy, thread: Btn.Thread, dodge: Btn.Dodge, parry: Btn.Parry, special: Btn.Special, heal: Btn.Heal, use: Btn.Interact };
 const REACH = 52;
-/** On foot every swing is its own press, so holding the button presses it again this often, in ticks. */
-const REPEAT = 10;
 
 /** Left thumb: a stick that starts wherever it lands. Right thumb: buttons, and dragging off Attack aims by hand. */
 export class Touch {
@@ -45,14 +34,13 @@ export class Touch {
   private readonly base = el('i', 'stick');
   private readonly knob = el('i');
   private readonly buttons = new Map<Name, HTMLButtonElement>();
-  /** What is held, and for how many ticks. */
-  private readonly down = new Map<Name, number>();
+  private readonly down = new Set<Name>();
   private target = 0;
   private readonly tapped = new Set<Name>();
   private move = { id: -1, x: 0, y: 0, mx: 0, my: 0 };
   private aim = { id: -1, x: 0, y: 0, ax: 0, ay: 0 };
 
-  constructor(host: HTMLElement, open: (tab: 'gear' | 'settings') => void) {
+  constructor(host: HTMLElement, open: (tab: 'gear' | 'pause') => void) {
     this.base.append(this.knob);
     const pad = el('div', 'pad');
     this.root.append(pad, this.base);
@@ -62,7 +50,7 @@ export class Touch {
       b.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         b.setPointerCapture(e.pointerId);
-        this.down.set(name, 0);
+        this.down.add(name);
         this.tapped.add(name);
         b.classList.add('on');
         if (name === 'attack' || name === 'shoot' || name === 'heavy') this.aim = { id: e.pointerId, x: e.clientX, y: e.clientY, ax: 0, ay: 0 };
@@ -85,7 +73,7 @@ export class Touch {
     }
     const [menu, bag] = [el('button', 'menukey', 'Menu'), el('button', 'bagkey', 'Gear')];
     menu.type = bag.type = 'button';
-    menu.onclick = () => open('settings');
+    menu.onclick = () => open('pause');
     bag.onclick = () => open('gear');
     this.bag = bag;
     this.root.append(bag, menu);
@@ -138,30 +126,46 @@ export class Touch {
     for (const b of this.buttons.values()) b.classList.remove('on');
   }
 
-  update(view: View, pid: number): void {
+  update(view: View, pid: number, canUse: boolean): void {
     this.bag.hidden = !isUnlocked(view.campaign, 'gear');
     const p = view.players.find((o) => o.id === pid);
     if (!p) return;
-    const labels = LABELS[p.craft] ?? FOOT;
-    const fight = view.active >= 0;
     const hurt = view.players.some((o) => o.state === 'down' && o.id !== pid);
     const hub = STAGES[view.stage].mode === 'hub';
-    const sp = specialOf(p, view.stage);
     for (const [name, b] of this.buttons) {
-      const text = name === 'special' && labels.special ? sp.short : labels[name];
-      const show = !!text && (name === 'use' ? !fight || hurt : name === 'special' ? p.meter >= sp.at : !hub);
+      const gauge = name !== 'use' ? reading(p,name) : undefined;
+      const show = name === 'use' ? canUse || hurt : !hub && (
+        name === 'thread' ? view.players.length > 1 :
+        name === 'shoot' ? p.craft === 'foot' :
+        name !== 'special' || gauge?.mode === 'charged' || p.state === 'charge'
+      );
       if (b.hidden === show) b.hidden = !show;
-      if (text && b.textContent !== text) b.textContent = text;
+      if (!show) continue;
+      const text = name === 'use' ? 'Use' : moveName(p,name);
+      const cooling = gauge?.mode === 'recover' && !!gauge.value;
+      const locked = cooling || gauge?.mode === 'jammed' || gauge?.mode === 'empty';
+      const label = cooling ? text+' recharging' : gauge?.mode === 'jammed' ? 'Gun jammed' : text;
+      if (b.ariaLabel !== label) b.ariaLabel = label;
+      if (b.ariaDisabled !== String(locked)) b.ariaDisabled = String(locked);
+      b.classList.toggle('recharging',cooling);
+      if (gauge && b.dataset.mode !== gauge.mode) b.dataset.mode = gauge.mode;
+      if (gauge && (cooling || gauge.mode === 'vent' || gauge.mode === 'jammed')) {
+        b.style.setProperty('--jet', (gauge.fill*100).toFixed(1)+'%');
+      }
+      const id = [p.hero,p.craft,p.d.cannon].join(':');
+      if (b.dataset.kind !== id) {
+        b.dataset.kind = id;
+        b.replaceChildren(glyph(name === 'use' ? symbols.use : iconFor(p,name)),el('span'));
+      }
+      const value = gauge?.value ?? text;
+      if (b.lastElementChild!.textContent !== value) b.lastElementChild!.textContent = value;
     }
   }
 
   /** One tick of input. Without a drag to aim, thumbs face the nearest enemy. */
   read(me: Player | null, view: View | null): Raw {
     let buttons = 0;
-    for (const [n, t] of this.down) {
-      if (n !== 'attack' || me?.craft !== 'foot' || t % REPEAT < REPEAT / 2) buttons |= BIT[n];
-      this.down.set(n, t + 1);
-    }
+    for (const n of this.down) buttons |= BIT[n];
     for (const n of this.tapped) buttons |= BIT[n];
     this.tapped.clear();
     const out = { mx: this.move.mx, my: this.move.my, ax: this.aim.ax, ay: this.aim.ay, buttons };

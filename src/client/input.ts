@@ -186,7 +186,7 @@ export function joiners(used: Device[]): Device[] {
 
 /** Pad buttons and stick pushes that went down since last asked: how menus are driven from the couch. */
 const padWas = new Map<string, boolean>();
-export function padEdges(index: number): { up: boolean; down: boolean; left: boolean; right: boolean; ok: boolean; back: boolean; menu: boolean; bag: boolean; next: boolean; prev: boolean; alt: boolean } {
+export function padEdges(index: number) {
   const pad = gamepads()[index];
   const edge = (name: string, on: boolean) => {
     const key = `${index}:${name}`;
@@ -197,6 +197,7 @@ export function padEdges(index: number): { up: boolean; down: boolean; left: boo
   const b = (i: number) => !!pad?.buttons[i]?.pressed;
   const [x, y] = [pad?.axes[0] ?? 0, pad?.axes[1] ?? 0];
   return {
+    lookX: pad?.axes[2] ?? 0, lookY: pad?.axes[3] ?? 0,
     up: edge('up', b(12) || y < -0.6), down: edge('down', b(13) || y > 0.6), left: edge('left', b(14) || x < -0.6), right: edge('right', b(15) || x > 0.6),
     ok: edge('ok', b(0)), back: edge('back', b(1)), menu: edge('menu', b(9)), bag: edge('bag', !!pad && padHas(pad, `pad${index}` as Device, 'bag')), next: edge('next', b(5)), prev: edge('prev', b(4)), alt: edge('alt', b(2)),
   };

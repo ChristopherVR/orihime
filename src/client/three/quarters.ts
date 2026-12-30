@@ -1,12 +1,18 @@
 import * as THREE from 'three';
+import { bridgeFloor } from './bridgeFloor.ts';
+import { BRIDGE, COMMAND, HATCH, NAVIGATION, RELAY, STEPS, onDeck } from '../../sim/bridge.ts';
+import { reliefDesk, routeLever } from './reliefDesk.ts';
+import { wardroomLeaf } from './wardroom.ts';
 import type { StageDef } from '../../sim/stages.ts';
 import { inside, type Shape } from '../../sim/zone.ts';
 import type { CastId } from '../../story/cast.ts';
+import { spindle } from './lys.ts';
 import { pen, type Ctx } from '../art/ink.ts';
 import type { Anim, Figure3 } from './people.ts';
 import type { Piece } from './props.ts';
-import { cable, paint, rail, seat } from './scenery.ts';
+import { cable, paint, rack, rail, seat, station } from './scenery.ts';
 import { wing } from './ships.ts';
+import { names, plaque, vigil } from './honours.ts';
 import { Kit, Skin, dice, glowTexture, part, shade, type Put, type V3 } from './toon.ts';
 
 /**
@@ -18,7 +24,7 @@ import { Kit, Skin, dice, glowTexture, part, shade, type Put, type V3 } from './
  * and every lamp, screen, wisp of steam and painted sign in the ship shares one mesh with its own kind.
  */
 const { PI, sin, cos, abs, max, min, hypot } = Math;
-const [BRASS, RED, CREAM, WOOD, DARK] = ['#d9a94e', '#c23b32', '#e9e2d0', '#84512f', '#1c2547'];
+const [BRASS, RED, CREAM, WOOD] = ['#d9a94e', '#c23b32', '#e9e2d0', '#84512f'];
 const [WARM, COOL, TEAL, VIOLET] = ['#ffcf8a', '#8fc0ff', '#6fe8ff', '#b88aff'];
 /** Height of a back wall, how far the ship goes on below the deck, and the tilt that faces the camera. */
 const [TALL, SINK, FACE] = [172, 118, -0.87];
@@ -146,7 +152,7 @@ function tiles(c: Ctx, r: () => number, size: number, colors: [string, string], 
 const deckMap = (kind: string) => { const t = paint(`quarters:${kind}`, 512, 512, (c) => DECKS[kind]!(c, pen(kind.length * 7 + 3)), true); return t; };
 
 /** Lettering and drawings, all on one sheet. Words first, then eight pictures along the bottom. */
-const WORDS = ['BRIDGE', 'SICK BAY', 'MESS', 'FLIGHT DECK', 'AIRLOCK CLUB', 'WORKSHOP', 'LOOM ROOM', 'TRAINING', 'ORIHIME', 'GALLERY', '01', '02', '03', 'KEEP CLEAR'] as const;
+const WORDS = ['BRIDGE', 'SICK BAY', 'MESS', 'FLIGHT DECK', 'AIRLOCK CLUB', 'WORKSHOP', 'LOOM ROOM', 'TRAINING', 'ORIHIME', 'GALLERY', '01', '02', '03', 'KEEP CLEAR','PENELOPE'] as const;
 type Word = (typeof WORDS)[number];
 const PRINT = { w: 1024, h: 1024, row: 96 };
 function printSheet(c: Ctx): void {
@@ -184,7 +190,9 @@ const drawingAt = (i: number): [number, number, number, number] => [(i % 8) / 8,
 // ---------------------------------------------------------------- building
 
 /** Everything the rooms hang their lights and moving parts on. */
+type Approach = (players:readonly {x:number;y:number}[])=>number;
 class Yard {
+  approach:Approach=()=>0;
   readonly root = new THREE.Group();
   readonly ticks: ((t: number) => void)[] = [];
   readonly skin = new Skin();
@@ -468,15 +476,6 @@ function pit(k: Bay, x: number, z0: number, z1: number, w: number, key: string):
 const SHIRTS = ['#c23b32', '#3f7f92', '#d9a94e', '#6a55a0', '#4a8a6a'];
 type Make = (k: Bay, r: number, n: number) => void;
 const FURNITURE: Record<string, Make> = {
-  captain: (k, r) => {
-    k.hoop(r + 26, r + 30, BRASS, 0, 0).hoop(r + 36, r + 38, BRASS, 0, 0).lathe([[r + 6, 0], [r + 6, 5], [r, 8], [0, 8]], DARK, { n: 28 }).torus(r + 5, 1.4, WARM, { at: [0, 5, 0], rot: [PI / 2, 0, 0], n: 32, glow: 0.9 });
-    const c = k.at(0, 0, PI / 2, 8);
-    seat(c, '#8a2a34', BRASS, true);
-    for (const z of [-1, 1]) c.box(24, 5, 7, WOOD, { at: [3, 47, z * 16], r: 1.6, gloss: 0.5 }).b(3, 20, 4, BRASS, -6, 35, z * 16).b(6, 2, 4, TEAL, 11, 50, z * 16, { glow: 1.5 });
-    // Her cap, and a shawl somebody knitted
-    c.slab([[-22, 40], [-22, 86], [-25, 84], [-25, 38]], 26, '#4a7a86', { bevel: 0.8 });
-    c.lathe([[8.6, 0], [9.6, 4], [9, 7], [0, 8]], CREAM, { at: [4, 50, 17], n: 14 }).torus(8.8, 1.4, '#1f2b4d', { at: [4, 51.4, 17], rot: [PI / 2, 0, 0], n: 14 });
-  },
   holotable: (k, r) => {
     k.lathe([[r * 0.66, 0], [r * 0.6, 10], [r * 0.46, 18], [r * 0.5, 40], [r * 0.95, 48], [r, 52], [r, 57], [r * 0.9, 58], [0, 58]], '#31406f', { n: 36, gloss: 0.4 }).torus(r * 0.97, 2.6, BRASS, { at: [0, 57, 0], rot: [PI / 2, 0, 0], n: 44, gloss: 0.8 });
     k.hoop(r * 0.8, r * 0.86, TEAL, 0, 0, 59, 1.4).hoop(r * 0.5, r * 0.515, TEAL, 0, 0, 59, 0.9).lathe([[r * 0.8, 0], [0, 0.4]], '#0f3a5a', { at: [0, 58.4, 0], n: 32, glow: 0.8 });
@@ -634,6 +633,19 @@ const FURNITURE: Record<string, Make> = {
     k.box(r * 1.7, 74, r * 1.2, '#1c1436', { at: [0, 37, 0], r: 4 }).box(r * 1.5, 50, r * 1.1, '#271c48', { at: [0, 99, 0], r: 4 }).b(r * 1.74, 3, r * 1.24, '#ff7ae0', 0, 74, 0, { glow: 1.1 });
     for (const [y, q] of [[36, 0.62], [98, 0.44]] as const) k.torus(r * q, 3.4, '#8a6ad8', { at: [0, y, r * 0.6], n: 24 }).live(`cone${q}`, 0, y, r * 0.58, (g, t) => g.scale.set(1, 1, 1 + max(0, sin(t * 13.4)) ** 3 * 0.9), (c) => c.ball(36 * q * 0.86, 36 * q * 0.86, 6, q > 0.5 ? '#5a3aa8' : '#ff7ae0', { glow: q > 0.5 ? 0.7 : 1.2, n: 16 }));
   },
+  turntables: (k) => {
+    k.slab([[-88, 0], [-76, 62], [76, 62], [88, 0]], 54, '#2c2050', { bevel: 4, gloss: 0.4 });
+    for (const x of [-40, 40]) {
+      k.tube(28, 28, 5, '#141020', { at: [x, 66, 0], n: 32, gloss: 0.8 });
+      k.tube(8, 8, 6, x < 0 ? '#ff7ae0' : '#5fd8ff', { at: [x, 67, 0], glow: 1.5 });
+    }
+    for (let i = 0; i < 9; i++) {
+      k.live(`vu${i % 2}`, (i - 4) * 15, 8, 30, (g, t) => {
+        g.scale.y = 0.2 + Math.abs(sin(t * (5 + (i % 4)) + i * 1.7));
+      }, (bar) => bar.box(10, 40, 4, i % 2 ? '#5fd8ff' : '#ff7ae0', {at:[0,20,0], glow: 1.7 }));
+    }
+    k.halo(0, 90, 0, 420, '#c05aff', 0.5, [0.4, 2.2, 0, 0]);
+  },
   jukebox: (k, r) => {
     k.slab([[-r * 0.8, 0], [-r * 0.8, 92], [-r * 0.5, 118], [0, 128], [r * 0.5, 118], [r * 0.8, 92], [r * 0.8, 0]], r * 1.1, '#6a2a3a', { bevel: 3, gloss: 0.4 });
     for (const [q, c] of [[0.66, '#ff9a3a'], [0.5, '#ff5ad8'], [0.36, '#5fd8ff']] as const) { k.torus(r * q, 2.4, c, { at: [0, 88, r * 0.58], arc: PI, n: 22, glow: 1.5 }); for (const s of [-1, 1]) k.b(4.8, 50, 4, c, s * r * q, 63, r * 0.58, { glow: 1.5 }); }
@@ -752,7 +764,7 @@ function fighter(k: Bay, color: string, no: Word, open = false): void {
   k.b(18, 3, 26, '#ffd23a', -34, 1.5, 44, { rot: [0, 0.3, 0] });
 }
 
-/** The ring drive lies in the deck, with the capsule from Lys on its cradle in the middle and the thread running between. */
+/** The ring drive lies in the deck, with the Spindle from Lys on its cradle in the middle and the thread running between. */
 function loomRing(k: Bay, r: number): void {
   const beat: Beat = [0.3, 2.1, 0, 0];
   // The well
@@ -772,34 +784,129 @@ function loomRing(k: Bay, r: number): void {
   // Cradle and capsule
   k.lathe([[40, -96], [30, -60], [16, -30], [14, 20], [24, 34], [0, 34]], '#3b3670', { n: 20, gloss: 0.4 });
   for (const s of [-1, 1]) for (const z of [-1, 1]) k.lock([[s * 10, 30, z * 8], [s * 34, 36, z * 20], [s * 40, 62, z * 21]], 4.4, BRASS, { tip: 0.7, gloss: 0.8, n: 6 });
-  k.live('capsule', 0, 62, 0, (g, t) => { g.position.y = 62 + sin(t * 1.05) * 3; g.rotation.set(0, sin(t * 0.3) * 0.14, 0.05); }, (q) => {
-    q.loft([[-46, 1, -1, 1, 1], [-38, 11, -9, 10, 1.1], [-14, 20, -15, 17, 1.2], [16, 19, -14, 16, 1.2], [40, 9, -7, 8, 1.1], [50, 1, -1, 1, 1]], '#efe6da', { n: 18, gloss: 0.8 });
-    for (const x of [-24, 0, 24]) q.torus(x ? 18 : 20.6, 1.4, x ? '#ff9ae8' : '#fff0c0', { at: [x, 1, 0], rot: [0, PI / 2, 0], n: 26, glow: 1.6 });
-    q.lock([[-34, 11, 0], [-8, 19, 4], [14, 18, -4], [38, 9, 0]], 1.4, '#b88aff', { glow: 1.8, n: 10, tip: 1 });
-  });
+  const key = k.live('spindle', 0, 62, 0, (g, t) => {
+    g.position.y = 62 + sin(t * 1.05) * 3;
+    g.rotation.set(t * .45, sin(t * .3) * .14, .05);
+  }, spindle);
+  key.scale.setScalar(1.22);
   k.halo(0, 74, 40, 330, '#c89aff', 0.6, beat).pool(0, 0, 780, 700, '#8a5aff', 0.5, beat);
   k.puffs(0, -60, 0, 5, 110, 0.16, '#b8a0ff', 0.22, 30);
 }
 
 // ---------------------------------------------------------------- what each room has that no other does
 
+const upperLeft = BRIDGE.platform.port - BRIDGE.hatch.z;
+const upperRight = BRIDGE.platform.starboard - BRIDGE.hatch.z;
+const lift = BRIDGE.upper;
+const step = BRIDGE.platform.tread;
+
+/** Ease boots, selection rings and nameplates up and down the same two
+ * shallow steps. Only the approach through the doors continues aft. */
+export function deckHeight(x:number,z:number) {
+  if(z < STEPS.y-step || z > HATCH.y+step || x < upperLeft-step || x > upperRight+step)return 0;
+  const edge=Math.min(z-STEPS.y,HATCH.y-z,x-upperLeft,upperRight-x);
+  return lift * THREE.MathUtils.clamp(1+edge/step,0,1);
+}
+
+/** The gallery is wide enough for four. Keep the bronze seam and the
+ * two carved leaves at their film size, with a wider return on each.
+ * The near wall falls away like the other cutaway walls as we pass. */
+function bridgeDoors(k:Bay) {
+  const bay=k.at(HATCH.x,HATCH.y,0,lift);
+  const halves=[-1,1].map(d=>{
+    const port=bay.at(0,0,-PI/2);
+    const panel=port.live('wardroom '+d,0,0,0,null,q=>{
+      wardroomLeaf(q,-d);
+      q.box(7,153,58,'#212342',{at:[-3,76,-71*d],r:1});
+      q.box(3,145,54,'#76392f',{at:[.8,76,-71*d],r:1.5});
+      q.box(1,137,49,'#722b3e',{at:[2.3,76,-71*d],r:1});
+      for(const z of [47,89,93])q.box(1.4,136,1.3,BRASS,{at:[3,76,-z*d],r:.33});
+      for(const y of [18,42,110,134]){
+        q.box(1.17,3,42,BRASS,{at:[3,y,-68*d],r:.52});
+        q.box(1.32,1.12,27,WARM,{at:[3.3,y,-68*d],glow:1.17,bare:true});
+      }
+      q.torus(13,1.93,BRASS,{at:[3.4,76,-68*d],rot:[0,PI/2,0],n:32});
+      q.box(1.76,10,10,BRASS,{at:[3.4,76,-68*d],rot:[PI/4,0,0]});
+    });
+    panel.name='Wardroom door '+d;
+    const casing=bay.live('wardroom jamb '+d,0,0,0,null,q=>{
+      q.box(110,158,14,'#23315b',{at:[d*155,78,11],r:2});
+      q.box(95,143,3,'#313d6c',{at:[d*158,76,19],r:1});
+      for(const x of [106,205]){
+        q.box(11,158,23,'#181b37',{at:[x*d,79,11],r:2});
+        q.box(4,154,7,BRASS,{at:[x*d,77,23],r:.76});
+        q.box(1.3,142,2,'#ffe4a5',{at:[x*d,77,27],glow:1.42});
+      }
+      for(const y of [7,28,136,151])
+        q.box(106,4,5,BRASS,{at:[155*d,y,21],r:.6});
+      for(let i=-1;i<=1;i++)
+        q.box(22,22,3,i?BRASS:'#ffd890',{at:[(155+27*i)*d,82,21],rot:[0,0,PI/4],r:1.1,glow:i?undefined:1.03});
+    });
+    return {panel,casing,d};
+  });
+  const bar=bay.live('wardroom lintel',0,0,0,null,q=>{
+    q.box(226,12,21,'#252d4e',{at:[0,155,3],r:1.7});
+    q.box(225,4,24,BRASS,{at:[0,151,4],r:.88});
+    q.box(132,2,3,WARM,{at:[0,157,14],r:.33,glow:1.69});
+    for(let i=-1;i<=1;i++)q.box(8,8,4,BRASS,{at:[i*14,157,17],r:.56,rot:[0,0,PI/4]});
+  });
+  // Also respond to a wingmate approaching from behind a shared camera.
+  k.yard.approach=players=>{
+    let gap=Infinity,forward=0;
+    for(const p of players){
+      const dy=p.y-HATCH.y;
+      gap=min(gap,hypot(max(0,abs(p.x)-86),dy));
+      forward=max(forward,THREE.MathUtils.smoothstep(-dy,-34,95));
+    }
+    const unlock=1-THREE.MathUtils.smoothstep(gap,192,244);
+    const travel=1-THREE.MathUtils.smoothstep(gap,87,214);
+    bar.scale.y=1-forward*.986;
+    bar.visible=forward<.96;
+    for(const {panel,casing,d} of halves){
+      panel.position.set(d*101*travel,lift,HATCH.y-6.6*unlock);
+      panel.scale.y=casing.scale.y=1-.93*forward;
+      panel.visible=travel<.999 && forward<.96;
+    }
+    return travel;
+  };
+  sill(bay,0,0,200,0);
+}
+
+function watchDeck(k:Bay) {
+  const origin=onDeck({x:0,z:0});
+  bridgeFloor(k.at(origin.x,origin.y,PI/2));
+  // The cutaway has stairs on the gallery side of the hatch, where
+  // the film set has a level corridor.
+  k.b(200,lift/2,step,'#2a3866',0,lift/4,HATCH.y+step/2,{r:1.4});
+  k.b(162,2,2,WARM,0,lift/2-1,HATCH.y+step,{glow:1.14});
+  k.at(0,0,0,lift).pool(COMMAND.x,COMMAND.y,342,286,WARM,.43);
+  bridgeDoors(k);
+  // The same indexed keys, paired screens and low blue seats as in
+  // the film. Clock and relief positions remain clear of the centre lane.
+  for(const post of [BRIDGE.pilot,BRIDGE.engineer]){
+    const p=onDeck(post),desk=k.at(p.x,p.y,PI/2+post.yaw);
+    const low=post===BRIDGE.engineer;
+    seat(desk,low?'#2c3a68':'#34457c','#8a7446',false,low);
+    station(desk,74,'#3c4d86','#8a7446',['#ffcf7a','#7fe0ff','#7fe0ff']);
+    rack(desk,74,'#8a7446',2);
+    for(const d of [-1,1])desk.screen(64.32,67.4,18.5*d,31,13,low?'#ffcf7a':'#8fe0ff',d>0?2:3,0,1,-PI/2);
+    desk.pool(40,0,135,148,low?WARM:COOL,.33);
+  }
+  const radio=k.at(RELAY.x-155,RELAY.y,PI/2);
+  reliefDesk(radio);
+  routeLever(radio.at(-40,144,0,80));
+  k.pool(RELAY.x,RELAY.y,153,195,'#7be2ff',.31);
+}
+
 type Dress = (k: Bay, st: Look) => void;
 const DRESS: Partial<Record<RoomId, Dress>> = {
   bridge: (k, st) => {
-    // A red runner from the door to the captain's place, and on to the wheel
-    k.mark(116, 250, '#8f2b33', 0, -665, 0, 0.5).mark(116, 190, '#8f2b33', 0, -950, 0, 0.5);
-    for (const s of [-1, 1]) k.mark(4, 250, BRASS, s * 52, -665).mark(4, 190, BRASS, s * 52, -950);
-    k.hoop(78, 82, BRASS, 0, -1090).hoop(88, 90, BRASS, 0, -1090).pool(0, -1070, 420, 360, '#8fc8ff', 0.36);
+    watchDeck(k);
+    k.pool(0,NAVIGATION.y,420,360,'#8fc8ff',.36);
     // The step down to the pit, and its rail
     k.b(880, 9, 16, st.trim, 0, 3, -1256, { gloss: 0.7 });
     rail(k, [[-436, -1262], [-70, -1262]], 40, BRASS, 0, 74); rail(k, [[70, -1262], [436, -1262]], 40, BRASS, 0, 74); rail(k, [[-70, -1262], [70, -1262]], 40, BRASS, 0, 70);
     bow(k, st);
-    // By the door: a ship's bell, coats, a fire bucket full of umbrellas
-    for (const s of [-1, 1]) { k.box(26, 44, 26, shade(st.high, -0.3), { at: [s * 116, 22, -556], r: 3 }).b(28, 4, 28, BRASS, s * 116, 45, -556).b(14, 9, 14, WARM, s * 116, 51, -556, { glow: 1.7 }).halo(s * 116, 54, -548, 150, WARM, 0.6).pool(s * 110, -590, 260, 220, WARM, 0.4); }
-    sill(k, 0, -546, 200, 0);
-    k.hoop(150, 154, BRASS, 0, -800, 0.6).hoop(162, 164, BRASS, 0, -800, 0.6);
-    for (let i = 0; i < 16; i++) { const a = (i / 16) * PI * 2; k.mark(i % 4 ? 12 : 30, 3, BRASS, cos(a) * (i % 4 ? 145 : 136), -800 + sin(a) * (i % 4 ? 145 : 136), -a, 0.7); }
-    k.pool(0, -790, 520, 440, WARM, 0.42);
     // Shoes somebody kicked off, and a cushion, by the plotting table
     k.box(26, 7, 26, '#c8604a', { at: [215, 4, -600], rot: [0, 0.4, 0], r: 3 });
   },
@@ -947,16 +1054,29 @@ const DRESS: Partial<Record<RoomId, Dress>> = {
 };
 
 /** Thirty ships, a plate and a lamp for each. Nobody has ever seen all the lamps out. */
+let solitary: THREE.Group | undefined;
+/** Recovering Elias's log changes the gallery itself on the return trip. */
+export function placeLamp(moved: boolean) {
+  if(!solitary) return;
+  solitary.position.set(moved ? 446 : 645, moved ? 49 : 94, moved ? 15 : 12);
+  solitary.rotation.y = moved ? -.64 : 0;
+}
 function memorial(k: Bay, x: number, st: Look): void {
   const [w, h] = [410, 128];
   k.b(w, h, 8, '#1a1626', x, 96, 2).b(w + 14, 7, 14, BRASS, x, 34, 3, { gloss: 0.7 }).b(w + 14, 7, 14, BRASS, x, 162, 3, { gloss: 0.7 });
   for (const s of [-1, 1]) k.box(12, 142, 16, shade(st.low, -0.1), { at: [x + s * (w / 2 + 6), 94, 3], r: 2 }).lathe([[9, 0], [7, 6], [0, 14]], BRASS, { at: [x + s * (w / 2 + 6), 166, 3], n: 12, gloss: 0.8 });
-  for (let i = 0; i < 30; i++) {
-    const [px, py] = [x - 176 + (i % 10) * 39.2, 142 - Math.floor(i / 10) * 36];
-    k.b(30, 12, 3, i === 14 ? '#ffe0a0' : BRASS, px, py, 7.4, { gloss: 0.9 }).b(20, 1.6, 1, '#5a3a1a', px, py + 1.6, 9.2, { bare: true }).b(13, 1.4, 1, '#5a3a1a', px, py - 2, 9.2, { bare: true });
+  names.forEach((ship,i)=>{
+    const [dx,dy] = plaque(i), px=x+dx, py=106+dy;
+    k.b(30, 12, 3, ship==='Penelope' ? '#ffe0a0' : BRASS, px, py, 7.4, { gloss: 0.9 });
+    if(ship==='Penelope') {
+      k.sign('PENELOPE',px,py,9.2,6,'#49270c',29);
+      solitary=k.live('memorial-lamp', px, py-12, 12, null, q=>vigil(q));
+      return;
+    }
+    k.b(20, 1.6, 1, '#5a3a1a', px, py + 1.6, 9.2, { bare: true }).b(13, 1.4, 1, '#5a3a1a', px, py - 2, 9.2, { bare: true });
     k.lathe([[3.6, 0], [2.6, 2.6], [0, 3]], BRASS, { at: [px, py - 17, 9], n: 8 }).ball(1.9, 3.4, 1.9, '#ffd890', { at: [px, py - 11.6, 9.4], glow: 2, n: 7 });
-    k.halo(px, py - 11, 13, i === 14 ? 74 : 46, '#ffb45a', 0.85, [0.5, 5 + (i % 7) * 0.9, i * 2.4, 2]);
-  }
+    k.halo(px, py - 11, 13, 42, '#ffb45a', 0.76, [0.5, 5 + (i % 7) * 0.9, i * 2.4, 2]);
+  });
   k.wash(x, 92, 10, w + 60, 170, '#ffa850', 0.2, STILL, 0).pool(x, 50, 560, 230, '#ffb060', 0.62, [0.12, 4, 0, 2]);
   // What people have left on the ledge
   for (const [dx, c] of [[-150, RED], [-120, '#ffd23a'], [40, CREAM], [140, '#ff9ab0']] as const) { k.lathe([[4, 0], [5, 8], [3.4, 11], [0, 11]], '#4a7a9a', { at: [x + dx, 37, 8], n: 8 }); for (let i = 0; i < 4; i++) k.ball(3.6, 3, 3.6, c, { at: [x + dx + cos(i * 1.7) * 5, 53 + (i % 2) * 4, 8 + sin(i * 1.7) * 3], n: 6 }); }
@@ -1092,9 +1212,10 @@ function space(root: THREE.Group): void {
 
 // ---------------------------------------------------------------- the ship, put together
 
-let built: Piece | null = null;
+type Interior=Piece & {approach:Approach};
+let built: Interior | null = null;
 /** The whole inside of the ship. Built the first time you come aboard and kept. */
-export function quarters(stage: StageDef): Piece {
+export function quarters(stage: StageDef): Interior {
   if (built) return built;
   const yard = new Yard();
   const { root } = yard;
@@ -1140,7 +1261,7 @@ export function quarters(stage: StageDef): Piece {
     root.add(m);
     yard.ticks.push((t) => { m.position.set(590 + sin(t * (0.9 + i * 0.2) + i * 2) * 190, 2, 985 + cos(t * (1.1 + i * 0.13) + i) * 170); m.scale.setScalar(0.9 + abs(sin(t * 6.7)) * 0.4); });
   });
-  built = { root, tick: (t) => { clock.value = t; for (const f of yard.ticks) f(t); } };
+  built = { root, approach:yard.approach, tick: (t) => { clock.value = t; for (const f of yard.ticks) f(t); } };
   return built;
 }
 /** World-sized texture coordinates, so decks run on from room to room. */
@@ -1207,7 +1328,7 @@ function drum(k: Bay, shapes: Shape[], i: number, st: Look): void {
 
 /** What each of the crew is doing when nobody is talking to them, and which way they face to do it. */
 export const POSTS: Partial<Record<CastId, { anim: Anim; yaw: number }>> = {
-  maro: { anim: 'ease', yaw: 2.3 }, kaito: { anim: 'pore', yaw: PI / 2 }, mira: { anim: 'tinker', yaw: PI }, reyes: { anim: 'read', yaw: 1.1 }, juno: { anim: 'sit', yaw: 2 }, pip: { anim: 'tend', yaw: 1.15 }, ilma: { anim: 'idle', yaw: 2 },
+  maro: { anim: 'sit', yaw: -PI/2-BRIDGE.chair.yaw }, kaito: { anim: 'pore', yaw: PI / 2 }, mira: { anim: 'tinker', yaw: PI }, reyes: { anim: 'read', yaw: 1.1 }, juno: { anim: 'sit', yaw: 2 }, pip: { anim: 'tend', yaw: 1.15 }, ilma: { anim: 'idle', yaw: 2 },
 };
 /** Hands them whatever they are holding or sitting on. Returns what to do each frame. */
 export function dressCrew(who: CastId, f: Figure3): (t: number) => void {
@@ -1217,10 +1338,9 @@ export function dressCrew(who: CastId, f: Figure3): (t: number) => void {
     on.add(g);
     return g;
   };
-  // `tip` rides on the right hand, 62 along; `hand` on the left, 24 along
+  // `tip` rides on the right hand, 62 along.
   if (who === 'juno') give(f.root, 'seat', [-4, 0, 0], (k) => k.box(36, 27, 40, '#5a6a4e', { at: [0, 13.5, 0], r: 2 }).box(38, 4, 42, '#3f4c38', { at: [0, 27, 0], r: 1 }).box(4, 5, 14, CREAM, { at: [19, 14, 0], r: 0 }).box(4, 4, 6, BRASS, { at: [19, 21, 0], r: 0 }));
   if (who === 'mira') give(f.tip, 'wrench', [-62, 0, 0], (k) => k.box(26, 2.4, 3.4, '#cfd6e0', { at: [9, 0, 0], r: 0.8, gloss: 0.9 }).torus(4.4, 1.7, '#cfd6e0', { at: [25, 0, 0], arc: 4.6, n: 14, gloss: 0.9 }));
-  if (who === 'reyes') give(f.hand, 'pad', [-20, -3, 0], (k) => k.box(17, 1.6, 23, WOOD, { at: [7, 0, 0], r: 0.6 }).box(15, 0.8, 20, '#f6f0dc', { at: [7, 1.2, 0.6], r: 0 }).box(3, 1.6, 8, BRASS, { at: [14, 1.6, 0], r: 0.4, gloss: 0.8 }));
   if (who === 'pip') give(f.tip, 'can', [-62, 0, 0], (k) => k.lathe([[8, 0], [9, 3], [9, 15], [7, 17], [0, 17]], '#4a8a9a', { at: [0, -20, 0], n: 16, gloss: 0.6 }).torus(8, 1.3, '#4a8a9a', { at: [0, -2, 0], arc: PI, n: 14 }).limb([7, -16, 0], [24, -3, 0], 2.4, 1.6, '#4a8a9a', { n: 7 }).lathe([[1.6, 0], [4.6, 5], [0, 5]], BRASS, { at: [23, -4, 0], rot: [0, 0, -0.9], n: 10 }));
   if (who !== 'ilma') return () => {};
   // Ilma is light and nothing else: thrown up from the plate she stands on, and not quite steady

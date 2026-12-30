@@ -1,11 +1,14 @@
 import * as THREE from 'three';
 import type { StageId } from '../../sim/stages.ts';
-import { WORLDS, clouds, drawSky, stars, wash } from '../art/sky.ts';
-import { world } from '../art/worlds.ts';
+import { cosmos } from './orbit.ts';
+import { world, home } from './planets.ts';
+import { video } from '../video.ts';
+import { expanse, milkyWay } from './universe.ts';
 import type { FilmSet } from './stages.ts';
 import { orihime } from './ships.ts';
 import { dice, glowTexture, type V3 } from './toon.ts';
-import { ease, screens } from './war.ts';
+import { ease } from './war.ts';
+import { bridgeWatch } from './quarterdeck.ts';
 
 const { PI, sin, cos, min, max, hypot, exp } = Math;
 const [GOLD, ICE] = ['#ffc870', '#8fe6ff'];
@@ -22,6 +25,7 @@ function threads(s: FilmSet, n: number, steps: number, color: (i: number) => str
   const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)).setAttribute('color', new THREE.BufferAttribute(col, 3));
   const m = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
   m.frustumCulled = false;
+  s.own(g);
   s.scene.add(m);
   const [a, b] = [new THREE.Vector3(), new THREE.Vector3()];
   s.tick((beat) => {
@@ -49,7 +53,7 @@ function cloth(s: FilmSet, size: V3, n: number, lift: (x: number, z: number, t: 
 }
 
 const night = (s: FilmSet, reach = 900) => s.light('#fff0d8', 1.9, '#7a98ff', '#2a2456', 1, [-0.5, 0.8, 0.7], { rim: '#9fd8ff', shade: '#12145a', reach });
-const deep = (s: FilmSet) => s.backdrop((c, w, h) => { wash(c, w, h, ['#03040e', '#0c1234', '#05050f']); stars(c, w, h, 460, 23); clouds(c, w, h, ['#23408a', '#3a2a7a'], 14, 6, 0.14); });
+const deep = (s: FilmSet) => cosmos(s, 'blue');
 
 /** Before a jump: the loom gathers speed and the cloth of space begins to draw in ahead of the bow. */
 export function away(s: FilmSet): void {
@@ -80,26 +84,33 @@ export function rings(s: FilmSet): void {
   s.cam([-300, 90, 760], [-200, 30, 640], [10, 20, 60], [-20, 10, 120], 40);
 }
 
-/** From behind the crew: silhouettes at the windows while the way opens. */
+/** The third playable cut. Start over Maro's shoulder and push towards
+ * the seam through a single pane, keeping the timing ring in clear sky. */
 export function windows(s: FilmSet): void {
-  s.light('#8fd0ff', 0.9, '#4a6ac8', '#140e28', 0.5, [0, 0.5, -1], { rim: '#a8ecff', shade: '#060c3a' }).floor('#10162c');
-  s.backdrop((c, w, h) => { wash(c, w, h, ['#04050f', '#101a48', '#060612']); stars(c, w, h, 380, 31); });
-  s.make('windowframes', (k) => {
-    k.box(900, 74, 30, '#1c2440', { at: [0, 40, -210], r: 3 }).box(900, 60, 40, '#1c2440', { at: [0, 292, -200], r: 3 });
-    for (let i = -3; i <= 3; i++) k.slab([[-7, 0], [-7, 210], [7, 210], [7, 0]], 26, '#2a3558', { at: [i * 128, 70, -208], bevel: 2 });
-    for (let i = 0; i < 30; i++) k.box(5, 2.4, 3, i % 4 ? '#ffb45a' : '#ff6a4a', { at: [(i - 14.5) * 27, 78, -192], glow: 1.3, r: 0 });
-  });
-  const hole = s.flare(ICE, 330, 0, 170, -900);
+  const watch=bridgeWatch(s);
+  s.light('#8fd0ff',.94,'#617ed9','#211335',.67,[.11,.48,-1],
+    {rim:'#a8ecff',shade:'#060c3a',reach:410});
+  const reyes=s.cast.get('reyes')!.f!,pip=s.cast.get('pip')!.f!;
+  reyes.root.position.x=-268;
+  reyes.root.rotation.y=1.09;
+  pip.root.position.set(-180,pip.root.position.y,-67);
+  pip.root.rotation.y=1.1;
+  const hole = s.flare(ICE, 330, 470, 102, -900);
   threads(s, 64, 20, (i) => (i % 3 ? ICE : GOLD), 0.8, (i, u, t, k, out) => {
     const a = (i / 64) * PI * 2 + u * (0.6 + k * 1.6) + t * 0.2;
     const r = 30 + (1 - u) * 1500;
-    out.set(cos(a) * r, 170 + sin(a) * r * 0.7, -900 - exp(-r / 260) * 500 * k);
+    const depth=exp(-r/260)*500*k;
+    out.set(470 + .68*depth + cos(a)*r, 102 + sin(a)*r*.75, -900-depth);
   });
-  s.tick((b) => { hole(0.12 + ease(b.k) ** 2 * 1.5); s.lights.sun.intensity = 0.7 + b.k * 2; });
-  for (const [id, x, z, y] of [['maro', 0, 40, 22], ['kaito', -170, -70, 0], ['mira', 170, -70, 0], ['juno', -300, -60, 0], ['pip', 300, -60, 0]] as const) s.actor(id, x, z, PI / 2, id === 'maro' ? 'command' : 'idle', {}, y);
-  s.make('stand', (k) => k.lathe([[90, 0], [84, 21], [0, 22]], '#222c4c', { n: 10 }), 0, 0, 40);
-  screens(s, [{ at: [-226, 100, -186], w: 90, h: 46, rot: [-0.5, 0, 0] }, { at: [-96, 100, -186], w: 90, h: 46, rot: [-0.5, 0, 0], color: GOLD }, { at: [96, 100, -186], w: 90, h: 46, rot: [-0.5, 0, 0] }, { at: [226, 100, -186], w: 90, h: 46, rot: [-0.5, 0, 0], color: GOLD }], 0.8);
-  s.cam([-60, 150, 420], [0, 158, 330], [0, 150, -200], [0, 160, -200], 44);
+  s.tick(({k})=>{
+    const open=ease(k);
+    watch.swivel(-.3+.09*open);
+    watch.m.holdDirection(.1+.21*open,-.021+.05*open,0);
+    watch.comms(k);
+    hole(.11+open*open*1.48);
+    s.lights.sun.intensity=.67+2.12*open;
+  });
+  s.cam([-271,142,198],[-259,136,177],[-29,117,-160],[-27,116,-159],49);
 }
 
 /** Head-on: she runs at the fold, and through the camera. */
@@ -119,7 +130,7 @@ export function bow(s: FilmSet): void {
 /** Inside the stitch: a sleeve of cloth, warp and weft, with the ship as the needle. */
 export function weave(s: FilmSet): void {
   s.light('#dff4ff', 1.7, '#8f8cff', '#4a2a7a', 1.25, [-0.3, 0.7, 0.8], { rim: '#c8f4ff', shade: '#1c0e6a' });
-  s.backdrop((c, w, h) => { wash(c, w, h, ['#060420', '#1c1258', '#070420']); clouds(c, w, h, ['#4a3aff', '#2ac0ff', '#ff9a5a'], 22, 4, 0.13); });
+  cosmos(s,'violet');
   const ship = s.craft(orihime(), 0, 0, 0, PI / 2 + 0.1, 1.15, { thrust: 1.4, loom: 1 });
   s.tick((b) => { ship.position.set(sin(b.t * 1.3) * 12, sin(b.t * 1.9) * 8 - 6, 190 - ease(b.k) * 420); ship.rotation.z = sin(b.t * 1.1) * 0.09; });
   const [LONG, N] = [3600, 36];
@@ -146,40 +157,127 @@ export function weave(s: FilmSet): void {
   s.jolt(0, 1.2).cam([130, 84, 720], [36, 40, 540], [0, 0, -200], [0, 0, -700], 46);
 }
 
+/** Follow the ship round the stern in a single tracking shot. A mesh of
+ * two interlaced families of threads pulls taut into a point on the last
+ * chord, leaving the sky visible through the final decay. */
+export function firstStitch(s:FilmSet):void {
+  night(s,1100);
+  const {pulse,fade}= {
+    pulse:(t:number,where:number,width:number)=>exp(-(((t-where)/width)**2)),
+    fade:THREE.MathUtils.smoothstep,
+  };
+  const sky=cosmos(s,'violet');
+  milkyWay(sky,.43,.56,.58,-.24,.19,true);
+  // The camera comes round almost 120 degrees. Keep the sky fixed
+  // in world axes, letting the galaxy enter the frame with the bow.
+  sky.animate(()=>sky.root.quaternion.identity());
+  const fire=7.71;
+  const Z=(t:number)=>132-37*t-138*Math.max(0,t-4.06)**2.25;
+  const ship=s.craft(orihime(),0,0,0,PI/2,1.32,({t})=>({
+    power:.67+.33*fade(t,0,2.4),thrust:1.15+.5*fade(t,0,1.7),loom:.18+.74*fade(t,.01,4.5),
+  }));
+  const flash=s.flare('#ebeaff',333,0,0,-2926);
+  const star=s.flare('#fff9d8',103,0,0,-2926);
+  const source=s.flare(ICE,93,-129,1,0,ship);
+  const wake=s.glow('#8fdfff',756,.17,0,15,-811);
+  const color=(i:number)=>i%7===0?'#fff2bf':i%2===0?'#9893fd':'#6de2ff';
+  // Begin in the ship's frame. Let the helix unwind off the shuttles,
+  // bringing the long threads forward around the hull and into the gate.
+  const pull=threads(s,39,59,color,1.49,(i,u,t,_k,v)=>{
+    const shroud=fade(t,0,4.91);
+    const z=Z(t)+124+u*773-u*u*1378*shroud;
+    const a=i*2*PI/39+1.63*t+3.7*u;
+    const r=59+u**1.69*(41+759*shroud);
+    v.set(r*cos(a),r*sin(a)+8,z);
+  });
+  const throat=(i:number,n:number,z:number,t:number,a:number,lace:number,v:THREE.Vector3)=>{
+    const q=THREE.MathUtils.clamp((1180-z)/4072,0,1);
+    const phase=2*PI*i/n;
+    const shrink=1-fade(t,fire-.36,fire+.84);
+    const thread=phase+a+sin(t*.84+.1*q)*.43-.91*q;
+    const swell=1.18+.035*sin(7*q*PI-t*2.6);
+    const radius=(1-q**2.7)*(1.22-.5*q)*(402+8*lace)*swell;
+    const slack=sin(PI*q)*.33*(1-shrink);
+    const r=radius*(1-fade(t+q*.47,fire-.14,fire+.94));
+    v.set(r*cos(thread)-slack*71,r*sin(thread)+slack*158,z);
+  };
+  const length=4110,warpCount=46;
+  const warp=threads(s,warpCount,95,color,1.31,(i,u,t,_k,v)=>{
+    const z=1180-length*u;
+    throat(i,warpCount,z,t,0,cos(i*PI+u*PI*38+t*12),v);
+  });
+  const loops=threads(s,38,126,i=>i%4?'#e99566':GOLD,.93,(i,u,t,_k,v)=>{
+    const at=i/38-(t*.092+.0173*max(0,t-3.1)**2);
+    const z=1180-length*(at-Math.floor(at));
+    throat(0,1,z,t,2*PI*u,cos(PI*(u*warpCount+i)),v);
+  });
+  const streak=threads(s,291,1,color,1.82,(i,u,t,_k,v)=>{
+    const k=fade(t,3.5,6.54);
+    const a=i*2.4;
+    const r=190+217*(1+cos(a*37));
+    const u0=(i*.37+.112*t+.054*max(0,t-2.6)**2)%1;
+    v.set(cos(a)*r,sin(a)*r,-2684+u0*3822-u*(6+(i%5)*23*k));
+  });
+  const alpha=(o:THREE.LineSegments,amount:number)=>{
+    (o.material as THREE.LineBasicMaterial).opacity=amount;
+    o.visible=amount>.001;
+  };
+  s.jolt(.09,.23).jolt(fire,.52);
+  s.tick(({t})=>{
+    const rush=fade(t,2.53,5.88);
+    const speed=fade(t,4.73,6.7);
+    const crest=pulse(t,fire,.41);
+    const light=video.flash==='low'?.48:1;
+    const r=504+67*fade(t,.1,4.04)+181*fade(t,4.86,9);
+    const angle=-.63+2.088*fade(t,-1.8,5.31)+.117*fade(t,4.82,7.44);
+    const eye:V3=[cos(angle)*r,142-205*fade(t,-1.8,2.49)+171*rush-106*fade(t,5.44,9.33),sin(angle)*r+132-37*min(4.29,t)];
+    const target:V3=[-16*(1-rush),14+5*rush-15*speed,138-48*t-793*speed];
+    ship.visible=t<fire;
+    ship.position.set(sin(t*1.31)*8*(1-speed),8*cos(t*1.19)*(1-speed),Z(t));
+    ship.rotation.x=.146*cos(t*1.31)*(1-speed);
+    ship.rotation.z=.043*sin(t*1.29)*(1-speed);
+    source(light*(.57+.32*speed+.16*sin(1.8*t)));
+    wake.material.opacity=.04+.41*pulse(t,6.98,1.13);
+    alpha(pull,.45*(1-fade(t,2.96,4.56)));
+    alpha(warp,.51*fade(t,1.4,4.3)*(1-fade(t,7.49,8.66)));
+    alpha(loops,.54*fade(t,2.41,5.06)*(1-fade(t,7.74,8.71)));
+    alpha(streak,.61*fade(t,2.36,6.03)*(1-fade(t,7.17,8.26)));
+    flash(light*(.24*fade(t,4.2,7.2)*(1-fade(t,7.68,8.73))+3.33*crest));
+    star(fade(t,6.58,7.7)*(2.18-1.92*fade(t,7.92,10.73)));
+    s.roll=.084*cos(.69*t)*(1-speed);
+    s.cam(eye,eye,target,target,34.22+8.16*fade(t,.14,4.07)-7.54*fade(t,5.97,10.74));
+  });
+}
+
 /** Where each mission is, as first seen from space. */
-function place(c: CanvasRenderingContext2D, w: number, h: number, to: StageId): void {
-  const sky = (a: string, b: string, cloud: string[], seed: number) => { wash(c, w, h, [a, b, a]); stars(c, w, h, 420, seed); clouds(c, w, h, cloud, 20, seed, 0.15); };
+function place(s: FilmSet, to: StageId) {
   switch (to) {
     case 'jupiter': case 'penelope':
-      sky('#0a0610', '#2a1424', ['#6a2f3c', '#3a1a3a'], 5);
-      return world(c, w * 0.76, h * 0.6, h * 0.66, { ...WORLDS.jupiter, light: -2.6 });
+      return world(cosmos(s,'red'),'jupiter',{x:.76,y:.6,r:.66,light:-2.6});
     case 'mars': case 'box':
-      sky('#0a0508', '#241018', ['#5a2430', '#2a1a3a'], 8);
-      return world(c, w * 0.76, h * 0.72, h * 0.7, WORLDS.mars);
+      return world(cosmos(s,'red'),'mars',{x:.76,y:.72,r:.7});
     case 'nightforge':
-      sky('#040410', '#160e30', ['#3a1a5a', '#5a2a1a'], 6);
-      return world(c, w * 0.78, h * 0.86, h * 0.66, { ...WORLDS.forge, light: -2.2 });
+      return world(cosmos(s,'violet'),'forge',{x:.78,y:.86,r:.66,light:-2.2});
     case 'kharis':
-      sky('#0a0a24', '#3a2a5a', ['#c08ab0', '#5a6ac8'], 12);
-      return world(c, w * 0.76, h * 0.7, h * 0.6, WORLDS.kharis);
-    case 'reef': return drawSky(c, w, h, 'reef');
-    case 'choir': return drawSky(c, w, h, 'nebula');
-    case 'vault': return drawSky(c, w, h, 'comet');
-    case 'gate': return drawSky(c, w, h, 'rim');
-    default:
-      sky('#04050f', '#101a44', ['#23408a'], 7);
-      return world(c, w * 0.76, h * 0.76, h * 0.7, { ...WORLDS.earth, light: -2.2 });
+      return world(cosmos(s,'orchid'),'kharis',{x:.76,y:.7,r:.6});
+    case 'reef': return expanse(s,'reef');
+    case 'choir': return expanse(s,'nebula');
+    case 'vault': return expanse(s,'comet');
+    case 'gate': return expanse(s,'rim');
+    case 'saturn': return expanse(s,'rings');
+    default: return home(cosmos(s,'blue'),{x:.76,y:.76,r:.7});
   }
 }
 
 /** Out the other side: the cloth splits like a seam, and she comes through trailing thread. */
 export const arrive = (to: StageId) => (s: FilmSet): void => {
-  night(s, 1100).backdrop((c, w, h) => place(c, w, h, to));
+  place(night(s, 1100), to);
   const SEAM: V3 = [-420, 20, -120];
   const ship = s.craft(orihime(), 0, 0, 0, 0.26, 1.75, (b) => ({ thrust: max(0.35, 1.4 - b.t * 0.3), loom: max(0, 0.9 - b.t * 0.4) }));
   s.tick((b) => { const u = 1 - exp(-b.t * 1.15); ship.position.set(-900 + u * 960, 4, 40 - u * 40); ship.visible = b.t > 0.16; });
   // The seam: a needle's eye of light that closes behind her
   const seam = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glowTexture('dot'), color: new THREE.Color(ICE).multiplyScalar(2.4), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  s.own(seam.geometry);
   s.add(seam, ...(SEAM as [number, number, number]));
   const lit = s.flare('#cff4ff', 420, SEAM[0], SEAM[1], SEAM[2]);
   s.tick((b) => {

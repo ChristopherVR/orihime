@@ -1,10 +1,10 @@
-import { CAST, type CastId } from '../../src/story/cast.ts';
-import { allLines } from '../../src/story/voice.ts';
+import { verifyRoster } from '../../scripts/cast.ts';
+import { type CastId } from '../../src/story/cast.ts';
+import { allLines, delivery } from '../../src/story/voice.ts';
 
-/**
- * How each voice was invented. The voice model is given only these words, so nobody real is copied. `pitch` is the
- * middle of the voice in Hz, which keeps a bad take from being chosen.
- */
+/** Local audition descriptions and pitch ranges. roster.json selects
+ * every actor. Neither the voice ID nor the model is inferred from
+ * these descriptions or from a line's emotional direction. */
 interface Actor { voice: string; pitch: [number, number] }
 const ACTORS: Record<CastId, Actor> = {
   narrator: { voice: 'A man in his sixties with a deep, quiet, velvety baritone and a gentle British accent. An old storyteller by a fire, unhurried, every word given room.', pitch: [75, 135] },
@@ -33,9 +33,11 @@ const FEELS: Record<Feel, { play: string; say: string }> = {
   warm: { play: 'Warm, amused and affectionate, with a smile that can be heard, gently teasing an old friend.', say: 'Well, look at you. I told them you would come back, and nobody believed me. Sit down, sit down. You have to hear what happened while you were gone.' },
 };
 
+// All three studios get the same script. Catch a recast before any
+// requests leave the workstation, even when all the words have changed.
+verifyRoster();
 const lines = allLines().map(({ id, line }) => ({
   id, who: line.who, text: line.text, feel: line.how?.feel ?? 'calm',
-  // Whoever is talking over a radio in battle sounds like it; aboard ship and in films they are in the room.
-  fx: (CAST[line.who] as { fx?: string }).fx ?? (id.startsWith('r-') && !id.startsWith('r-hub') && line.who !== 'tessaly' ? 'comms' : ''),
+  fx: delivery(id,line.who),
 }));
 console.log(JSON.stringify({ actors: ACTORS, feels: FEELS, lines }));

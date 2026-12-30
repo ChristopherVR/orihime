@@ -1,8 +1,9 @@
+import { cloaked } from './mirage.ts';
 import type { EnemyView } from '../net/protocol.ts';
 import { isBoss } from '../sim/data.ts';
 import type { Player } from '../sim/types.ts';
 
-type Foe = Pick<EnemyView, 'id' | 'kind' | 'x' | 'y' | 'state'>;
+type Foe = Pick<EnemyView, 'id' | 'kind' | 'x' | 'y' | 'state' | 'phase'>;
 type Me = Pick<Player, 'x' | 'y' | 'craft' | 'state'>;
 
 /** How far a thumb player's aim reaches out by itself, in world units. */
@@ -19,8 +20,8 @@ export function autoAim(me: Me, foes: readonly Foe[], doing: 'idle' | 'swing' | 
   let score = Infinity;
   for (const e of foes) {
     // The cloaked hunter has to be found by eye.
-    if (e.kind === 'mirage' && e.state === 'stalk') continue;
-    if (e.state === 'dead' || (e.state === 'sleep' && doing === 'idle')) continue;
+    if (cloaked(e)) continue;
+    if (e.state === 'dead' || e.state === 'plead' || (e.state === 'sleep' && doing === 'idle')) continue;
     const d = Math.hypot(e.x - me.x, e.y - me.y);
     // The Dawn Cannon turns slowly and is meant for the biggest thing out there, however far.
     const great = me.state === 'charge' && isBoss(e.kind);

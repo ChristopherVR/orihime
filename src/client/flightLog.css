@@ -1,0 +1,140 @@
+/* The preview looks through the same WebGL surface as the field below it. */
+.panel.on-journal:has(.squadron) { background:transparent; }
+.body.journal:has(.squadron) {
+  background:linear-gradient(90deg,transparent 35%,#060d204d 40%,#081529ee 45%,#050e21fa);
+  grid-template-rows:auto minmax(0,1fr);
+}
+.body.journal:has(.squadron) header { gap:.58em; padding-block:0 .83em; }
+.squadron {
+  grid-row:1 / 3; display:flex; flex-direction:column; position:relative;
+  min-width:0; min-height:0; border:1px solid #93caff40;
+  background:linear-gradient(171deg,#09162ce0,transparent 21%,transparent 58%,#06132aba 67%,#040d1df7 81%);
+  padding:clamp(18px,1.74vw,40px); font-size:clamp(16px,1.23vw,25px);
+}
+.wing-head { position:relative; }
+.wing-head h2 { margin-top:.18em; font-size:clamp(24px,2.12vw,46px); color:#fff4e2; }
+.wing-total {
+  display:flex; gap:.29em; align-items:baseline; position:absolute; top:0; right:0;
+  color:var(--soft); font:500 .96em/1 var(--type);
+}
+.wing-total strong { color:var(--cyan); font-size:1.93em; font-weight:600; }
+.wing-lens { touch-action:none; cursor:grab; flex:1; min-height:100px; }
+.wing-lens:active { cursor:grabbing; }
+.wing-console { display:grid; gap:.95em; }
+.turn-label {
+  display:flex; align-items:center; justify-content:center; font:500 .91em/1 var(--type);
+  gap:.37em; color:#c2d8f2;
+}
+.turn-label svg { width:1.35em; height:1.16em; }
+.squadron .steps { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); align-items:center; gap:5px; }
+.squadron .steps .btn {
+  border:1px solid #6888b368; border-top:3px solid #426387b0;
+  font:600 1.2em/1 var(--type); padding:.45em .24em; min-height:40px; color:#cbdbec;
+  justify-content:center; background:#10203a;
+}
+.squadron .steps .earned { color:var(--cyan); background:#113045; border-top-color:#67ddda; }
+.squadron .steps .btn:is(:hover,:focus-visible,[aria-pressed="true"]) {
+  color:#23180e; border-color:#fbe2ad; background:linear-gradient(122deg,#ffe5a8,#edb46d);
+}
+.flight-rewards { min-height:5.72em; }
+.flight-rewards > div { display:flex; align-items:center; justify-content:space-between; gap:.4em; }
+.flight-rewards b { font:600 1.34em/1.1 var(--type); color:#fff1da; }
+.flight-rewards span { color:var(--soft); font:600 .89em/1.1 var(--type); text-align:right; }
+.flight-rewards.ready span { color:var(--cyan); }
+.flight-rewards p { margin-top:.4em; color:#d9e7f7; font-size:.93em; line-height:1.32; }
+.journal .manifest-log {
+  gap:1.08em; overflow:auto; align-content:start; min-height:0; padding:0 .49em .64em 0;
+  font:500 clamp(16px,1.19vw,25px)/1.14 var(--type);
+}
+.crew-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.48em; align-items:start; }
+.wing-route { grid-column:1 / -1; display:flex; align-items:baseline; gap:.72em; }
+.wing-route b { font-size:1.24em; color:#fff1d9; }
+.wing-route span { min-width:0; color:var(--soft); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.wing-route .btn {
+  margin-left:auto; font:600 1em/1 var(--type); gap:.32em; min-height:32px;
+  border-color:transparent; color:var(--cyan); background:#1d495955; padding:.38em .69em;
+}
+.wing-route .btn svg { width:1.01em; height:1.01em; }
+.crew-pair .message {
+  display:grid; grid-template-columns:1.33em minmax(0,1fr) 1em; gap:.68em; padding:.77em .91em;
+  color:#eff6ff; border:1px solid #7faee22b; background:linear-gradient(111deg,#162849,#0d1e3899);
+  text-align:left; align-items:center; justify-content:start; min-height:4.21em;
+  font:inherit; white-space:normal;
+}
+.crew-pair .message.home { background:linear-gradient(104deg,#124156bd,#0c253fb0); border-color:#5db6c457; }
+.crew-pair .message svg { width:100%; height:auto; color:var(--soft); }
+.crew-pair .message svg:first-child { color:var(--gold); }
+.crew-pair .message.home svg:first-child { color:var(--cyan); }
+.crew-pair .message small { display:block; font-size:.9em; color:#adc7e3; margin-top:.18em; }
+.crew-pair .message.home small { color:#8ef5e3; }
+.crew-pair .message p {
+  text-transform:none; font:500 .89em/1.34 var(--text,Barlow,sans-serif); letter-spacing:0;
+  grid-column:1 / -1; border-top:1px solid #c8daed36; padding-top:.6em; color:#e8f6ff;
+}
+.crew-pair .message:hover,.crew-pair .message[aria-expanded=true],.wing-route .btn:hover {
+  border-color:#ffce80b3; background:#58362693; color:#fff3df;
+}
+.crew-pair .message[aria-expanded=true] svg:last-of-type { rotate:180deg; }
+.crew-foot { color:#a9c4e1; line-height:1.32; }
+.route-record {
+  display:grid; gap:.4em; padding:.61em .79em; margin:.75em 0; border-left:2px solid #71ddec;
+  background:linear-gradient(92deg,#18496677,#0f284788);
+  font:500 1em/1.27 var(--type); color:#ddedff;
+}
+.route-record > div { display:flex; align-items:center; gap:.62em; flex-wrap:wrap; }
+.route-record b { margin-right:auto; }
+.route-record > div:last-child span { display:flex; align-items:center; gap:.26em; flex:1; white-space:nowrap; }
+.route-record small { font-size:.96em; color:var(--gold); }
+.route-record svg { width:1.08em; height:1.08em; }
+.route-record .aboard { color:#81f8e6; }
+@media(max-width:1080px) {
+  .crew-pair .message { gap:.43em; padding:.63em .6em; }
+  .log-sections .btn { font-size:16px; padding-inline:.65em; }
+  .wing-total { position:static; margin-top:.42em; }
+  .wing-total strong { font-size:1.26em; }
+}
+@media(max-width:900px), (max-height:605px) {
+  .body.journal:has(.squadron) {
+    display:grid; grid-template-columns:40% minmax(0,1fr); padding:2.1vh 2.2vw; gap:1.2vh 2vw;
+  }
+  .body.journal:has(.squadron) header { margin:0; }
+  .squadron { padding:12px; }
+  .wing-head h2 { font-size:21px; }
+  .wing-total { position:absolute; margin:0; font-size:.88em; }
+  .turn-label { display:none; }
+  .wing-console { gap:.61em; }
+  .squadron .steps { gap:3px; }
+  .squadron .steps .btn { min-height:32px; font-size:17px; padding-block:.3em; }
+  .wing-lens { min-height:48px; }
+  .flight-rewards { font-size:15px; }
+  .flight-rewards b { font-size:18px; }
+  .crew-pair .message { font-size:15px; }
+}
+@media(max-width:760px) {
+  .journal .log-sections { gap:4px; }
+  .log-sections .btn { font-size:15px; padding-inline:.39em; text-align:center; flex:1; justify-content:center; }
+  .wing-route span { font-size:.88em; }
+  .crew-pair .message { grid-template-columns:1.13em 1fr; }
+  .crew-pair .message svg:last-of-type { display:none; }
+}
+@media(max-width:700px) and (orientation:portrait), (max-width:559px) {
+  .body.journal:has(.squadron) {
+    display:flex; flex-direction:column; gap:12px; padding:13px;
+    background:linear-gradient(#0411239e,transparent 187px,transparent 331px,#071329fa 393px,#050f21);
+  }
+  .body.journal:has(.squadron) header { order:-1; padding:0; }
+  .body.journal:has(.squadron) .aside { font-size:14px; margin-bottom:8px; }
+  .squadron { flex:none; }
+  .wing-lens { min-height:170px; }
+  .flight-rewards { min-height:4em; }
+  .journal .manifest-log { flex:none; overflow:visible; padding:0 1px 40px; }
+}
+@media(max-height:520px) and (min-width:560px) {
+  .body.journal:has(.squadron) { padding-block:6px; }
+  .body.journal:has(.squadron) header { padding-bottom:0; border:0; }
+  .body.journal:has(.squadron) .aside { font-size:14px; }
+  .squadron { padding:8px; }
+  .squadron .kicker { display:none; }
+  .wing-total { position:static; margin:.2em 0; }
+  .flight-rewards { min-height:4.54em; font-size:14px; }
+}

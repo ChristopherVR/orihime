@@ -28,7 +28,7 @@ const paths = walk();
 const reached = [...paths].map(([key, n]) => { const [i, j] = key.split(',').map(Number) as [number, number]; return { x: ship.start.x + i * STEP, y: ship.start.y + j * STEP, n }; });
 
 test('there is exactly one of everything aboard', () => {
-  expect(spots.map(name).sort()).toEqual(['bench', 'board', 'dj', 'helm', 'ilma', 'juno', 'kaito', 'maro', 'mira', 'pip', 'reyes', 'trials', 'wall', 'window', 'wings']);
+  expect(spots.map(name).sort()).toEqual(['bench', 'board', 'helm', 'ilma', 'jukebox', 'juno', 'kaito', 'maro', 'mira', 'pip', 'reyes', 'training', 'wall', 'window', 'wings']);
   // Conversations belong to the people now, not to where they stand
   expect(spots.some((s) => s.radio)).toBe(false);
 });
@@ -41,10 +41,19 @@ test.each(spots.map((s) => [name(s), s] as const))('%s can be walked up to', (_,
   if (s.kind !== 'crew') for (const x of [-24, 0, 24]) expect(near.some((q) => Math.abs(q.x - s.x - x) < STEP && q.y - s.y > 60), `${name(s)} from the south`).toBe(true);
 });
 
-test('spots stand on open floor, clear of the furniture and of each other', () => {
+test('the captain occupies her chair and each station stays clear of unrelated furniture', () => {
+  const chairs = ship.props.filter(p => p.kind === 'captain');
+  expect(chairs).toHaveLength(1);
+  const captain = spots.find(s => s.who === 'maro')!;
+  expect(chairs[0]).toMatchObject({x:captain.x,y:captain.y});
+  expect(stands(captain.x, captain.y)).toBe(false);
+  expect(stands(0, captain.y)).toBe(true);
   for (const s of spots) {
     expect(env.floor.some((f) => inside(f, s.x, s.y, 40)), name(s)).toBe(true);
-    if (s.kind === 'crew' || s.kind === 'look') for (const p of ship.props) expect(Math.hypot(p.x - s.x, p.y - s.y) - p.r, `${name(s)} and ${p.kind}`).toBeGreaterThan(20);
+    if (s.kind === 'crew' || s.kind === 'look') for (const p of ship.props) {
+      if (s === captain && p === chairs[0]) continue;
+      expect(Math.hypot(p.x - s.x, p.y - s.y) - p.r, `${name(s)} and ${p.kind}`).toBeGreaterThan(20);
+    }
     for (const o of spots) if (o !== s) expect(Math.hypot(o.x - s.x, o.y - s.y), `${name(s)} and ${name(o)}`).toBeGreaterThan(240);
   }
 });
@@ -53,7 +62,7 @@ test('every room has a name, and no part of the floor is cut off', () => {
   expect(ship.areas!.map((a) => a.name)).toHaveLength(9);
   expect(ship.areas!.find((a) => a.name === 'The Airlock Club')!.music).toBe('club1');
   for (const a of ship.areas!) expect(reached.some((q) => inside(a.shape, q.x, q.y, 60)), a.name).toBe(true);
-  for (const s of spots.filter((q) => q.kind !== 'helm' && q.kind !== 'dj')) expect(ship.areas!.some((a) => inside(a.shape, s.x, s.y, 0)), name(s)).toBe(true);
+  for (const s of spots.filter((q) => q.kind !== 'helm')) expect(ship.areas!.some((a) => inside(a.shape, s.x, s.y, 0)), name(s)).toBe(true);
   // Anywhere a body could stand is somewhere it could have walked to
   for (let x = -1800; x <= 1800; x += STEP * 3) for (let y = -1260 + (ship.start.y % STEP); y <= 2260; y += STEP * 3) if (stands(x, y)) expect(reached.some((q) => Math.hypot(q.x - x, q.y - y) < STEP * 2.5), `${x},${y}`).toBe(true);
 });

@@ -1,16 +1,38 @@
+import { transmit } from './direction.ts';
+import { firstLight } from './luna.ts';
+import { longWatch, orders } from './reef.ts';
+import { trainFilms } from './passage.ts';
+import { atGate, challenge, inside, nightfall } from './nightforge.ts';
 import type { CastId } from './cast.ts';
+import type { RadioId } from './radio.ts';
+
+/** Cuts in the crater fight follow the accents in Outpost. */
+export const CRATER_CUTS = { cockpit: 7.18, evade: 8.22, counterfire: 10.52, deflect: 11.96 } as const;
 
 /** Film sets a shot can use; each is built in client/three/stages.ts. */
 export type ShotArt =
+  | 'eastLine' | 'schoolTrain' | 'platform' | 'listSignal' | 'homeSignal' | 'batteryLine' | 'colony'
+  | 'breakaway' | 'redLine' | 'overdrive' | 'fireOrder' | 'blindFlight' | 'ashFall'
+  | 'missedFold' | 'surge' | 'cutPower' | 'reliefBand' | 'blindStern' | 'tornDecks' | 'breakPort' | 'deadWatch' | 'lastOrders' | 'offWatch' | 'fourthStar' | 'kharisOrbit'
+  | 'twoSeats' | 'slipstream' | 'parleyCourt' | 'departure' | 'bladeSalute'
+  | 'coreOpens' | 'whiteSun' | 'schoolHeat' | 'aboard' | 'eclipse' | 'iceFerry' | 'harborWatch' | 'frostBell' | 'ferryGate' | 'breakFree' | 'lastLaunch' | 'seaLetter' | 'hearsHer' | 'threadCall'
+  | 'receiverLamp' | 'sisters' | 'orange' | 'logbook' | 'windowLamp' | 'earthlight' | 'outbound' | 'honourFlight' | 'ledger' | 'lookout' | 'lonelyStar'
+  | keyof typeof CRATER_CUTS
+  | 'ferry' | 'watch' | 'intrusion' | 'parley' | 'picket' | 'crossfire' | 'lastLight' | 'unspool' | 'weft'
+  | 'shadow' | 'noon' | 'frost' | 'shelter' | 'harvest' | 'receiver' | 'formation' | 'crater' | 'blades'
+  | 'pursuit' | 'breach' | 'chargeLine' | 'eject' | 'intercept' | 'entry' | 'impact' | 'spindle'
   | 'sunDim' | 'pall' | 'earthIce' | 'harbor' | 'council' | 'capsule' | 'shipIce' | 'launch' | 'bridge' | 'closeup' | 'flyby' | 'cannon'
-  | 'fire' | 'stitch' | 'throne' | 'enemyBridge' | 'enemyFleet' | 'forge' | 'forgeFall' | 'sunrise' | 'desert' | 'choir' | 'galaxy'
+  | 'fire' | 'firstStitch' | 'stitch' | 'throne' | 'enemyBridge' | 'enemyFleet' | 'forge' | 'theOffer' | 'forgeFall' | 'sunrise' | 'desert' | 'choir' | 'answer' | 'silence' | 'galaxy'
   | 'crossing' | 'grave' | 'box' | 'derelict' | 'vault' | 'title' | 'mess' | 'reef'
-  | 'saturnLine' | 'warBridge' | 'gunnery' | 'broadside' | 'struck' | 'carrionFire' | 'fleetDies' | 'loom'
-  | 'magpie' | 'magpieAfter' | 'scramble' | 'tether' | 'turnAway' | 'alone' | 'marsOrbit' | 'homeward' | 'raid';
+  | 'saturnLine' | 'warBridge' | 'penelopeHit' | 'gunnery' | 'broadside' | 'struck' | 'carrionFire' | 'fleetDies' | 'loom' | 'loomTest'
+  | 'magpie' | 'magpieAfter' | 'gunOrder' | 'helm' | 'scramble' | 'tether' | 'turnAway' | 'alone' | 'marsOrbit' | 'marsDrop' | 'homeward' | 'raid' | 'passage' | 'transit';
 
 export interface Line {
+  /** If set, the first sound is synchronized to this second of the score. */
+  at?: number;
   who: CastId;
   text: string;
+  channel?: {offset:number; insert:boolean};
   /**
    * How it is played. `feel` sets the face. `cut` sets the camera: `tight` on the face, `eyes` for a strip across the
    * eyes, `wide` to stay on the picture, `open` to start on the face and go back to the picture halfway.
@@ -19,20 +41,45 @@ export interface Line {
 }
 export interface Shot {
   art: ShotArt;
+  /** Leave a running scene for a memory or a detail, then return to it. */
+  inserts?: {art:ShotArt; from:number; until:number}[];
+  /** Recording slate. Keep existing takes when inserting or moving shots in the edit. */
+  take?: string | number;
+  /** Hard sync points in the recorded score and the lead-in to the first line, in seconds. */
+  at?: number;
+  lead?: number;
   /** Who the shot is about, for closeups. */
   on?: CastId;
+  /** Film the opening line on another set before cutting to the action. */
+  reverse?: ShotArt;
+  /** Return from the last close-up to a different place, carrying the voice over the cut. */
+  outro?: ShotArt;
   /** Seconds to hold with no dialogue, or extra time after it. */
   hold?: number;
   /** Slow camera move: start and end [x, y, zoom], in frame widths. */
   move?: [[number, number, number], [number, number, number]];
   caption?: string;
+  /** Limit the place card when a single set has several camera angles. */
+  captionFor?: number;
   lines?: Line[];
 }
 export interface Scene {
+  /** An alternate edit may use a subset of another film's recorded takes. */
+  recordings?: string;
   music: MusicId;
+  /** An exact running time gives the film its own synchronised score. */
+  duration?: number;
+  /** Start the next piece on its downbeat. Repeat the score ID to carry the same performance into play. */
+  segue?: MusicId;
+  /** First call when the film hands control back in the same mission. */
+  resume?: RadioId;
   shots: Shot[];
 }
 export type MusicId =
+  | 'redline' | 'express' | 'thirteen' | 'twoknocks' | 'screening' | 'million'
+  | 'threeSeconds' | 'longwatch' | 'orders' | 'pluto' | 'upperGate' | 'bell' | 'rollcall' | 'afterglow'
+  | 'overture' | 'transit' | 'northstar' | 'embers' | 'laststar' | 'vanguard' | 'dreadnought' | 'standfast' | 'lifeline' | 'breakout'
+  | 'redfall' | 'outpost' | 'contact' | 'wardens' | 'lys' | 'drydock' | 'icebreak'
   | 'theme' | 'sunrise' | 'finale' | 'home' | 'duel' | 'boss' | 'lament' | 'lament_run' | 'menace' | 'menace_siege' | 'menace_rematch' | 'saturn' | 'saturn_fight' | 'mars' | 'mars_fight'
   | 'harbor' | 'harbor_fight' | 'moon' | 'moon_fight' | 'jupiter' | 'jupiter_fight' | 'forge' | 'forge_fight' | 'reef' | 'reef_fight' | 'glass' | 'glass_fight' | 'choir' | 'choir_fight' | 'choir_heart'
   | 'gate' | 'gate_fight' | 'gate_duel' | 'toybox' | 'toybox_fight' | 'penelope' | 'penelope_fight' | 'wonder' | 'wonder_fight';
@@ -43,132 +90,177 @@ const OUT: Shot['move'] = [[0, 0, 1.16], [0, 0, 1]];
 const PAN: Shot['move'] = [[-0.05, 0, 1.12], [0.05, 0, 1.12]];
 const RISE: Shot['move'] = [[0, 0.05, 1.12], [0, -0.05, 1.12]];
 
+const heardIt = say('reyes', 'It was not hunting us. It was calling. All this time it thought there might be another one.', 'sad');
+const rimOrder: Shot = { art: 'enemyBridge', move: IN, lines: [
+  say('corvane', 'They came through the Choir alive. I should have liked to meet this captain in a better century.', 'calm'),
+  say('corvane', 'Bring the Rim Fleet about. We will wait for her at the Gate, and we will not insult her by hiding.', 'stern', 'tight'),
+] };
+
 export const SCENES = {
-  /** Cold open. The first mission begins where it ends. */
+  /** One uninterrupted overture, ending on Kestrel 04’s beacon. */
   saturn: {
-    music: 'saturn',
+    music: 'overture', duration: 185, segue: 'vanguard',
     shots: [
-      { art: 'saturnLine', move: PAN, hold: 1.4, caption: 'Saturn\nThe third year of the dark', lines: [say('narrator', 'In the third year of the dark, Earth sent everything that could still fly.')] },
-      { art: 'magpie', move: IN, lines: [
-        say('kaito', 'Contacts, bearing green forty. One large, thirty small. No. Sixty small.', 'shock'),
-        say('maro', 'Then nobody will have trouble finding something to hit. Open a line to the Penelope.', 'stern', 'tight')] },
-      { art: 'warBridge', move: IN, lines: [
-        say('elias', 'Penelope here, holding your left. Good morning, Mother.', 'warm'),
-        say('maro', 'Captain, on this channel, First Officer.', 'stern'),
-        say('elias', 'Good morning, Captain Mother.', 'warm', 'tight')] },
-      { art: 'scramble', hold: 2, lines: [say('juno', 'Wing is away! Stay on my tail, and stay out of the ice!', 'shout', 'open')] },
-      { art: 'gunnery', hold: 1.7, lines: [say('maro', 'All ships, on my mark. Mark!', 'shout', 'open')] },
-      { art: 'broadside', hold: 3.2 },
+      { at: 0, lead: 2.2, art: 'ferry', take: 'dawn', caption: 'Earth   /   2211\nPacific coast', lines: [
+        say('narrator', 'I was waiting for the first ferry. The sun came up, and one by one the streetlights went out.')] },
+      { at: 10, lead: .6, art: 'watch', take: 'watch', caption: 'Mercury\nSolar observatory', lines: [
+        say('narrator', 'Out on Mercury, the night watch logged seven new stars. All in a row.')] },
+      { at: 17.5, lead: 2.1, art: 'intrusion', take: 'arrival', lines: [
+        say('narrator', 'Seven warships, heading straight for the Sun.')] },
+      { at: 23.5, lead: .35, art: 'parley', take: 'hail', lines: [
+        say('narrator', 'The Regency gave us their name, and a single instruction. Keep clear of the sun.')] },
+      { at: 31, lead: .35, art: 'picket', take: 'patrol', caption: 'First Solar Patrol', lines: [
+        say('maro', 'Magpie to patrol. See those cables? They’re towing something.', 'stern', 'wide'),
+        say('maro', 'Cut them loose!', 'shout', 'wide')] },
+      { at: 37.45, art: 'crossfire' },
+      { at: 43.25, lead: 1.15, art: 'lastLight', take: 'loss', lines: [
+        say('narrator', 'Our patrol held them for eleven minutes.')] },
+      { at: 49, lead: .65, art: 'unspool', take: 'loom', lines: [
+        say('narrator', 'Behind the warships came the looms. Each one paid out a ribbon a thousand miles wide.')] },
+      { at: 57.4, lead: .7, art: 'weft', take: 'weft', lines: [
+        say('narrator', 'One fleet flew over the Sun’s poles. The other circled its equator.')] },
+      { at: 64.5, lead: .75, art: 'sunDim', take: 0, move: OUT, lines: [
+        say('narrator', 'Strand by strand, they wove a shroud around our sun.')] },
+      { at: 70.5, lead: .55, art: 'shadow', take: 'shadow', lines: [
+        say('narrator', 'We had eight minutes of sunlight left.')] },
+      { at: 76, lead: 1.4, art: 'noon', take: 'noon', lines: [
+        say('narrator', 'At ten past noon, the streetlights came back on.')] },
+      { at: 82, lead: .45, art: 'frost', take: 'cold', lines: [
+        say('narrator', 'That week, the orchards froze. By September, the last ships were trapped in port.')] },
+      { at: 89.2, lead: .25, art: 'earthIce', take: 1, lines: [
+        say('narrator', 'We called it the Pall. By the second winter, the Pacific had frozen over.')] },
+      { at: 95.52, lead: .26, art: 'shelter', take: 'shelter', caption: 'Earth   /   2214\nGeothermal district 6', lines: [
+        say('narrator', 'We built cities underground, where the rock was still warm.')] },
+      { at: 100.55, lead: .52, art: 'harvest', take: 'harvest', lines: [
+        say('narrator', 'Earth had four hundred and twelve days of food left.')] },
+      { at: 111.15, lead: .42, art: 'receiver', take: 'signal', lines: [
+        say('narrator', 'After three years of silence, someone answered.')] },
+      { at: 116, lead: .16, art: 'capsule', take: 2, move: IN, lines: [
+        say('narrator', 'They called their world Lys. They sent plans for a ship that could reach it.'),
+        say('narrator', 'The heart of its engine was coming by courier. We were to meet her at Saturn.')] },
+      { at: 126, lead: 1.35, art: 'saturnLine', take: 3, caption: 'Saturn   /   2214\nOuter rings', lines: [
+        say('narrator', 'We sent thirty-one ships to bring her in.')] },
+      { at: 131.4, lead: .4, art: 'magpie', take: 4, move: IN, lines: [
+        say('kaito', 'Sixty Regency hulls. They’re between us and the rendezvous.', 'stern'),
+        say('maro', 'Where’s the Penelope? I’ve lost her in the glare.', 'stern', 'tight')] },
+      { at: 139.75, lead: .3, art: 'formation', take: 'left', lines: [
+        say('elias', 'Look to port. Just coming up alongside you now.', 'warm', 'wide')] },
+      { at: 144.25, lead: .18, art: 'warBridge', take: 5, move: IN, lines: [
+        say('maro', 'There you are. How’s the weather over there?', 'warm', 'wide'),
+        say('elias', 'Clear skies, Mother.', 'warm', 'wide')] },
+      { at: 151.55, lead: .25, art: 'scramble', take: 6, lines: [
+        say('juno', 'Blue Flight, on me! Take them down into the ice!', 'shout', 'open')] },
+      { at: 156.5, art: 'pursuit' },
+      { at: 161.65, art: 'gunnery', reverse: 'gunOrder', take: 8, lines: [say('maro', 'Forward batteries. Fire!', 'shout', 'open')] },
+      { at: 165.65, art: 'broadside' },
+      { at: 169.9, lead: 1.2, art: 'breach', take: 10, lines: [say('kaito', 'A gap in their line! Bearing zero four zero!', 'shout', 'wide')] },
+      { at: 175.5, lead: .22, art: 'helm', take: 11, lines: [say('maro', 'Helm, take us in.', 'stern', 'wide')] },
+      { at: 178.3, lead: .85, art: 'chargeLine', take: 12, lines: [say('maro', 'Keep that lane open until the courier gets through.', 'stern', 'wide')] },
+      { at: 182.67, art: 'eject', hold: 2.33, caption: 'Kestrel 04\nDistress signal' },
     ],
   },
-  /** Halfway through the first battle: what they came to stop arrives. */
   carrionCome: {
-    music: 'menace',
+    music: 'dreadnought', duration: 19.8, segue: 'standfast',
     shots: [
-      { art: 'struck', hold: 1, lines: [
-        say('juno', 'What is that? Captain, what is that?', 'shock', 'wide'),
-        say('kaito', 'Every gun in the fleet is on her. There is not a mark.', 'shock')] },
-      { art: 'carrionFire', hold: 3.1 },
-      { art: 'fleetDies', hold: 3.4 },
-      { art: 'closeup', on: 'maro', lines: [say('maro', 'All ships, scatter. Keep moving, and keep each other alive.', 'shout', 'tight')] },
+      { art: 'struck', hold: 0.6, lines: [
+        say('juno', 'Something’s coming through the smoke.', 'shock', 'wide'),
+        say('kaito', 'It’s still coming! Our shells are bouncing off!', 'shout')] },
+      { art: 'carrionFire', hold: 2.8 },
+      { art: 'fleetDies', hold: 3.1 },
+      { art: 'closeup', on: 'maro', lines: [say('maro', 'All ships, break formation! Give her a moving target!', 'shout', 'tight')] },
     ],
   },
-  /** The line is gone. Somebody has to stay so that somebody can leave. */
   rearguard: {
-    music: 'lament',
+    music: 'lifeline', duration: 41.32, segue: 'breakout', resume: 'saturnRun',
     shots: [
-      { art: 'magpie', move: IN, lines: [
-        say('kaito', 'That was the Ardent. Captain, there are two of us left.', 'sad', 'open'),
-        say('maro', 'Then we are leaving. Penelope, form up on me.', 'stern')] },
-      { art: 'warBridge', move: IN, lines: [
-        say('elias', 'We cannot, Captain. Our engines went with the stern. What I do have is two miles of towing cable, and a very large hook.', 'warm', 'open'),
-        say('maro', 'Elias. No.', 'shock', 'tight')] },
-      { art: 'tether', hold: 3.4, lines: [say('elias', 'All lines, away!', 'shout', 'open')] },
-      { art: 'closeup', on: 'elias', lines: [say('elias', 'There. Now she has to drag me wherever she goes. Take them home, Mother. Somebody has to remember how she kills.', 'sad', 'tight')] },
-      { art: 'closeup', on: 'maro', lines: [say('maro', 'Helm. Full burn for home. Nobody look back.', 'sad', 'eyes')] },
+      { art: 'intercept', hold: 0.8, lines: [
+        say('juno', 'I’ve got her! Little white ship, just under the rings!', 'shout', 'wide'),
+        say('kaito', 'The courier’s breaking up! Juno, pull out!', 'shout', 'wide')] },
+      { art: 'passage', take: 1, move: IN, lines: [
+        say('kaito', 'The capsule opened a passage! That’s Mars!', 'shock', 'open'),
+        say('maro', 'Penelope, fall back with us.', 'stern')] },
+      { art: 'penelopeHit', move: IN, lines: [
+        say('elias', 'We’ve lost both engines. I can buy you a minute.', 'stern', 'wide'),
+        say('maro', 'Elias, I’m not leaving you.', 'shock', 'wide')] },
+      { art: 'tether', hold: 2.6, lines: [say('elias', 'Fire the grapnels!', 'shout', 'wide')] },
+      { art: 'closeup', on: 'elias', hold: 1, lines: [say('elias', 'Mum, please. Get them home.', 'sad')] },
+      { art: 'closeup', on: 'maro', lines: [say('maro', 'Helm. Full burn.', 'sad')] },
       { art: 'turnAway', hold: 2.6, move: OUT },
     ],
   },
-  /** After the escape. */
   alone: {
-    music: 'lament',
+    music: 'redfall', duration: 30.68,
     shots: [
-      { art: 'alone', hold: 3, move: OUT, lines: [say('narrator', 'Thirty one ships went out to Saturn. One came back.')] },
-      { art: 'magpieAfter', move: IN, lines: [
-        say('reyes', 'Forty in sick bay. I am using the mess tables.', 'sad'),
-        say('mira', 'One engine. Air for nine days. I can make it ten if nobody sings.', 'stern'),
-        say('maro', 'Set a course for Earth.', 'sad', 'tight')] },
+      { art: 'alone', hold: 1.6, move: OUT, lines: [say('narrator', 'Of the thirty-one ships at Saturn, only the Magpie cleared the rings.')] },
+      { art: 'entry', caption: 'Mars\nValles Marineris', hold: 2.7 },
+      { art: 'impact', hold: 4.1 },
+      { art: 'magpieAfter', take: 3, move: IN, outro: 'transit', lines: [
+        say('reyes', 'Captain? We’ve got a pulse from the capsule. It survived the impact.', 'shock'),
+        say('mira', 'That gap’s closing. If we want to reach Mars, we go now.', 'stern'),
+        say('maro', 'Send those coordinates to Orihime. Full speed ahead.', 'sad', 'open')] },
     ],
   },
-  prologue: {
-    music: 'mars',
+  descent: {
+    music: 'outpost', duration: 13.27, segue: 'mars',
     shots: [
-      { art: 'sunDim', move: IN, caption: 'The year 2214', lines: [
-        say('narrator', 'Three years before, the sun had begun to go out. It was not dying. It was being covered.'),
-        say('narrator', 'Thread by thread, someone was weaving a shroud around it. We called it the Pall.')] },
-      { art: 'earthIce', move: PAN, lines: [say('narrator', 'The oceans froze from the poles inward. Nine cities went underground. The rest went quiet.')] },
-      { art: 'capsule', move: IN, lines: [
-        say('narrator', 'One thing had reached us from outside. Half a capsule, no larger than a child\'s coffin.'),
-        say('narrator', 'It carried half a blueprint, for an engine that could cross between the stars. The other half was never found.')] },
-      { art: 'marsOrbit', move: PAN, hold: 1, lines: [
-        say('pip', 'Captain, I am receiving a signal from Mars. It is very faint, and extremely polite.', 'calm', 'wide'),
-        say('reyes', 'I know that call. I have listened to its twin for two years. That is the other half.', 'shock'),
-        say('mira', 'We have one engine, no guns, and nine days of air.', 'stern'),
-        say('maro', 'And it is on our way. Take us down.', 'stern', 'tight')] },
+      { art: 'marsOrbit', outro: 'marsDrop', move: PAN, caption: 'Mars orbit\nForty minutes later', lines: [
+        say('pip', 'The signal is coming from a crater north of the old relay.', 'calm', 'wide'),
+        say('kaito', 'Regency troops on the rim. They’re digging it out.', 'stern'),
+        say('maro', 'Take the Striders. Recover the artifact and get to the north ridge for pickup.', 'stern', 'open')] },
+    ],
+  },
+  ...trainFilms,
+  redRun: { music:'express', shots:[] },
+  blueRun: { music:'screening', shots:[] },
+  marsContact: {
+    music: 'contact', duration: 13.36, segue: 'wardens',
+    shots: [
+      { at: 0, art: 'crater' },
+      { at: 3.74, art: 'blades', lead: .42, lines: [
+        say('mira', 'Two by the capsule! Draw them apart!', 'shout', 'wide')] },
+      { at: CRATER_CUTS.cockpit, art: 'cockpit' },
+      { at: CRATER_CUTS.evade, art: 'evade' },
+      { at: CRATER_CUTS.counterfire, art: 'counterfire' },
+      { at: CRATER_CUTS.deflect, art: 'deflect' },
     ],
   },
   /** Home, with the missing half aboard. */
   homecoming: {
-    music: 'harbor',
+    music: 'drydock', duration: 52, segue: 'harbor',
     shots: [
-      { art: 'homeward', move: IN, hold: 1.2, caption: 'Earth\nTwelve days later', lines: [say('juno', 'It used to be blue. I keep telling people that.', 'sad', 'wide')] },
+      { art: 'harbor', move: IN, hold: 1.2, caption: 'ISV Orihime\nIce docks', lines: [say('juno', 'Drydock, this is Blue One. We have the spindle. Clear us to land.', 'stern', 'wide')] },
       { art: 'council', move: IN, lines: [
-        say('adeyemi', 'Four hundred and twelve days. After that there is not enough light left to grow a blade of grass.', 'stern'),
-        say('maro', 'Then we had better stop counting, and leave.', 'stern')] },
-      { art: 'loom', move: IN, lines: [
-        say('mira', 'It folds space like cloth, and puts a stitch through it. That is the theory. I have read the whole blueprint forty times.', 'calm', 'open'),
-        say('maro', 'And?', 'stern'),
-        say('mira', 'And I would like to read it once more.', 'warm', 'tight')] },
+        say('adeyemi', 'Captain, in four hundred and twelve days, we issue the last rations on Earth.', 'stern'),
+        say('maro', 'Then we sail tonight, Director.', 'stern')] },
+      { art: 'loomTest', lines: [
+        say('mira', 'This is the Loom. It can open a fold, but it collapses in under a second.', 'stern', 'wide'),
+        say('maro', 'What does the Spindle do?', 'stern', 'wide'),
+        say('mira', 'It holds the fold open long enough to fly a battleship through.', 'calm', 'wide')] },
       { art: 'shipIce', move: RISE, lines: [
-        say('narrator', 'So under the ice of a dead harbor, where no one would think to look, we had built a ship to carry it.'),
-        say('narrator', 'We named her for the star that weaves. Orihime.')] },
+        say('narrator', 'Beneath twelve metres of ice lay Earth’s last battleship.'),
+        say('narrator', 'We named her for the weaver star. Orihime.')] },
       { art: 'raid', hold: 1.6, move: PAN, lines: [
-        say('kaito', 'They followed us home. Troopships, coming down through the snow!', 'shout'),
-        say('maro', 'Then we shall have to walk to our ship. Bring your swords.', 'stern', 'tight')] },
+        say('kaito', 'They followed us from Mars! Troopships coming down on the dock!', 'shout'),
+        say('maro', 'Get that spindle aboard Orihime. I’ll hold the dock until you’re through.', 'stern', 'tight')] },
     ],
   },
   launch: {
-    music: 'theme',
+    music: 'icebreak', duration: 41,
     shots: [
       { art: 'bridge', move: IN, lines: [
         say('mira', 'Reactor is lit. She is grumbling, but she is lit.', 'warm'),
         say('kaito', 'More of them overhead, Captain. A whole wing.', 'shock'),
-        say('maro', 'Then they are in time to wave us off. All hands, stations.', 'stern', 'tight')] },
-      { art: 'closeup', on: 'maro', lines: [say('maro', 'Engineer. Break the ice.', 'stern', 'eyes')] },
+        transmit(say('maro', 'Then they are in time to wave us off. All hands, stations.', 'stern', 'tight'), 2.11, true)] },
+      { art: 'closeup', on: 'maro', lines: [say('maro', 'Engineer. Break the ice.', 'stern', 'wide')] },
       { art: 'launch', hold: 3.5, move: RISE },
-      { art: 'launch', move: OUT, lines: [say('juno', 'Look at her. Look at her go!', 'warm')] },
+      { art: 'closeup', on: 'juno', lines: [say('juno', 'Look at her. Look at her go!', 'warm')] },
       { art: 'flyby', hold: 1.5, move: PAN, lines: [
         say('adeyemi', 'Orihime, this is Earth. Everyone who can stand is standing. Come back to us.', 'sad'),
-        say('maro', 'Keep a lamp in the window, Director.', 'warm')] },
+        transmit(say('maro', 'Keep a lamp in the window, Director.', 'warm'))] },
       { art: 'title', hold: 4 },
     ],
   },
-  dawn: {
-    music: 'moon',
-    shots: [
-      { art: 'bridge', move: IN, lines: [
-        say('kaito', 'That is no warship. It is a mountain with engines. If it hits the ice, there is no Earth to come back to.', 'shock'),
-        say('mira', 'We have one thing aboard that is bigger than a mountain. Nobody has ever fired it.', 'stern'),
-        say('maro', 'Then nobody has ever missed. Prepare the Dawn Cannon.', 'stern', 'tight')] },
-      { art: 'cannon', move: IN, lines: [
-        say('mira', 'All power to the bow. Lights, heat, everything. Eighty percent. One hundred. One hundred and twenty!', 'shout', 'wide'),
-        say('kaito', 'Target on the cross. Shields down for the glare.', 'stern')] },
-      { art: 'closeup', on: 'maro', lines: [say('maro', 'Fire.', 'stern', 'eyes')] },
-      { art: 'fire', hold: 4, move: OUT },
-      { art: 'closeup', on: 'juno', lines: [say('juno', 'It is gone. The whole mountain is just... gone.', 'shock')] },
-      { art: 'closeup', on: 'maro', lines: [say('maro', 'Remember how that felt. All of you. I never want it to feel like nothing.', 'sad', 'tight')] },
-    ],
-  },
+  dawn: firstLight,
   /** Before the first course that needs the loom. The jump itself follows, and the crew fly it. */
   firstJump: {
     music: 'wonder',
@@ -177,38 +269,39 @@ export const SCENES = {
         say('mira', 'The loom is warm, Captain. The last thing we sent through one was a probe. We are still finding pieces of it.', 'warm'),
         say('maro', 'Then we shall be more careful than the probe.', 'calm')] },
       { art: 'loom', move: PAN, lines: [
-        say('mira', 'We call it a tacking stitch. Short, loose, and you do not look at it too closely. Jupiter is on the other side.', 'calm'),
+        say('mira', 'We call it a tacking stitch. Short, loose, and you do not look at it too closely.', 'calm'),
         say('juno', 'And if it comes undone?', 'shock'),
         say('mira', 'Then nobody aboard will ever be late for anything again.', 'warm', 'tight')] },
-      { art: 'closeup', on: 'maro', lines: [say('maro', 'All hands to the thread. We pull together, or we do not go. Engineer, start the loom.', 'stern', 'tight')] },
+      { art: 'closeup', on: 'maro', lines: [transmit(say('maro', 'All hands to the thread. We pull together, or we do not go. Engineer, start the loom.', 'stern', 'tight'))] },
     ],
   },
   /** Played by client/jump.ts, which knows where the ship is bound. */
-  jump: { music: 'wonder', shots: [] },
+  jump: { music: 'transit', shots: [] },
+  /** Interactive return to the flight deck. The crew choose the next order. */
+  rollCall: { music: 'rollcall', shots: [] },
   message: {
-    music: 'wonder',
+    music: 'lys', duration: 39.86,
     shots: [
-      { art: 'capsule', move: IN, lines: [say('reyes', 'It is the missing half. Careful. It is warm, like something asleep.', 'calm')] },
+      { art: 'spindle', move: IN, lines: [say('reyes', 'It’s answering the signal. Listen.', 'calm', 'wide')] },
       { art: 'closeup', on: 'ilma', lines: [
-        say('ilma', 'People of the small blue world. I am Ilma, of Lys, and I am the last of those who weave.', 'sad'),
-        say('ilma', 'The Pall was ours. We made it to shelter dying suns. The Regency stole it, and uses it to put out living ones.', 'sad')] },
+        say('ilma', 'To whoever found my Spindle. I am Ilma, of Lys.', 'sad'),
+        say('ilma', 'We built the Pall to shelter dying stars. The Regency stole it.', 'sad')] },
       { art: 'galaxy', move: IN, lines: [
-        say('ilma', 'I can teach you to unpick it. But I cannot leave this place. You must come to me.', 'sad', 'wide'),
-        say('kaito', 'Where is she?', 'shock'),
-        say('pip', 'Andromeda galaxy. Two and a half million light years. I have packed a sandwich.', 'warm')] },
+        say('ilma', 'I can free your sun. Bring the Spindle to me, before the last thread closes.', 'sad', 'wide'),
+        say('kaito', 'How far?', 'shock'),
+        say('pip', 'Lys is in Andromeda. Two and a half million light years.', 'calm')] },
       { art: 'closeup', on: 'maro', lines: [
-        say('maro', 'Two and a half million. Well. Nobody promised us it was near.', 'warm'),
-        say('mira', 'I can finish the engine now. But the Magpie will never carry it.', 'stern'),
-        say('maro', 'No. But I know of a ship that will.', 'warm', 'tight')] },
+        say('mira', 'The Spindle fits the loom we built for Orihime. We can reach her.', 'warm'),
+        say('maro', 'Then set course for Orihime. We leave for Lys as soon as we’re aboard.', 'stern', 'tight')] },
     ],
   },
   carrionIn: {
     music: 'menace',
     shots: [
-      { art: 'enemyFleet', move: PAN, lines: [
+      { art: 'enemyFleet', move: PAN, caption: 'Regency transmission intercepted\nCall sign   /   Carrion', lines: [
         say('kaito', 'There she is. She still has the Penelope\'s lines hanging from her jaw.', 'stern'),
         say('mira', 'My brother was aboard the Ardent.', 'sad', 'tight')] },
-      { art: 'closeup', on: 'maro', lines: [say('maro', 'Then this is for the Ardent, and for the Penelope. We will do it properly. Turrets first, then the heart.', 'stern', 'eyes')] },
+      { art: 'closeup', on: 'maro', lines: [transmit(say('maro', 'Then this is for the Ardent, and for the Penelope. We will do it properly. Turrets first, then the heart.', 'stern', 'wide'))] },
     ],
   },
   carrionOut: {
@@ -216,62 +309,21 @@ export const SCENES = {
     shots: [
       { art: 'grave', move: OUT, lines: [
         say('juno', 'She is going down into the storm. All of her.', 'shock', 'wide'),
-        say('reyes', 'There were eight hundred people aboard that thing.', 'sad'),
+        say('reyes', 'There were eight hundred people aboard that ship.', 'sad'),
         say('kaito', 'There were eleven thousand aboard ours.', 'stern', 'tight'),
-        say('reyes', 'I know, lad. I am only saying that I can count both.', 'sad')] },
+        say('reyes', 'I know, lad. I can count both.', 'sad')] },
       { art: 'throne', move: IN, lines: [
         say('vael', 'A single ship. They have sent a single ship.', 'calm'),
         say('corvane', 'It has sunk the Carrion, Regent.', 'stern'),
         say('vael', 'Then it is a single ship with good luck. Tell Commander Vane to finish it at the Nightforge.', 'stern', 'tight')] },
     ],
   },
-  forgeIn: {
-    music: 'forge',
-    shots: [
-      { art: 'forge', move: IN, caption: '383 days left', lines: [
-        say('mira', 'There it is. The Nightforge. Every thread of the Pall is spun right there, in Pluto\'s shadow.', 'stern'),
-        say('maro', 'Our guns cannot reach it through that shield. Somebody has to go and knock.', 'stern'),
-        say('kaito', 'I will go.', 'stern', 'tight'),
-        say('juno', 'You will get lost. I will go too.', 'warm')] },
-    ],
-  },
-  forgeOut: {
-    music: 'sunrise',
-    shots: [
-      { art: 'closeup', on: 'tessaly', lines: [
-        say('tessaly', 'You think we are monsters. Our sun went out first, you know. Nobody came for us.', 'sad'),
-        say('kaito', 'Then come with us. Get up. The roof is coming down.', 'shout'),
-        say('tessaly', 'Run, little soldier. Somebody ought to.', 'sad', 'tight')] },
-      { art: 'forgeFall', hold: 2.5, move: OUT },
-      { art: 'sunrise', move: RISE, lines: [
-        say('adeyemi', 'Orihime. There is a crack in the Pall. It is only a crack, but there is sunlight on the harbor. There are children out on the ice.', 'warm'),
-        say('adeyemi', 'It will close again in a year. You have bought us a year.', 'warm')] },
-      { art: 'closeup', on: 'maro', lines: [say('maro', 'Then let us go and buy the rest. Engineer, the first stitch.', 'stern')] },
-      { art: 'stitch', hold: 4, move: IN, lines: [say('mira', 'Folding space in three. Two. One. Pull the thread!', 'shout')] },
-    ],
-  },
-  reefIn: {
-    music: 'reef',
-    shots: [
-      { art: 'flyby', move: PAN, caption: '371 days left', lines: [
-        say('mira', 'We came out of the fold forty light years short. The drive is sulking, and I do not blame it.', 'calm'),
-        say('juno', 'Captain, there is something out here. There are a lot of somethings.', 'shock')] },
-      { art: 'reef', move: IN, lines: [
-        say('kaito', 'Ships. Hundreds of ships, from a dozen worlds. And every one of them was hit from behind.', 'shock'),
-        say('maro', 'Then something here is very good at waiting. Action stations. And let us all keep our voices down.', 'stern')] },
-    ],
-  },
-  reefOut: {
-    music: 'lament',
-    shots: [
-      { art: 'reef', move: OUT, lines: [
-        say('juno', 'One crew. It was one crew, alone out here, all this time.', 'sad'),
-        say('maro', 'Somebody ordered them to wait, and then forgot them. Log the names of the dead. Theirs too.', 'sad', 'tight')] },
-      { art: 'bridge', move: IN, lines: [
-        say('mira', 'The drive is awake, but its lens is cracked. We will not make another stitch without new crystal.', 'stern'),
-        say('reyes', 'There is a desert world close by that glitters from orbit. I would start there.', 'calm')] },
-    ],
-  },
+  forgeIn: inside,
+  atGate,
+  firstCut: challenge,
+  forgeOut: nightfall,
+  reefIn: longWatch,
+  reefOut: orders,
   glassIn: {
     music: 'glass',
     shots: [
@@ -307,12 +359,17 @@ export const SCENES = {
   choirOut: {
     music: 'choir',
     shots: [
-      { art: 'choir', move: OUT, lines: [
-        say('reyes', 'It was not hunting us. It was calling. All this time it thought there might be another one.', 'sad'),
+      { art: 'answer', move: OUT, lead: 1.45, hold: 2.84, lines: [
+        heardIt,
         say('juno', 'It let us go, in the end. Did you hear? It changed the song.', 'sad', 'tight')] },
-      { art: 'enemyBridge', move: IN, lines: [
-        say('corvane', 'They came through the Choir alive. I should have liked to meet this captain in a better century.', 'calm'),
-        say('corvane', 'Bring the Rim Fleet about. We will wait for her at the Gate, and we will not insult her by hiding.', 'stern', 'tight')] },
+      rimOrder,
+    ],
+  },
+  choirLost: {
+    music: 'choir', recordings: 'choirOut',
+    shots: [
+      { art: 'silence', move: PAN, lead: 2.25, hold: 3.1, lines: [heardIt] },
+      rimOrder,
     ],
   },
   gateIn: {
@@ -320,10 +377,10 @@ export const SCENES = {
     shots: [
       { art: 'enemyFleet', move: IN, caption: '309 days left', lines: [
         say('corvane', 'Captain of the Orihime. I am Corvane. Behind me is the last star of your galaxy. I am ordered to see you never pass it.', 'stern'),
-        say('maro', 'General. I have a sun to fetch. Will you stand aside?', 'stern'),
+        transmit(say('maro', 'General. I have a sun to fetch. Will you stand aside?', 'stern')),
         say('corvane', 'I cannot. I think you knew that.', 'sad'),
-        say('maro', 'I did. It seemed polite to ask.', 'warm', 'tight')] },
-      { art: 'bridge', move: IN, lines: [say('maro', 'All hands. This is the last wall. On the other side of it there is nothing at all, and we are going through that too.', 'stern', 'open')] },
+        transmit(say('maro', 'I did. It seemed polite to ask.', 'warm', 'tight'))] },
+      { art: 'bridge', move: IN, lines: [transmit(say('maro', 'All hands. This is the last wall. On the other side of it there is nothing at all, and we are going through that too.', 'stern', 'open'))] },
     ],
   },
   gateOut: {
@@ -331,7 +388,7 @@ export const SCENES = {
     shots: [
       { art: 'enemyBridge', move: OUT, lines: [
         say('corvane', 'Well fought. The Regent will tell my people that I failed. Tell yours that I did not mind losing to you.', 'sad'),
-        say('maro', 'I will tell them your name, General.', 'sad')] },
+        transmit(say('maro', 'I will tell them your name, General.', 'sad'))] },
       { art: 'grave', hold: 3, move: OUT },
     ],
   },
@@ -345,13 +402,31 @@ export const SCENES = {
         say('juno', 'Then come and shout at my sisters with me. There are five of them. They will adore you.', 'warm')] },
       { art: 'closeup', on: 'adeyemi', lines: [
         say('adeyemi', 'Captain. Three hundred and one days. The lamp is still in the window.', 'warm'),
-        say('maro', 'I can see it from here, old friend.', 'sad', 'tight')] },
+        transmit(say('maro', 'I can see it from here, old friend.', 'sad', 'tight'))] },
       { art: 'crossing', move: OUT, lines: [
         say('narrator', 'Behind them lay every place a human being had ever stood. Ahead there was only the dark, and one small light in it.')] },
       { art: 'stitch', hold: 3.5, move: IN, lines: [say('maro', 'Take us out, Engineer. All the way out.', 'stern')] },
-      { art: 'galaxy', hold: 2, move: OUT, caption: 'End of Act One', lines: [
+      { art: 'galaxy', hold: 2, move: OUT, caption: 'End of Act III', lines: [
         say('narrator', 'Two and a half million light years remain. Orihime, sail on. Three hundred and one days.')] },
       { art: 'title', hold: 5 },
+    ],
+  },
+  // Closing reel. The motif is passed between the two lamps on the oboe
+  // phrase, then the fleet crosses the lens with the rise of the strings.
+  afterglow: {
+    music:'afterglow', duration:76,
+    shots:[
+      {at:0,art:'receiverLamp'},
+      {at:4.71,art:'sisters'},
+      {at:13.85,art:'orange'},
+      {at:21.24,art:'logbook'},
+      {at:28.73,art:'windowLamp'},
+      {at:33.25,art:'earthlight'},
+      {at:40.14,art:'outbound'},
+      {at:47.6,art:'honourFlight'},
+      {at:54.4,art:'ledger'},
+      {at:61.1,art:'lookout'},
+      {at:68.68,art:'lonelyStar'},
     ],
   },
   secretBox: {
@@ -366,9 +441,10 @@ export const SCENES = {
   secretPenelope: {
     music: 'penelope',
     shots: [
-      { art: 'derelict', move: PAN, lines: [
-        say('kaito', 'Hull reads Penelope. The Carrion dragged her here, and then cut her loose.', 'sad'),
-        say('maro', 'I would like to know what my son was doing, at the end. If you would.', 'sad', 'tight')] },
+      // This diversion is reachable before the main interception at Jupiter.
+      { art: 'derelict', move: PAN, caption: 'Recovered Regency tow order\nCarrion   /   Release tow', lead: 1.85, lines: [
+        say('kaito', 'Hull reads Penelope. The Carrion dragged her here, and then cut her loose.', 'sad', 'wide'),
+        transmit(say('maro', 'I would like to know what my son was doing, at the end. If you would.', 'sad', 'tight'))] },
     ],
   },
   penelopeLog: {
@@ -376,7 +452,7 @@ export const SCENES = {
     shots: [
       { art: 'derelict', move: IN, lines: [
         say('reyes', 'The log runs nine more hours after the reactor died. He got forty people into the boats, and then he went back for the cook.', 'sad'),
-        say('maro', 'Yes. That is him. Thank you. Bring the log home.', 'sad', 'tight')] },
+        transmit(say('maro', 'Yes. That is him. Thank you. Bring the log home.', 'sad', 'tight'))] },
     ],
   },
   secretVault: {

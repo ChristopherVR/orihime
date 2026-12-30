@@ -1,0 +1,4322 @@
+{
+ "saturn-0-0": {
+  "actor": "narrator",
+  "text": "Strand by strand, they wove a shroud around our sun.",
+  "fx": "",
+  "feel": "calm",
+  "take": "5993591fd8430f78",
+  "performance": "[somber, measured] Strand by strand, they wove a shroud around our sun.",
+  "master": "f02ded15cdbe044079153a54839a5d7ad874a79750d29f5ec0fadfb21a4d5f12",
+  "source": "d0fd521ebdcae788c33a2a44d6b83a29ed2227c1729e8ecb25546f9bbbd8e17e"
+ },
+ "saturn-1-0": {
+  "actor": "narrator",
+  "text": "We called it the Pall. By the second winter, the Pacific had frozen over.",
+  "fx": "",
+  "feel": "calm",
+  "take": "00d5c2b1a1d9b860",
+  "performance": "[somber, full voice] We called it the Pall. By the second winter, the Pacific had frozen over.",
+  "master": "bb59dc076a0b3a4ec36ff6172d01fa6be72efb63941c00499a6a7003df9bbe74",
+  "source": "698f3d58a51c37fbba5a1a67bbeab9bf6945b9c888d831470fb90d4782242a1e"
+ },
+ "saturn-2-0": {
+  "actor": "narrator",
+  "text": "They called their world Lys. They sent plans for a ship that could reach it.",
+  "fx": "",
+  "feel": "calm",
+  "take": "3f1a74a9d7eb0360",
+  "performance": "[hopeful] They called their world Leese. They sent plans for a ship that could reach it.",
+  "master": "3be6b15ec542139071fe803cdf5bc9c85a00314c228f3b31d9589b71d59203a5",
+  "source": "38a731187720082b493f6616edd8fa22244dc0a4e1d7ef1284d8591cb28d23c9"
+ },
+ "saturn-2-1": {
+  "actor": "narrator",
+  "text": "The heart of its engine was coming by courier. We were to meet her at Saturn.",
+  "fx": "",
+  "feel": "calm",
+  "take": "2473d8cbbc7eaa97",
+  "performance": "[serious] The heart of its engine was coming by courier. We were to meet her at Saturn.",
+  "master": "17c112c0846a4247941b412ae4795761ddcb96d2fa2c4cab79bd8e60ce2e288f",
+  "source": "beb7cd4c5344b7d3869635e12e414cee417444d90640c45b7bd2ea01542eba34"
+ },
+ "saturn-3-0": {
+  "actor": "narrator",
+  "text": "We sent thirty-one ships to bring her in.",
+  "fx": "",
+  "feel": "calm",
+  "take": "f87d259fc557e885",
+  "performance": "[grave] We sent thirty-one ships to bring her in.",
+  "master": "089b2304aed93a70dc526b05b03f720efbd87c8cf121a2ede9007a31810802c1",
+  "source": "2a13e4769c3d605362a2f3c18f61b6a0964ccb1546004f5c74a1239aa250be1d"
+ },
+ "saturn-4-0": {
+  "actor": "kaito",
+  "text": "Sixty Regency hulls. They’re between us and the rendezvous.",
+  "fx": "",
+  "feel": "stern",
+  "take": "a1d96fac9c94e300",
+  "performance": "[brisk, reporting] Sixty Regency hulls. They're between us and the rendezvous.",
+  "master": "315aee7bda0569f74e605f4a4c50c94574ef16109381c90fdcdcdfdd5f49c57f",
+  "source": "15d49d0a55c93beab7991bdbf0808b2a0db8b78d008baece5a78665f0108e4a4"
+ },
+ "saturn-4-1": {
+  "actor": "maro",
+  "text": "Where’s the Penelope? I’ve lost her in the glare.",
+  "fx": "",
+  "feel": "stern",
+  "take": "222e3b16633c28aa",
+  "performance": "[tense] Where's the Penelope? I've lost her in the glare.",
+  "master": "f7454433ed6195384dd9854acfcd94e1990c43f3404b420d994ee7d2c861cef8",
+  "source": "5e7d4a493ef848f9f2e3e5807946f31766fac26bce301767bab000f25f159e7d"
+ },
+ "saturn-5-0": {
+  "actor": "maro",
+  "text": "There you are. How’s the weather over there?",
+  "fx": "",
+  "feel": "warm",
+  "take": "6f735c1797d2f0ee",
+  "performance": "[relieved, teasing] There you are. How's the weather over there?",
+  "master": "0c8ba2a7455ccebde21ad38bb5138d9b7ad34e64d32808d7ec440934d5ed90df",
+  "source": "337500e80ecf6cd0a18a94c032008b4d69716ae6924bb67898a4b0369238cdf5"
+ },
+ "saturn-5-1": {
+  "actor": "elias",
+  "text": "Clear skies, Mother.",
+  "fx": "",
+  "feel": "warm",
+  "take": "e8bb35ecaa601122",
+  "performance": "[warm, smiling] Clear skies, Mother.",
+  "master": "1564dd6c11a3fdd04815fbd04593b27581404a1a10fa7466de529b7b861138ca",
+  "source": "9283018500e99c3d0259e57eaac9b2be9dc3b6d46f5277138a0db766c13d63fb"
+ },
+ "saturn-6-0": {
+  "actor": "juno",
+  "text": "Blue Flight, on me! Take them down into the ice!",
+  "fx": "",
+  "feel": "shout",
+  "take": "73e526168018eb29",
+  "performance": "[shouts] Blue Flight, on me! Take them down into the ice!",
+  "master": "bb278b141e828d5d071ffffba8b1cff43a0723cc61fc56eda1af496a9dbbac8c",
+  "source": "152776260c2007e5e37767f0c3b013f06a1eb7f70833297b5e63a875a7513ff9"
+ },
+ "saturn-8-0": {
+  "actor": "maro",
+  "text": "Forward batteries. Fire!",
+  "fx": "",
+  "feel": "shout",
+  "take": "b078fb13fc9d86d3",
+  "performance": "[commanding] Forward batteries. Fire!",
+  "master": "2e909fc94753d3affec425713dd0c858ff28ec7dc3e4ae5b6cfec33d955948e7",
+  "source": "2b87c04a4bc9b86b31924ea7789f1a20ab300e35e29f4e371d61ad1bd003e1d6"
+ },
+ "saturn-10-0": {
+  "actor": "kaito",
+  "text": "A gap in their line! Bearing zero four zero!",
+  "fx": "",
+  "feel": "shout",
+  "take": "55089c53db2536b7",
+  "performance": "[commanding shout] A gap in their line! Bearing zero four zero!",
+  "master": "65435251ced06420c7d7afa29b8fe3a0ccc824cd1118993035058ff54e4de789",
+  "source": "8de4f4dfb1da79cfe29901bd408831013d0cc9d32a11eade1881085f47b63210"
+ },
+ "saturn-11-0": {
+  "actor": "maro",
+  "text": "Helm, take us in.",
+  "fx": "",
+  "feel": "stern",
+  "take": "3db80b27fb387def",
+  "performance": "[steely] Helm, take us in.",
+  "master": "74d4537af35a5b3b11748035b55ea9f19b6028599fd18f65beb62427e860a862",
+  "source": "cfb25b9edba7c8c7b03698c204d400dadeb158e4ddcc65ec33056a1707fc4a50"
+ },
+ "saturn-12-0": {
+  "actor": "maro",
+  "text": "Keep that lane open until the courier gets through.",
+  "fx": "",
+  "feel": "stern",
+  "take": "8de66494feb71373",
+  "performance": "[commanding] Keep that lane open until the courier gets through.",
+  "master": "b8f48e30035a85a65ba459d2aac1de62cd85f476548c5c5bf00542b8e1ac9a56",
+  "source": "ffec9008272a88ac73fc29c1616beea36fb56238ecfea31cb70d12a13c6cd0be"
+ },
+ "carrionCome-0-0": {
+  "actor": "juno",
+  "text": "Something’s coming through the smoke.",
+  "fx": "",
+  "feel": "shock",
+  "take": "91108a363af18079",
+  "performance": "[alarmed] Something's coming through the smoke.",
+  "master": "4f441127e82aa0eea1ed0a4ae7a25f4fce6a08c107f17a2fe1ebbe00b24bd1c3",
+  "source": "96ef67e4497aa21870915bbaafa4505a7b70185e4177778f23c919511f905324"
+ },
+ "carrionCome-0-1": {
+  "actor": "kaito",
+  "text": "It’s still coming! Our shells are bouncing off!",
+  "fx": "",
+  "feel": "shout",
+  "take": "e427332349bd2f17",
+  "performance": "[alarmed, shouting] It's still coming! Our shells are bouncing off!",
+  "master": "02afb56d3f6b3c367673efef8fafd9e152ce1442510fde6d734490e35dbf43ed",
+  "source": "cf114830574833dac82e199d54cb568f7ce894c51406746a8fd4c36cdc6d4319"
+ },
+ "carrionCome-3-0": {
+  "actor": "maro",
+  "text": "All ships, break formation! Give her a moving target!",
+  "fx": "",
+  "feel": "shout",
+  "take": "453bdfa84bc318bb",
+  "performance": "[shouts] All ships, break formation! Give her a moving target!",
+  "master": "4410d0dda71f90b889df30d44008da1b93a54d56e32e28f401b2b7110e1696af",
+  "source": "3911c956861720f115dc57c636100edddef5ef2253658443a6a6995b3f4a6598"
+ },
+ "rearguard-0-0": {
+  "actor": "juno",
+  "text": "I’ve got her! Little white ship, just under the rings!",
+  "fx": "",
+  "feel": "shout",
+  "take": "25835a6793f0153a",
+  "performance": "[shouts] I've got her! Little white ship, just under the rings!",
+  "master": "4398ba4484167f4c54cd32b7ba467012b2d95419f426845a594621a26e2700e9",
+  "source": "fb55091ebaba23ca23b9804580c0deb5af43295928c83c3b0c86111d5eb4be4e"
+ },
+ "rearguard-0-1": {
+  "actor": "kaito",
+  "text": "The courier’s breaking up! Juno, pull out!",
+  "fx": "",
+  "feel": "shout",
+  "take": "70c310a792d2e4f6",
+  "performance": "[shouts in panic] The courier's breaking up! Juno, pull out!",
+  "master": "18cf2b0766e0cedaf6ece2a5053506552f58e54182465024d91e16b8b8a34822",
+  "source": "a51851937ee1d15e5c66837ce6fe5ab1554d65a5936fc16942ac9d239ce91f8c"
+ },
+ "rearguard-1-0": {
+  "actor": "kaito",
+  "text": "The capsule opened a passage! That’s Mars!",
+  "fx": "",
+  "feel": "shock",
+  "take": "12b91e12cacff89b",
+  "performance": "[astonished] The capsule opened a passage! That's Mars!",
+  "master": "ee96657e20436223dd8caace851ce42d20457732db836c6220d08efcf0cf270e",
+  "source": "07382ecbbeaaea313a07c7a51eb45814ca0d2668092b8a941f00fd63cb1cb611"
+ },
+ "rearguard-1-1": {
+  "actor": "maro",
+  "text": "Penelope, fall back with us.",
+  "fx": "",
+  "feel": "stern",
+  "take": "411230d523f6790f",
+  "performance": "[urgent] Penelope, fall back with us.",
+  "master": "77ab6d6196ce5d9d8e384fd6ca2e27388268c323576f944f83112b77c6c59584",
+  "source": "d761241bf45318fc35b86036194552325be78f723565e42ec6e63d2409bbcf1c"
+ },
+ "rearguard-2-0": {
+  "actor": "elias",
+  "text": "We’ve lost both engines. I can buy you a minute.",
+  "fx": "",
+  "feel": "stern",
+  "take": "bdcd6c6da2672031",
+  "performance": "[strained] We've lost both engines. I can buy you a minute.",
+  "master": "41b80aec5c89bca3e33ac8a9c1157814989a10e06b41392be7431bff51cee1b5",
+  "source": "edfd2f5d2ed581c1ea9fd4a3a0b9ae5f8947abe89561c61b82670d1b47c15be4"
+ },
+ "rearguard-2-1": {
+  "actor": "maro",
+  "text": "Elias, I’m not leaving you.",
+  "fx": "",
+  "feel": "shock",
+  "take": "7c257be7f6343e5e",
+  "performance": "[desperate, voice breaks] Elias, I'm not leaving you.",
+  "master": "6fcb8b37790684a9bd08505ea9499d6f752f6e87e6ffe8858d046031180febcc",
+  "source": "d909f35aef7f3b09a87da7237d995f336c907e9358ace254499f367cb742053b"
+ },
+ "rearguard-3-0": {
+  "actor": "elias",
+  "text": "Fire the grapnels!",
+  "fx": "",
+  "feel": "shout",
+  "take": "b55af87aaf8d23c3",
+  "performance": "[shouts] Fire the grapnels!",
+  "master": "1a231ebaa5d00a2345eb31462d1d2edb58040a05d0d9f721303ed42b0866dd52",
+  "source": "706d28a45380d92ad4c034bf191bdbad53bfea5c4c4fe65a14a9289de9cbeda8"
+ },
+ "rearguard-4-0": {
+  "actor": "elias",
+  "text": "Mum, please. Get them home.",
+  "fx": "",
+  "feel": "sad",
+  "take": "836d7e66af318d83",
+  "performance": "[gently, pleading] Mum, please. Get them home.",
+  "master": "9d4b9503a1edbd3c4357d5f348e5c4a17a5cad469bed89d2c502cd410ddaf478",
+  "source": "ad75f8912d7171489def33efd9857b3700d4aafd232fdfb7bb5f94f467e18ac5"
+ },
+ "rearguard-5-0": {
+  "actor": "maro",
+  "text": "Helm. Full burn.",
+  "fx": "",
+  "feel": "sad",
+  "take": "a1f7f858d3cf48a4",
+  "performance": "[fighting back tears, commanding] Helm. Full burn.",
+  "master": "729275e856ab7fa53eb93f35c39a6b1bc94f7a9cf18f9a732a83eda6db1c7c8a",
+  "source": "c64fd740a6c107967d96ac5a238e116f4af30891a4da9aca1a429e806fc3b068"
+ },
+ "alone-0-0": {
+  "actor": "narrator",
+  "text": "Of the thirty-one ships at Saturn, only the Magpie cleared the rings.",
+  "fx": "",
+  "feel": "calm",
+  "take": "ea9719667132e235",
+  "performance": "[solemn] Of the thirty-one ships at Saturn, only the Magpie cleared the rings.",
+  "master": "bc847d415334f604c918321d7d27044eb96695e77a41f47d392f4b2edb1ea2ce",
+  "source": "8156e529c9eb50e0a7c680c2882df0164838b5c4a87687dcd7d3b268c9220e51"
+ },
+ "alone-3-0": {
+  "actor": "reyes",
+  "text": "Captain? We’ve got a pulse from the capsule. It survived the impact.",
+  "fx": "",
+  "feel": "shock",
+  "take": "53893d59fa6f8201",
+  "performance": "[alarmed] Captain? We've got a pulse from the capsule. It survived the impact.",
+  "master": "7f9ff25608d9fe84c8d29905ad8ea05c03dc1f7d13056093be9282246394eef9",
+  "source": "6fd04827c02c9edef8ca83b9e23d064e125025c8ce811f845077bc6b9dd18961"
+ },
+ "alone-3-1": {
+  "actor": "mira",
+  "text": "That gap’s closing. If we want to reach Mars, we go now.",
+  "fx": "",
+  "feel": "stern",
+  "take": "7610ea2b9a50ee6a",
+  "performance": "[urgent] That gap's closing. If we want to reach Mars, we go now.",
+  "master": "c285e058cb91d7620770e6dba113eb759ae4208424c79ad635af59a9448f6d2c",
+  "source": "41ac80c7d83c69865bc0ceef737def29670fc18dd4e0969513ceb0780d0326ae"
+ },
+ "alone-3-2": {
+  "actor": "maro",
+  "text": "Send those coordinates to Orihime. Full speed ahead.",
+  "fx": "",
+  "feel": "sad",
+  "take": "66c99431210eea8c",
+  "performance": "[commanding] Send those coordinates to Oh-ree-hee-meh. Full speed ahead.",
+  "master": "938e439de3af2e1d4682e095370b40023795bb6673bb358df740b7a3583b9cf9",
+  "source": "7b4ee8cb81e747203d247dbab6081e1278f29aa850800a44744f168662bd27a8"
+ },
+ "descent-0-0": {
+  "actor": "pip",
+  "text": "The signal is coming from a crater north of the old relay.",
+  "fx": "robot",
+  "feel": "calm",
+  "take": "a112fe76506c3250",
+  "performance": "[precise] The signal is coming from a crater north of the old relay.",
+  "master": "5a9f97e06202ab4d49596994eb32de7b828d5ebe50183b756a61d1847d976a81",
+  "source": "a607a878082fb7a268a317296aef7660dfc4d1302eaabbc6e78ceb059c11ddbf"
+ },
+ "descent-0-1": {
+  "actor": "kaito",
+  "text": "Regency troops on the rim. They’re digging it out.",
+  "fx": "",
+  "feel": "stern",
+  "take": "c242ab272f4e585e",
+  "performance": "[firmly] Regency troops on the rim. They're digging it out.",
+  "master": "0bc8ca95e3e27a59a1ed012ae01cd2a98f61ec7e6a7eb7fd46b7786725c4049a",
+  "source": "9ffec9479cc5b6e2d9ede4ad274465b7c6c1e9687639126fe90e2da712fb6f95"
+ },
+ "descent-0-2": {
+  "actor": "maro",
+  "text": "Take the Striders. Recover the artifact and get to the north ridge for pickup.",
+  "fx": "",
+  "feel": "stern",
+  "take": "720a6e411a72dd7f",
+  "performance": "[firmly] Take the Striders. Recover the artifact and get to the north ridge for pickup.",
+  "master": "acd413acbdbd3ff778972bcb4836cf12ff8d1fae160660d97b28854ba095b8fb",
+  "source": "220bbd0efc74134b72ec004e468341d90268ccfb29e8b1b35b0b00ceabcb0fc7"
+ },
+ "message-0-0": {
+  "actor": "reyes",
+  "text": "It’s answering the signal. Listen.",
+  "fx": "",
+  "feel": "calm",
+  "take": "ad410b9e94112953",
+  "performance": "[in awe] It's answering the signal. Listen.",
+  "master": "f79fb1ad2dc37cdf25eda935987a30b6cb87dd96a62892c186f8c57e6e3eba6c",
+  "source": "af73392226723f90730df8901c7314687ed926782a54560d0979f3f65d05ed99"
+ },
+ "message-1-0": {
+  "actor": "ilma",
+  "text": "To whoever found my Spindle. I am Ilma, of Lys.",
+  "fx": "hall",
+  "feel": "sad",
+  "take": "1c5126ac57258c7a",
+  "performance": "[tenderly] To whoever found my Spindle. I am Eel-ma, of Leese.",
+  "master": "07e915e231758e0e73a7750fdbcdd2a78c8ac12efe8af4092ea833203c0943a0",
+  "source": "27a21b999d191a9e73116bc40378395b57a2adfb2df4898a88c2df98a3539456"
+ },
+ "message-1-1": {
+  "actor": "ilma",
+  "text": "We built the Pall to shelter dying stars. The Regency stole it.",
+  "fx": "hall",
+  "feel": "sad",
+  "take": "b62099a96e080df2",
+  "performance": "[sadly] We built the Pall to shelter dying stars. The Regency stole it.",
+  "master": "30104237dd3136a77daf8d2546ae78bb79cc3f2ed229088cd77571158dd60950",
+  "source": "6226cdb2ea2edea869331c62cf508cc7f3a34d03fdd345d07ebe2cb4b7cb3390"
+ },
+ "message-2-0": {
+  "actor": "ilma",
+  "text": "I can free your sun. Bring the Spindle to me, before the last thread closes.",
+  "fx": "hall",
+  "feel": "sad",
+  "take": "e8e24426880d818a",
+  "performance": "[pleading] I can free your sun. Bring the Spindle to me, before the last thread closes.",
+  "master": "fb9168b55ebe2cb1dabf2a9f6caedd392a3f17a17cc029ae76c010f7dbdaac6b",
+  "source": "5d151e41fa46ad2e59022f7f06866bd9d501f5ba17657b2d7d2ffecf0394efc4"
+ },
+ "message-2-1": {
+  "actor": "kaito",
+  "text": "How far?",
+  "fx": "",
+  "feel": "shock",
+  "take": "3b72a9acc1f2c1ed",
+  "performance": "[in disbelief] How far?",
+  "master": "84550af789bddcc7aa62ebfad58dd621197249356f5b465417737978e44d92a4",
+  "source": "8ee1a09640315d82c12578d6df2a3009ebb0107d41930cfdd555c3681768f382"
+ },
+ "message-2-2": {
+  "actor": "pip",
+  "text": "Lys is in Andromeda. Two and a half million light years.",
+  "fx": "robot",
+  "feel": "calm",
+  "take": "609abcce18c011cf",
+  "performance": "[matter-of-fact] Leese is in Andromeda. Two and a half million light years.",
+  "master": "0217f0587f20ef1fb35878965c90b9b675af753003bc9a598d57f1ba3c478493",
+  "source": "56fbc01123842ce6c470f083b9bb909c594af913698ee30253144068021d4f83"
+ },
+ "message-3-0": {
+  "actor": "mira",
+  "text": "The Spindle fits the loom we built for Orihime. We can reach her.",
+  "fx": "",
+  "feel": "warm",
+  "take": "f10d40d58bf20b9d",
+  "performance": "[relieved] The Spindle fits the loom we built for Oh-ree-hee-meh. We can reach her.",
+  "master": "9a8e0ffc801d4a12006172785f9c98b12e03750f45a7d3fee9a7724a176b4d56",
+  "source": "193bfb3fd2538349e77f3a79c6a4397ca19a8418f1198ccfdc8737cec80ecebc"
+ },
+ "message-3-1": {
+  "actor": "maro",
+  "text": "Then set course for Orihime. We leave for Lys as soon as we’re aboard.",
+  "fx": "",
+  "feel": "stern",
+  "take": "237859e13437cab9",
+  "performance": "[resolute] Then set course for Oh-ree-hee-meh. We leave for Leese as soon as we're aboard.",
+  "master": "9965eb19a14832a5dc86540c2dc443422c97f1e525134a64eeea84487df22cde",
+  "source": "463bca27e99268834a2e2862b3d307d4d087a66b22c7f2c075c82924ea928768"
+ },
+ "r-saturnStart-0": {
+  "actor": "maro",
+  "text": "Magpie to all ships. Clear a path for the courier.",
+  "fx": "comms",
+  "feel": "stern",
+  "take": "8ea3ecc9b5811042",
+  "performance": "[commanding] Magpie to all ships. Clear a path for the courier.",
+  "master": "5c425374bbde92641ff209020507a608f85100c039da19cffc51f7b611920056",
+  "source": "d30c74d383709bb76cfe0ab443ba918bc581ee7781cc7985bb6f76cabb41b1e0"
+ },
+ "r-saturnStart-1": {
+  "actor": "kaito",
+  "text": "Lead the fighters. Put the shot where they’re going.",
+  "fx": "comms",
+  "feel": "stern",
+  "take": "81eb2137ac52f1fc",
+  "performance": "[firmly] Lead the fighters. Put the shot where they're going.",
+  "master": "228d3128ad6a2673991f5ed79a48b8bebcdfa9765801792ebb4636978aa0abec",
+  "source": "0497ef06c3eab29e455cdde3b4b6e5b37ff92d389be5278000ee562b33d2c955"
+ },
+ "r-saturnWave-0": {
+  "actor": "juno",
+  "text": "Bombers breaking through! Watch your starboard side!",
+  "fx": "comms",
+  "feel": "shout",
+  "take": "2efbf7afc423ed6e",
+  "performance": "[shouts] Bombers breaking through! Watch your starboard side!",
+  "master": "7d3efb3a13169a03332535510740452e3445c07c939d6b77ef2198170de33062",
+  "source": "cf91e3ea587e28fd6db3fbd310d3b323310216b0b1e12dd2d5a6d501bd3434a7"
+ },
+ "r-saturnThin-0": {
+  "actor": "kaito",
+  "text": "Destroyer in the lane. We need those guns silenced!",
+  "fx": "comms",
+  "feel": "stern",
+  "take": "c4949f61aeaa95d5",
+  "performance": "[firmly] Destroyer in the lane. We need those guns silenced!",
+  "master": "2ed07648ff18c1c4d2c03ac0a966872eff871ec405985dfa29865d35aa9a726a",
+  "source": "4b54d395115895c3e0b91e02ed04f2bd91b5dcedb341bff9375b5b34408369e6"
+ },
+ "r-saturnSiege-0": {
+  "actor": "mira",
+  "text": "Fifty seconds to intercept! Evade the beams. We can’t hurt that thing!",
+  "fx": "comms",
+  "feel": "shout",
+  "take": "da9177d7e9c21124",
+  "performance": "[shouts] Fifty seconds to intercept! Evade the beams. We can't hurt that thing!",
+  "master": "b4f760959ae82c004d27dd566d9da7c5cdf80d49d7b6e84abd579af8b92c3179",
+  "source": "90fe876be34dc0ff62ca2514cbbfed85cc31eb6a7008bc70fbea4cafd1eaa76b"
+ },
+ "r-saturnFall-0": {
+  "actor": "kaito",
+  "text": "Twenty-five seconds. Come on, where are you?",
+  "fx": "comms",
+  "feel": "shock",
+  "take": "2db0426c87b8de75",
+  "performance": "[calls out, tense] Twenty-five seconds. Come on, where are you?",
+  "master": "354ff4464d5b8c656b675578f82d15069474114c42e390262de1e55ab619a0a0",
+  "source": "2857f655f4c833254120ee6482e9d9b9926ecf73ff002c10373296e787056c80"
+ },
+ "r-saturnRun-0": {
+  "actor": "maro",
+  "text": "Hard to port! Lose them in the rings!",
+  "fx": "comms",
+  "feel": "shout",
+  "take": "c3f8a5fb7892514a",
+  "performance": "[shouts] Hard to port! Lose them in the rings!",
+  "master": "3c61b44b341ed5d52c6219afe3d3501a362797f00749b986654b66dd48b7c221",
+  "source": "e94e214b2238a7a8755ab14e9704347230580148d396838080ecf3cd41ecd1d8"
+ },
+ "r-saturnAim-0": {
+  "actor": "kaito",
+  "text": "Incoming! Change course!",
+  "fx": "comms",
+  "feel": "shout",
+  "take": "df88eef4d4911eb8",
+  "performance": "[shouts] Incoming! Change course!",
+  "master": "f7d45415c18522f37f3fe33190d6e9c2ce2331173d3df9b1a12197c10f83ed30",
+  "source": "ba55b9e40c89e81e1d4d379740226461555243ec09241f84b786167ce656c7db"
+ },
+ "r-saturnLast-0": {
+  "actor": "juno",
+  "text": "Two destroyers at the gap. I’ll take the fighters.",
+  "fx": "comms",
+  "feel": "stern",
+  "take": "3d202c6e7713c52d",
+  "performance": "[firmly] Two destroyers at the gap. I'll take the fighters.",
+  "master": "9950be62abeaa1119ce1d5911d5c6d9af78e132756c626d836eebe9e53fc49cd",
+  "source": "bb0541ef636cee37bbc3e17887e65f8d5d7ef48ec6813512de9c4a88c93bcb40"
+ },
+ "r-saturnOut-0": {
+  "actor": "maro",
+  "text": "Get me a fix on the capsule.",
+  "fx": "comms",
+  "feel": "sad",
+  "take": "28a645e3c64ea5c2",
+  "performance": "[firmly] Get me a fix on the capsule.",
+  "master": "7618d2fae9823153269887cb71dcf208e71d0c14ead5b7522b3654e25d19ea67",
+  "source": "ffc1f0922f0c150242a2439e0c668ce7f2198bdd39f6b9c95ad4f33949c1b0eb"
+ },
+ "r-marsStart-0": {
+  "actor": "reyes",
+  "text": "Straight through the relay. The crater’s on the far side.",
+  "fx": "comms",
+  "feel": "calm",
+  "take": "9cceb65d149fed34",
+  "performance": "[firmly] Straight through the relay. The crater's on the far side.",
+  "master": "aea938113769e22b3050243dc4f0fbef6a0de3ae488d59592ff81eaa993dfaf8",
+  "source": "974cc6e567e4e2c7876eb8b3b368dc12f178b7908f963d46e126e0f21113feb7"
+ },
+ "r-marsStart-1": {
+  "actor": "mira",
+  "text": "Your Strider weighs ten tonnes. Jump, and let gravity do the work.",
+  "fx": "comms",
+  "feel": "warm",
+  "take": "ec489dec30a3f1f9",
+  "performance": "[wryly] Your Strider weighs ten tonnes. Jump, and let gravity do the work.",
+  "master": "53d677a2344b58d7d3e77e4c7b6ca09d6fde4244351d092efface9a4557ec2ac",
+  "source": "3a771722301ecbfb959ce9a8c9391097344f6501e51f7efc4e476c9353154394"
+ },
+ "r-marsShield-0": {
+  "actor": "kaito",
+  "text": "Flank the shields. Hit them from behind.",
+  "fx": "comms",
+  "feel": "stern",
+  "take": "ad168022403dc2e6",
+  "performance": "[firmly] Flank the shields. Hit them from behind.",
+  "master": "51f98ffd5a9500d0babc9918e322f0b5e8439a81ba6546bf4f471652268db9e7",
+  "source": "d8829ce66eef9b1939b93f4d76e0f10318b00cc6d525e4d2df87f91a96019400"
+ },
+ "r-marsBox-0": {
+  "actor": "pip",
+  "text": "I hear music behind that wall. Is that normal on Mars?",
+  "fx": "robot",
+  "feel": "calm",
+  "take": "74b751fe3bb8b567",
+  "performance": "[deadpan] I hear music behind that wall. Is that normal on Mars?",
+  "master": "b2c5bfa8abbf1c906b070d2f41d11a65f689f1c2ab3bbbd2ea90c52670f567e9",
+  "source": "82e36a34eb9cc113c3117ce9b71917102810bdbf88f6799e69671a6731e3e31a"
+ },
+ "r-marsDig-0": {
+  "actor": "reyes",
+  "text": "There, in the crater. Hold position while I free the capsule.",
+  "fx": "comms",
+  "feel": "stern",
+  "take": "a0f90a578a283713",
+  "performance": "[firmly] There, in the crater. Hold position while I free the capsule.",
+  "master": "d839f9ce56bdb34b30f24e6787af9652f4657195abd18ee9d339f420f426411f",
+  "source": "8964e43c6d508300dcdd72b2f6d15ffd9644a45a282bbda7c86f242f1f184106"
+ },
+ "r-marsDone-0": {
+  "actor": "juno",
+  "text": "Cargo secure. North ridge, everyone! I’m bringing the shuttle down.",
+  "fx": "comms",
+  "feel": "shout",
+  "take": "fcc6ec9c5a00ef28",
+  "performance": "[urgent] Cargo secure. North ridge, everyone! I'm bringing the shuttle down.",
+  "master": "db838c69d5e71c7b0126af0e7e5fd06cb273a6aa2aa2798c9449d583dd9c7f7a",
+  "source": "62bbe6db4a8aa3faa1a32356ce8f5432d298ccde871acdea4d12fd4aa17652c3"
+ },
+ "saturn-dawn-0": {
+  "actor": "narrator",
+  "text": "I was waiting for the first ferry. The sun came up, and one by one the streetlights went out.",
+  "fx": "",
+  "feel": "calm",
+  "take": "67ddff536bb860f2",
+  "performance": "[warmly, remembering] I was waiting for the first ferry. The sun came up, and one by one the streetlights went out.",
+  "master": "3609f1b01e99f6cbef8cc71e063356eddc5b997ba58a26d4ad08f50eacc496da",
+  "source": "13327911cb7d7bb4c8cf46c69364bc5b5c09919701bae7f6dcc9ed276f699b92"
+ },
+ "saturn-watch-0": {
+  "actor": "narrator",
+  "text": "Out on Mercury, the night watch logged seven new stars. All in a row.",
+  "fx": "",
+  "feel": "calm",
+  "take": "681983143ff90ef2",
+  "performance": "[reflective] Out on Mercury, the night watch logged seven new stars. All in a row.",
+  "master": "f7f7cedf7bceb990bc18346e8a1c7eec829c5ed583983c1d8097ad350833a585",
+  "source": "fa6c1659325d62f4128067b2f1abadde237ebfa0b63fc673671e82d321ccb52e"
+ },
+ "saturn-arrival-0": {
+  "actor": "narrator",
+  "text": "Seven warships, heading straight for the Sun.",
+  "fx": "",
+  "feel": "calm",
+  "take": "2c61f96d78ce9f2f",
+  "performance": "[uneasy] Seven warships, heading straight for the Sun.",
+  "master": "338f7c13b035217ba3c3bf2916ae828582c19d95cb855f204aabea283c7359df",
+  "source": "72388b24675ff25c3112b6784b0de0affcf3e556b420b8f8afbc1a6ec83d8ecb"
+ },
+ "saturn-hail-0": {
+  "actor": "narrator",
+  "text": "The Regency gave us their name, and a single instruction. Keep clear of the sun.",
+  "fx": "",
+  "feel": "calm",
+  "take": "3e2ebb58684953f0",
+  "performance": "[ominous] The Regency gave us their name, and a single instruction. Keep clear of the sun.",
+  "master": "b741920e13c07b78e16cd124f4347662bf17805aac72892403928c1e78641a09",
+  "source": "cbffa9c6d4cd82f493d2af1bb863dd8d006141cb1e7e001a42abb8e0498eef90"
+ },
+ "saturn-patrol-0": {
+  "actor": "maro",
+  "text": "Magpie to patrol. See those cables? They’re towing something.",
+  "fx": "",
+  "feel": "stern",
+  "take": "8d1023e805cc7c64",
+  "performance": "[urgent] Magpie to patrol. See those cables? They're towing something.",
+  "master": "53fa7ab39147d6869335d1abe8b5810f210f971829ce3032b7314aad292280b9",
+  "source": "9e0fa1bf0959de58c496dc58a407c42a8c7fa89221af490ebb92c9897dae9143"
+ },
+ "saturn-patrol-1": {
+  "actor": "maro",
+  "text": "Cut them loose!",
+  "fx": "",
+  "feel": "shout",
+  "take": "4578a6f59eaf07d5",
+  "performance": "[shouts] Cut them loose!",
+  "master": "782646ff2c64ee2d06cc46994c7546428a2da5d5349572864ac0edf040b5506c",
+  "source": "f4ce92c2c3ba015cb5e4b6c662a5504042285076ac9b9795feaf24efbfae53ba"
+ },
+ "saturn-loss-0": {
+  "actor": "narrator",
+  "text": "Our patrol held them for eleven minutes.",
+  "fx": "",
+  "feel": "calm",
+  "take": "726f08e20a129ed1",
+  "performance": "[grave] Our patrol held them for eleven minutes.",
+  "master": "3c7a9ee1241663046c2b4759f68c0f0db793d8f3a49dcfabe8f18d238d41c46c",
+  "source": "02ace193db5eb11690e61344a959deb07ffc2dd0503bcf80eaad9ff4e68be2c9"
+ },
+ "saturn-loom-0": {
+  "actor": "narrator",
+  "text": "Behind the warships came the looms. Each one paid out a ribbon a thousand miles wide.",
+  "fx": "",
+  "feel": "calm",
+  "take": "1175b6debec32d54",
+  "performance": "[awed] Behind the warships came the looms. Each one paid out a ribbon a thousand miles wide.",
+  "master": "02d5faa6afeb563343fda270679ace12fcfd3de1a1f3c22bd18f2c47c5ea7f4f",
+  "source": "4dd76c3c12e75c2f7569177ed748abb8bc122fa4fbda0cc86b8d1e88d5703516"
+ },
+ "saturn-weft-0": {
+  "actor": "narrator",
+  "text": "One fleet flew over the Sun’s poles. The other circled its equator.",
+  "fx": "",
+  "feel": "calm",
+  "take": "3720b0d6a1459c9c",
+  "performance": "[measured] One fleet flew over the Sun's poles. The other circled its equator.",
+  "master": "4602779ca2a9e27c16a6dc4b6d7fc5c890ae6d0ff941fbbdc53c54700ffaa244",
+  "source": "8d808dad0eddd6d742d916a55de10af973541b0210676a1423502ab772e356f8"
+ },
+ "saturn-shadow-0": {
+  "actor": "narrator",
+  "text": "We had eight minutes of sunlight left.",
+  "fx": "",
+  "feel": "calm",
+  "take": "50e0ae8532fe49ab",
+  "performance": "[somber] We had eight minutes of sunlight left.",
+  "master": "4c5bedaf4c72942acde956648ef1d38440336b43c804a4c3477545af66873af4",
+  "source": "d10d0e6b48805e2fdd3a547af20fdf6da15d04325dacf93ec2c467b7f1f59a98"
+ },
+ "saturn-noon-0": {
+  "actor": "narrator",
+  "text": "At ten past noon, the streetlights came back on.",
+  "fx": "",
+  "feel": "calm",
+  "take": "3ec7adf49d2f64cb",
+  "performance": "[reflective] At ten past noon, the streetlights came back on.",
+  "master": "89819fa83d996222f5c82158f6e5c3289225c8cf8eb7a088b9b919d20ec0fe51",
+  "source": "ea8e67a13e3448b25e2e08df66bc8ea4fefb0b30ec8dde5159a1060edb83d6b3"
+ },
+ "saturn-cold-0": {
+  "actor": "narrator",
+  "text": "That week, the orchards froze. By September, the last ships were trapped in port.",
+  "fx": "",
+  "feel": "calm",
+  "take": "a70f1ce2dcda9020",
+  "performance": "[somber] That week, the orchards froze. By September, the last ships were trapped in port.",
+  "master": "c098df22610b11e92ffe25b908cba9225951ddbdc75221b7f148378cef48b670",
+  "source": "d75e9de15758722323b6c3919f783d5e9811f3440d5f8b9a177c25f91605d129"
+ },
+ "saturn-shelter-0": {
+  "actor": "narrator",
+  "text": "We built cities underground, where the rock was still warm.",
+  "fx": "",
+  "feel": "calm",
+  "take": "c0c5aa06425fca78",
+  "performance": "[sadly] We built cities underground, where the rock was still warm.",
+  "master": "6c142e9e7a1eacceb4f6ae818f0d40cb00e1376bd16dbe063e377cce354a0c5b",
+  "source": "2a49fd2171da7c41663d6f5ece11389ab252abdd9465c1ec2388b2db48433bdd"
+ },
+ "saturn-signal-0": {
+  "actor": "narrator",
+  "text": "After three years of silence, someone answered.",
+  "fx": "",
+  "feel": "calm",
+  "take": "57a01702afbcc111",
+  "performance": "[hopeful, steady] After three years of silence, someone answered.",
+  "master": "a5b25a5237f716e2610d652205ae7a1c288b142ebaebc5406b28e8e26b00ee2b",
+  "source": "c8d29d78ef3a64774c9ab0186bd3f386797ecaeb8358e0d23b0065d1563713dd"
+ },
+ "saturn-left-0": {
+  "actor": "elias",
+  "text": "Look to port. Just coming up alongside you now.",
+  "fx": "",
+  "feel": "warm",
+  "take": "3bd6cfaf42d49a2a",
+  "performance": "[reassuring] Look to port. Just coming up alongside you now.",
+  "master": "84151a7d02c3c7b66e75c4a03cb76a108706a65f5110fa19d10afff235adbc5e",
+  "source": "b6056e5948c274ecaf1a823a3a7ba1fd3149fde2d1d16fadb62fe8b772b3f80e"
+ },
+ "marsContact-1-0": {
+  "actor": "mira",
+  "text": "Two by the capsule! Draw them apart!",
+  "fx": "comms",
+  "feel": "shout",
+  "take": "28852332222821b7",
+  "performance": "[shouts] Two by the capsule! Draw them apart!",
+  "master": "1fd706ce2d22f426e7d56cdd4aed9a0a3cc31c9e5fa796c989cb2a0dd1ba62aa",
+  "source": "ab934d0a4b426c1ac99dfaf5e42b464b908a078d82077fc6fc565a8752b524d2"
+ },
+ "saturn-harvest-0": {
+  "actor": "narrator",
+  "text": "Earth had four hundred and twelve days of food left.",
+  "fx": "",
+  "feel": "calm",
+  "take": "175b5f219f6515d0",
+  "performance": "[grave, measured] Earth had four hundred and twelve days of food left.",
+  "master": "453acfceb6c681785e1a0a648aeb1c78b795ee272fa95b3b4825da7af4387564",
+  "source": "77b7f8c33ca8e933edc0fb42867d3a09ed6cd6b17c944a45acdd83631d840c19"
+ },
+ "homecoming-0-0": {
+  "actor": "juno",
+  "text": "Drydock, this is Blue One. We have the spindle. Clear us to land.",
+  "fx": "",
+  "feel": "stern",
+  "take": "72485994b6fb0517",
+  "performance": "[brisk radio call] Drydock, this is Blue One. We have the spindle. Clear us to land.",
+  "master": "77dc334889390a0f94e3ac9ab61967da29c49a71023b067f2334b7aff6cec639",
+  "source": "53bf9776f0d62fe16602e2f4f5b18ec1f18f873d0cd802eca43b125b2dbb65db"
+ },
+ "homecoming-1-0": {
+  "actor": "adeyemi",
+  "text": "Captain, in four hundred and twelve days, we issue the last rations on Earth.",
+  "fx": "radio",
+  "feel": "stern",
+  "take": "8e92ed6450098321",
+  "performance": "[solemn, authoritative] Captain, in four hundred and twelve days, we issue the last rations on Earth.",
+  "master": "f52dece7fe7fc20294a044b7994cbf50b5771d82c4da9b41bb2bbe931f180553",
+  "source": "e4fd95f8136cbcbcebde29d69ef52428dd1b166ef42d879ebdf25c48ee7f6e95"
+ },
+ "homecoming-1-1": {
+  "actor": "maro",
+  "text": "Then we sail tonight, Director.",
+  "fx": "",
+  "feel": "stern",
+  "take": "cdb88c1224098b29",
+  "performance": "[decisive] Then we sail tonight, Director.",
+  "master": "2b86ea96fe1fee3b165dfe798b7c3cdcb999f7769770614fdc7d6de0b5926c02",
+  "source": "48b6e5c80f473d077a51a99c7b00b0eeb4bd7c178fc42c3403f39aa6f8a1e445"
+ },
+ "homecoming-2-0": {
+  "actor": "mira",
+  "text": "This is the Loom. It can open a fold, but it collapses in under a second.",
+  "fx": "",
+  "feel": "stern",
+  "take": "b0f0ac45ce9a4b94",
+  "performance": "[matter-of-fact] This is the Loom. It can open a fold, but it collapses in under a second.",
+  "master": "44c44f38c0ee28d7440e1d5db310ab5e0627b82ae74503aaea5398ce288db50c",
+  "source": "59b5103b741137e29ecde35a54184da66110cadb6280194a44d3d2d6f78e422d"
+ },
+ "homecoming-2-1": {
+  "actor": "maro",
+  "text": "What does the Spindle do?",
+  "fx": "",
+  "feel": "stern",
+  "take": "743fdac5bccc638a",
+  "performance": "[curious] What does the Spindle do?",
+  "master": "f0d9ae9b7deb81344e8fd12b387520c1d93d69ee93dbdfada808115479410b06",
+  "source": "035894a0207b856390d0be964bf4379ced6858109700526446655435cd98ff44"
+ },
+ "homecoming-2-2": {
+  "actor": "mira",
+  "text": "It holds the fold open long enough to fly a battleship through.",
+  "fx": "",
+  "feel": "calm",
+  "take": "5d54b8d0889a8e41",
+  "performance": "[confident] It holds the fold open long enough to fly a battleship through.",
+  "master": "4d7dd677ea0cd90b65b33c1b007db7989a136541d8feaa745a20500d9d13382c",
+  "source": "90db1461f55a712d6cce597970dff5df531f97c36876fcf6f0cba1e8d93e05c1"
+ },
+ "homecoming-3-0": {
+  "actor": "narrator",
+  "text": "Beneath twelve metres of ice lay Earth’s last battleship.",
+  "fx": "",
+  "feel": "calm",
+  "take": "92e5d1b42c3dfb87",
+  "performance": "[with awe] Beneath twelve metres of ice lay Earth's last battleship.",
+  "master": "73625c3717d0cf1be43a93e0fd44f15898a013baf80d9f33d7e98b835a57d5e0",
+  "source": "d58646485fa80984b0bf664df295f96da4d3d1c3d2a084e2e5fd071873a0dc89"
+ },
+ "homecoming-3-1": {
+  "actor": "narrator",
+  "text": "We named her for the weaver star. Orihime.",
+  "fx": "",
+  "feel": "calm",
+  "take": "3e1ef079e17c1363",
+  "performance": "[proudly, measured] We named her for the weaver star. Oh-ree-hee-meh.",
+  "master": "95ca670f1f74d53a8b89527841346d4e5a3af72f5adb452422a1f443e7de1b98",
+  "source": "2d9ee5e3706b32b05b100f3b5e5fd7b13a51570776c14356d45cc84270efb712"
+ },
+ "homecoming-4-0": {
+  "actor": "kaito",
+  "text": "They followed us from Mars! Troopships coming down on the dock!",
+  "fx": "",
+  "feel": "shout",
+  "take": "78c44208f17da98b",
+  "performance": "[shouts] They followed us from Mars! Troopships coming down on the dock!",
+  "master": "41fd014d6d937149bcf94ae58d8085a3e78bde8b8777d8a11d5b3260985b6ebc",
+  "source": "bb7204ea5885229d9fce3cee6b18de158cdc5f68551b29112e27a2482c0df2e3"
+ },
+ "homecoming-4-1": {
+  "actor": "maro",
+  "text": "Get that spindle aboard Orihime. I’ll hold the dock until you’re through.",
+  "fx": "",
+  "feel": "stern",
+  "take": "ac0830e209ca7d60",
+  "performance": "[firmly] Get that spindle aboard Oh-ree-hee-meh. I'll hold the dock until you're through.",
+  "master": "65fa43f267ecaa28352ac887ffe5091897533c38cd4424723e34cfb4805ea5ad",
+  "source": "6fb00773492d44d9569a1611bf284c232a7e0f36b73ff5cc6dc4ada4722ed2ab"
+ },
+ "launch-0-0": {
+  "actor": "mira",
+  "text": "Reactor is lit. She is grumbling, but she is lit.",
+  "fx": "",
+  "feel": "warm",
+  "take": "437d06a1d348bff7",
+  "performance": "[wryly] Reactor is lit. She is grumbling, but she is lit.",
+  "master": "7f497b2472a73343994d53caf3bc1c4f531918e40ff18010e346b27dbe3ae321",
+  "source": "7c9a74f440eb2b1a5af53b0c1b74b06ec04cae5f5c73029f8861a559e92210b0"
+ },
+ "launch-0-1": {
+  "actor": "kaito",
+  "text": "More of them overhead, Captain. A whole wing.",
+  "fx": "",
+  "feel": "shock",
+  "take": "72dd586d04a6917f",
+  "performance": "[alarmed] More of them overhead, Captain. A whole wing.",
+  "master": "5620a7e832a8b5c807531a368efc9f2dd3b919d76747d1649a98f533e35761e1",
+  "source": "8e8b33dfcaaf7ad54d0ae05f9abca91721bbf707f94cb8d5aaa20420ce712073"
+ },
+ "launch-0-2": {
+  "actor": "maro",
+  "text": "Then they are in time to wave us off. All hands, stations.",
+  "fx": "",
+  "feel": "stern",
+  "take": "7a0dfbeae04b9f92",
+  "performance": "[commanding] Then they are in time to wave us off. All hands, stations.",
+  "master": "36ab5ff21e2c90a2f0ab8db2d4161e09e218e0c454f26408299340eabf5f0d76",
+  "source": "e9b543d5ff5f2e493482e2af126ddca64c2a00c70607b9f72749d6286dc41079"
+ },
+ "launch-1-0": {
+  "actor": "maro",
+  "text": "Engineer. Break the ice.",
+  "fx": "",
+  "feel": "stern",
+  "take": "68fce180b32ab609",
+  "performance": "[commanding] Engineer. Break the ice.",
+  "master": "6469a4c22e4188fc01749eb315fec365b446691f137c1b32ec311db26bd04c7e",
+  "source": "35c1eb093608b7fbbcde1e106202212ce01bea838302c8bf211dac07dda3f73c"
+ },
+ "launch-3-0": {
+  "actor": "juno",
+  "text": "Look at her. Look at her go!",
+  "fx": "",
+  "feel": "warm",
+  "take": "6501a01b0f147a7a",
+  "performance": "[excited] Look at her. Look at her go!",
+  "master": "8b5cc080274b76361947d075925a8f94c684610abca959054607ae0e317d9753",
+  "source": "be76409e91ab7c2c7f3ead1a60b17d69bf341139ede651715dfe2cf44def44bf"
+ },
+ "launch-4-0": {
+  "actor": "adeyemi",
+  "text": "Orihime, this is Earth. Everyone who can stand is standing. Come back to us.",
+  "fx": "radio",
+  "feel": "sad",
+  "take": "171486d673e64c95",
+  "performance": "[proud, emotional] Oh-ree-hee-meh, this is Earth. Everyone who can stand is standing. Come back to us.",
+  "master": "63d0a6f47a45d4ed64e8b230a2cf0fb2fbe27ce56e5bbbb69e6c16cfc4fc5022",
+  "source": "2ff35b9dcae4fe77a8f230e92d1d2d02d880a6fa6497be625b8bee3f458c3665"
+ },
+ "launch-4-1": {
+  "actor": "maro",
+  "text": "Keep a lamp in the window, Director.",
+  "fx": "",
+  "feel": "warm",
+  "take": "b9cd18f0fd97c561",
+  "performance": "[gently] Keep a lamp in the window, Director.",
+  "master": "998e317076cf8d0f3af047cb06089f4b9383020613c1316493ed4f64ecfc6b5f",
+  "source": "24d8805617f38ea2d1e2cf4ab568a30547af45f9d7901af032b1ebde8a0d900b"
+ },
+ "crossing-1-0": {
+  "actor": "adeyemi",
+  "text": "Captain. Three hundred and one days. The lamp is still in the window.",
+  "fx": "radio",
+  "feel": "warm",
+  "take": "591ef6915cbfce5c",
+  "performance": "[warm, resolute] Captain. Three hundred and one days. The lamp is still in the window.",
+  "master": "443a16af52ab2f18657f7eeed4c6ce0ef31ee692b093147d961b4c89e6a7919c",
+  "source": "ab76415d8f8b15084349f3dc9ee8248e790acbcb730f91210bdf17d1558704cd"
+ },
+ "r-harborGun-0": {
+  "actor": "kaito",
+  "text": "Rifles on the ridge. Keep moving, or put something solid between you.",
+  "fx": "comms",
+  "feel": "stern",
+  "take": "23268d799cb378b6",
+  "performance": "[firmly] Rifles on the ridge. Keep moving, or put something solid between you.",
+  "master": "7b94866ac1e519e8804bd2c997f50455bf96d2352c262262e4ef7edafeb72392",
+  "source": "1fba0bcd15235e79063def1d1d6fc70f189b7f323793327896bdeb47db29d63b"
+ },
+ "reefIn-0-0": {
+  "actor": "mira",
+  "text": "We’re out. Forty light-years short.",
+  "fx": "",
+  "feel": "shock",
+  "take": "f3af4eeef5118920",
+  "performance": "[breathless, reporting] We're out. Forty light-years short.",
+  "master": "9bd936735aedb21d3e58307e28387e585654a35aa7da63f042b8388a352a70b9",
+  "source": "7b441b2c94cb94f135141079c6d52f6363eb8d07dda28a59bcd6365b5a1911df"
+ },
+ "reefIn-0-1": {
+  "actor": "maro",
+  "text": "Can we jump again?",
+  "fx": "",
+  "feel": "stern",
+  "take": "0fd6af11bfe46b33",
+  "performance": "[urgent, direct] Can we jump again?",
+  "master": "779f50795e5032b989fe6fdc53ec9c14d918ef03bb13e70dc172b9c51465bcd9",
+  "source": "7415e5011a34f73da54083041932b5f304aa957eb6251deab80baa345f7585a8"
+ },
+ "reefIn-0-2": {
+  "actor": "mira",
+  "text": "Number Three’s on fire, Captain! Give me a minute.",
+  "fx": "",
+  "feel": "shout",
+  "take": "cb1768e0820f9d51",
+  "performance": "[calls back, exasperated] Number Three's on fire, Captain! Give me a minute.",
+  "master": "7d44687dd0c53617cd0f3fdf0569eb28cf4a166c9c82c0cb7be1da2256e48055",
+  "source": "5e2ed8e0ec1c699612743b978621143a55c59763371a160befd1abade689fa74"
+ },
+ "reefIn-1-0": {
+  "actor": "juno",
+  "text": "Captain, I’m picking up a distress call. It’s on the old relief band.",
+  "fx": "",
+  "feel": "stern",
+  "take": "6a2aa33b4f9b6f4d",
+  "performance": "[surprised, alert] Captain, I'm picking up a distress call. It's on the old relief band.",
+  "master": "523dc78b21759f86eecd7126f2c599069620657e602d09053535f649643ff1ec",
+  "source": "dae2c36b184e422007afae5d7a909b1ca8c578759427d760daf9b3e7323ba0f4"
+ },
+ "reefIn-1-1": {
+  "actor": "maro",
+  "text": "Put it on the speakers.",
+  "fx": "",
+  "feel": "stern",
+  "take": "6fdb788031f010cd",
+  "performance": "[brisk] Put it on the speakers.",
+  "master": "1d864a334cc976fcb8fad9f18c183c574e81f4c24ed8e1fc02690ac033ca84e4",
+  "source": "aac566be87ef9d53dd9327a6883ccc2dda02b284e5d2f0d36cb71dea7dc7ef9f"
+ },
+ "reefIn-1-2": {
+  "actor": "juno",
+  "text": "Hang on, I’m getting a second one. They’re coming in together.",
+  "fx": "",
+  "feel": "shock",
+  "take": "a24cb505b05ce473",
+  "performance": "[alarmed, quickening] Hang on, I'm getting a second one. They're coming in together.",
+  "master": "b60621ac60539c8bda0f9e6daf6c5b999aa51598a7dcf813812c0682a865c696",
+  "source": "ebc70bd60040b527fcd005d5f71ea2390f91891c39bbf7856d8e6658c7da2154"
+ },
+ "reefIn-1-3": {
+  "actor": "maro",
+  "text": "Show me what’s ahead.",
+  "fx": "",
+  "feel": "stern",
+  "take": "c4f2defe561a01f9",
+  "performance": "[commanding] Show me what's ahead.",
+  "master": "6db437a832c0dd16c6f8e7677ca49d3bd9f6fdcff7d13bb17e8eb790634d401e",
+  "source": "ef9be5d9aa9944f7a89fb8d569fa8d246324ab94d19eb5c542a034f93762b7e2"
+ },
+ "reefIn-1-4": {
+  "actor": "kaito",
+  "text": "Oh, God. They’re ships. That whole field is ships.",
+  "fx": "",
+  "feel": "shock",
+  "take": "228292a2bcd66b1f",
+  "performance": "[horrified, full voice] Oh, God. They're ships. That whole field is ships.",
+  "master": "c13e6858b288d2db7fbc458041e9002caec823a6f7f8b439e4f4c0a07af02370",
+  "source": "a0fe0e1fd6e5b018db45bd949932e24e0e8866f2daecb2ab4e1e723087093dd1"
+ },
+ "reefIn-1-5": {
+  "actor": "kaito",
+  "text": "Look where they took the hit. Right through the engines. Every single one.",
+  "fx": "",
+  "feel": "stern",
+  "take": "562096eb3456ceed",
+  "performance": "[realizing, tense] Look where they took the hit. Right through the engines. Every single one.",
+  "master": "998f6f2f392d1e700a58c3fa2792a2501eaa241df675b33a0620f70c9a6ee64b",
+  "source": "d4665e904f250d717eb636ff84bb8ab751b4a54c3c22fbb5ce98cac533f5a818"
+ },
+ "reefIn-1-6": {
+  "actor": "maro",
+  "text": "Juno, where’s that last signal coming from?",
+  "fx": "",
+  "feel": "stern",
+  "take": "39c32247b393864e",
+  "performance": "[tense, demanding] Juno, where's that last signal coming from?",
+  "master": "80577539054c7b4adfdcf50dda1bb95096d0e4a0f7bd7a516dea4e8e0b550fa4",
+  "source": "9f4d963d16af572eec5031c12fa166da9122d2a11c44a643da8e5e2144a9cf41"
+ },
+ "reefIn-1-7": {
+  "actor": "juno",
+  "text": "Two hundred yards dead astern, and closing!",
+  "fx": "",
+  "feel": "shout",
+  "take": "85da1646aee44449",
+  "performance": "[urgent shout] Two hundred yards dead astern, and closing!",
+  "master": "405162042ba0adaa7e2a86ed64b3aaba0a0be137845656cd26c3f7a00ef99f63",
+  "source": "6d327b662db65024c3dbf411c1b64dd9e9a99b3d890ffafed089de6c50a99654"
+ },
+ "reefIn-1-8": {
+  "actor": "maro",
+  "text": "Kill the transmitter!",
+  "fx": "",
+  "feel": "shout",
+  "take": "ffa3183c36aa3971",
+  "performance": "[commanding shout] Kill the transmitter!",
+  "master": "581ee70e678c609e7d578685a2e363bd93fa76bf902da9d46270da9a90237a4a",
+  "source": "3736aac0353e39f71c9158dfa0745e57bb23e500938fdfbd0089b5f1fa807c82"
+ },
+ "reefIn-1-9": {
+  "actor": "juno",
+  "text": "We’re receiving only, Captain!",
+  "fx": "",
+  "feel": "shout",
+  "take": "2bfcb92ee5bf99f4",
+  "performance": "[frantic] We're receiving only, Captain!",
+  "master": "c313d4d366021e0bd75bbd7b94716a2d31b2247f1d594dd475501d4286518160",
+  "source": "9814d12aa35dcb9d73be3f56f0d42b8d5d57b257110872d903956d4cf4938680"
+ },
+ "reefIn-1-10": {
+  "actor": "kaito",
+  "text": "Captain, it’s answering them!",
+  "fx": "",
+  "feel": "shout",
+  "take": "e4ee2c24f89a54fc",
+  "performance": "[alarmed] Captain, it's answering them!",
+  "master": "8cdd04b4d7098fa6b63dd1b757ebbae517d768203e74dc16a2ef7d09ad1c6ef7",
+  "source": "10a1b109dbd9b1cab2e166b9747c9dab7b456501c6358e8a3b2ea708618a4ab7"
+ },
+ "reefIn-1-11": {
+  "actor": "maro",
+  "text": "Hard to port!",
+  "fx": "",
+  "feel": "shout",
+  "take": "7a3633469d75d6ba",
+  "performance": "[shouts sharply] Hard to port!",
+  "master": "97918d8ab4d30042e884dd663ba0a1125cd3cfbeebf0698ea2886a109989749b",
+  "source": "f520305605cfa77d351dcf61d8cd3e87f549caba70caa75d411afcfbb9c64f94"
+ },
+ "dawn-1-0": {
+  "actor": "maro",
+  "text": "Where’s it going to hit?",
+  "fx": "",
+  "feel": "stern",
+  "take": "b0979aa0410620d5",
+  "performance": "[urgent] Where's it going to hit?",
+  "master": "d0ab7a04f14090579e822dc269ef88250ade8f52e0f0da8eabd0c3b35bc5acba",
+  "source": "28ba72f7befb373a6ff0540aece4b3df78cc91a8c7a840cedb9477a95455c54f"
+ },
+ "dawn-1-2": {
+  "actor": "maro",
+  "text": "Mira, can the Dawn Cannon stop it?",
+  "fx": "",
+  "feel": "stern",
+  "take": "fe73df5c00af3adb",
+  "performance": "[pressing] Mira, can the Dawn Cannon stop it?",
+  "master": "cf6da0f8d72bcd73ea49179a87f6198103ec76652e079f23c40a7c138880e8f0",
+  "source": "4d58d4c9e8966635a79b6b46219f4db55f253107ebdfe45b758ab25beebe7a21"
+ },
+ "dawn-1-4": {
+  "actor": "maro",
+  "text": "How much would you need?",
+  "fx": "",
+  "feel": "stern",
+  "take": "5e26ad1345b5e087",
+  "performance": "[insistent] How much would you need?",
+  "master": "41ed498cb4721996501431085bfb46b6655bf167632c202efd3c598a9955d496",
+  "source": "0cf877bfc5b74cc727d215b53dc3f4ef7e0f0c69c1f8f4aa8251282d2303a616"
+ },
+ "dawn-1-6": {
+  "actor": "maro",
+  "text": "Will she hold?",
+  "fx": "",
+  "feel": "stern",
+  "take": "67dfb62eef963e59",
+  "performance": "[asks sharply] Will she hold?",
+  "master": "f261f3be3ad5fc3cf1582eb67f1d936d373bbd8e9c6df136978b0a7b3b12a7c6",
+  "source": "03ba94d4eb2ea664359fdfa79fa1e93af33ef195cc6fd6452e5cecb64722ca8c"
+ },
+ "dawn-1-8": {
+  "actor": "maro",
+  "text": "Then give me three.",
+  "fx": "",
+  "feel": "calm",
+  "take": "f6de5432a8926fbc",
+  "performance": "[decisive] Then give me three.",
+  "master": "0e604493b074e97ee95575b6aab582352f4fa34ae988159b011c883fd3af2f68",
+  "source": "bf991edaefed65cc205310a211de728d9dad15a92750620427988deaddcca855"
+ },
+ "dawn-2-0": {
+  "actor": "maro",
+  "text": "Fire!",
+  "fx": "",
+  "feel": "stern",
+  "take": "b350594cf0113abb",
+  "performance": "[sharp battle cry] Fire!",
+  "master": "f9a8e0cde4a072ec2475fd8bb32337cc3b4650048b656f7ac53c58152a851a23",
+  "source": "8ec821044958472016489f60a3bc6504243dfdc98970f1440a5ea88ac8e6359f"
+ },
+ "dawn-4-0": {
+  "actor": "maro",
+  "text": "Juno, talk to me.",
+  "fx": "",
+  "feel": "calm",
+  "take": "1d4c56a113c37b47",
+  "performance": "[concerned] Juno, talk to me.",
+  "master": "6fd188a3102c8f4f7e7bfa377af30b445fa500189b5bb742a8d79eb4f8f87452",
+  "source": "3245ff567af49e575661905a0a993de58262a18f7033fd7726712065bd39705c"
+ },
+ "dawn-4-4": {
+  "actor": "maro",
+  "text": "Neither can I.",
+  "fx": "",
+  "feel": "sad",
+  "take": "039a52161a75d4c3",
+  "performance": "[gently, honest] Neither can I.",
+  "master": "1a792413e68b711ab8c2b6d846333c23e067f1f34d1bdfcdcdcd6e59e55cee09",
+  "source": "e19759dedb01a13dfeab9fe68c9efcd2a0411ee028619f2fd652e0a40a1cad67"
+ },
+ "dawn-4-5": {
+  "actor": "maro",
+  "text": "Remember how that felt. All of you.",
+  "fx": "",
+  "feel": "sad",
+  "take": "bf3089ee3a5a41e2",
+  "performance": "[grave, full voice] Remember how that felt. All of you.",
+  "master": "af56cffd7f8afbd9077ebebad5a50045d1a8ee1f20bf26abd5c675eb54982be5",
+  "source": "9aeaf99e819e48237c4ec806c260e19cbe520b62d191e130534077e0c9f0584f"
+ },
+ "dawn-5-0": {
+  "actor": "maro",
+  "text": "I never want it to feel like nothing.",
+  "fx": "",
+  "feel": "sad",
+  "take": "28c1787954311df6",
+  "performance": "[solemn, heartfelt] I never want it to feel like nothing.",
+  "master": "fc65fafaf70216d2c15aa1b7cc2bda188a412516ccccc0b1f4a843180e9e371c",
+  "source": "7b0b0d8e54327e5875ff3df9552ecb85629182b242ea8f9aedf3504a1169064e"
+ },
+ "firstJump-0-1": {
+  "actor": "maro",
+  "text": "Then we shall be more careful than the probe.",
+  "fx": "",
+  "feel": "calm",
+  "take": "7266af4ad1bbbbf5",
+  "performance": "[dryly] Then we shall be more careful than the probe.",
+  "master": "3a50eadcd3b3ec10d949080cd0199effe4fcb2534866622a58e8ec96bf59cfaf",
+  "source": "036cf9e911a0c08fa8e43aac2c5bb4c4428637cc598607d79988840d2c2f3aa6"
+ },
+ "firstJump-2-0": {
+  "actor": "maro",
+  "text": "All hands to the thread. We pull together, or we do not go. Engineer, start the loom.",
+  "fx": "",
+  "feel": "stern",
+  "take": "b98c7911f8a43efc",
+  "performance": "[rallying the crew] All hands to the thread. We pull together, or we do not go. Engineer, start the loom.",
+  "master": "2a8c99b8c3bcec4f1890003135a2782eab7f757c5cb251483013251a353b6962",
+  "source": "ece08d67dfee2dfc870f5ef6346cbbfd6a0b764ca4f3f3aacd13cf8b5d646777"
+ },
+ "carrionIn-1-0": {
+  "actor": "maro",
+  "text": "Then this is for the Ardent, and for the Penelope. We will do it properly. Turrets first, then the heart.",
+  "fx": "",
+  "feel": "stern",
+  "take": "3ec3797a201ec92f",
+  "performance": "[cold, determined] Then this is for the Ardent, and for the Penelope. We will do it properly. Turrets first, then the heart.",
+  "master": "86e69f6c637fa449c729ba24ffb34d0428107cf0cee71b4ffcd8d48872739683",
+  "source": "2a354ed67df49e15bbe028032f8cabf575930007ac529e85ce776ec6b470b45e"
+ },
+ "forgeIn-0-2": {
+  "actor": "maro",
+  "text": "Our guns can’t touch it through that shield.",
+  "fx": "",
+  "feel": "stern",
+  "take": "f1335eae130dc403",
+  "performance": "[crisp] Our guns can't touch it through that shield.",
+  "master": "5584edc09421110f2b8ab234bd9d82ea59ddb65255335b5816e856cabac3e1f5",
+  "source": "43619ad542eb0e8cc6df65917f52cd7b78e533e85ee7b02c5aa1eda9c4671393"
+ },
+ "forgeIn-2-0": {
+  "actor": "maro",
+  "text": "Bring them home, Juno.",
+  "fx": "",
+  "feel": "warm",
+  "take": "4fb0dce95cfb9438",
+  "performance": "[warm, sincere] Bring them home, Juno.",
+  "master": "909a1bd3784f236491ba54e26a3d6e313baf266c3c917ea39ea4db49dfa32736",
+  "source": "ee83af2f4ad939722e953450e615c776ded7477aa6b33079692ea66897f99f6b"
+ },
+ "forgeOut-3-0": {
+  "actor": "maro",
+  "text": "Director, how long will it stay open?",
+  "fx": "",
+  "feel": "stern",
+  "take": "679bfe5497e7226c",
+  "performance": "[brisk, questioning] Director, how long will it stay open?",
+  "master": "9c0d13017dfece4a5330a1aab111507e80bf2760dadba5a648ae6f1b0882c06b",
+  "source": "7f7053880347f3ba4068b3ae329d83893686110292deeb503af88fe3f97ce158"
+ },
+ "forgeOut-order-0": {
+  "actor": "maro",
+  "text": "Then we’d better get moving.",
+  "fx": "",
+  "feel": "stern",
+  "take": "c0718ca089fc9b1b",
+  "performance": "[wry] Then we'd better get moving.",
+  "master": "1b717be2db08ffd40a8fd270eff98403adb33d5d7ea612d50597d652b8220b50",
+  "source": "4b6572da3c9589599130cfdba44bfc6eab00a1767ffa40f3896a175d47260c9e"
+ },
+ "forgeOut-order-1": {
+  "actor": "maro",
+  "text": "Mira, take us through the first fold.",
+  "fx": "",
+  "feel": "stern",
+  "take": "0ffe3c87e2b2efb2",
+  "performance": "[commanding] Mira, take us through the first fold.",
+  "master": "b090e49a06734bd9c24ad0301d77bbd5b80e58e9c43c11e688d80534dec3a241",
+  "source": "354b1230b10d1d24e13af1d07b1be6d6f7fe6bae4ce269fd663b0b1e03c74a3b"
+ },
+ "reefOut-0-2": {
+  "actor": "maro",
+  "text": "What’s the date on that order?",
+  "fx": "",
+  "feel": "stern",
+  "take": "ddd9a2faefef8159",
+  "performance": "[firm, direct] What's the date on that order?",
+  "master": "292709701159bd4b7d2f4b9f9d7ccccb97df7ee33d98f4e4727d826bfeabb2f0",
+  "source": "28fea94045059218b28c0fb276a9703e052b7b2da96b8499bb595f5b0acffa4a"
+ },
+ "reefOut-0-5": {
+  "actor": "maro",
+  "text": "Juno, open a channel.",
+  "fx": "",
+  "feel": "stern",
+  "take": "ea3d6a75efca8cf7",
+  "performance": "[firm] Juno, open a channel.",
+  "master": "3e8fcae6d3b7aa166b7e384ff8ced6ead24c01c46bfa9b1f04f783dfecb3f51e",
+  "source": "0cc63452089fe0e984b086564dcb677eb5b9aa2d9d15cb214173b7e0d14ed945"
+ },
+ "reefOut-0-6": {
+  "actor": "maro",
+  "text": "Mirage, this is Captain Maro of the Orihime.",
+  "fx": "",
+  "feel": "stern",
+  "take": "a41895a78537dcd4",
+  "performance": "[formal, hailing] Mirage, this is Captain Maro of the Oh-ree-hee-meh.",
+  "master": "9cc0b79a1056b23753afe74d3f4520c91bf8de06bd03b1983210e8576f32d8f3",
+  "source": "af7a515130b904804fe671f83ce5cb54d3236db4f234505ed1ffa12667ce7202"
+ },
+ "reefOut-0-7": {
+  "actor": "maro",
+  "text": "We have the channel. I relieve you of the watch.",
+  "fx": "",
+  "feel": "sad",
+  "take": "feb7efcd25285b26",
+  "performance": "[declares formally, commanding] We have the channel. I relieve you of the watch.",
+  "master": "b1985422890263c9a27ecf18503724f52cab7bc48f4cf4e0992fceb03309d340",
+  "source": "90173292554317b6e3234a7cd9105d93d2f5ceab8b3dda11ed6406d63c5ea242"
+ },
+ "reefOut-0-8": {
+  "actor": "maro",
+  "text": "Get me that crew list. They go in our log tonight.",
+  "fx": "",
+  "feel": "sad",
+  "take": "53ba99e8d1e248ea",
+  "performance": "[moved, determined] Get me that crew list. They go in our log tonight.",
+  "master": "eaecfeaad3170f00678aae2067095dd6773cb459d13a29364df6c0df6dcb7061",
+  "source": "c39e31672a0787b003fa8e967dd145ad5d68209284f37e48b062c9334fbd8766"
+ },
+ "reefOut-1-1": {
+  "actor": "maro",
+  "text": "How bad?",
+  "fx": "",
+  "feel": "stern",
+  "take": "3ab15879769cbd51",
+  "performance": "[brisk] How bad?",
+  "master": "c956d634683f2b0c61692040efae35b3615391ca689643145761ed14c7e27427",
+  "source": "03ab7ef12b3fd926470ac3b6dda457ab80b9d0a0d50243ae329d008751c49a4f"
+ },
+ "glassOut-1-0": {
+  "actor": "maro",
+  "text": "Doctor. How long?",
+  "fx": "",
+  "feel": "stern",
+  "take": "73af41b806d36e16",
+  "performance": "[guarded] Doctor. How long?",
+  "master": "c55d2d0f27ec4d591891efad4e83de29eb8cf40e76300d62624726df252adf35",
+  "source": "3a59706555631200b59a90203b3a315916c18c2c22173a9afd74ec30040c30b9"
+ },
+ "glassOut-1-2": {
+  "actor": "maro",
+  "text": "A year is what everyone has. Not a word to the crew.",
+  "fx": "",
+  "feel": "stern",
+  "take": "3eaad6bda54e7c31",
+  "performance": "[resolute] A year is what everyone has. Not a word to the crew.",
+  "master": "f25bc6f892415c702a120e7d4abb3df21d6180bb3678e7fd62ddb5bc53c88ced",
+  "source": "d2c54e328d84010ba70901c8507740730d70fee11849557ab500e2c9524269a8"
+ },
+ "choirIn-0-2": {
+  "actor": "maro",
+  "text": "It is the only road to the Rim. Quietly, then. Rig for silent running.",
+  "fx": "",
+  "feel": "stern",
+  "take": "20b8cca207cf2e31",
+  "performance": "[grave] It is the only road to the Rim. Quietly, then. Rig for silent running.",
+  "master": "7665fe59edda7fc60a239cf96fa73a06d9691cc00dc6efa672bbe659b5ed15b7",
+  "source": "50206eac6ba306988e6d54862239036b4333aa26b50a0d8a9a27e57593f47d71"
+ },
+ "gateIn-0-1": {
+  "actor": "maro",
+  "text": "General. I have a sun to fetch. Will you stand aside?",
+  "fx": "",
+  "feel": "stern",
+  "take": "74e9454ad7c90f51",
+  "performance": "[confident] General. I have a sun to fetch. Will you stand aside?",
+  "master": "b94ba06bcc54af735b929e9b819d5fe1d9d0baf1e1b825839e0d9eb73646edd7",
+  "source": "f56eb9c3019dfdb2c0282c722b3643848759015dd25bc3362b98d41034a12c94"
+ },
+ "gateIn-0-3": {
+  "actor": "maro",
+  "text": "I did. It seemed polite to ask.",
+  "fx": "",
+  "feel": "warm",
+  "take": "4fd0ff8ce9864508",
+  "performance": "[dryly] I did. It seemed polite to ask.",
+  "master": "8c8f04d45d5bc30f9577c55d631b9fac380481b35d4ab266aa5312d02bf6fcea",
+  "source": "459cb22c5e8e3e9b058c557de745f0f9c6c6436de9d359b0c5d4502316facddf"
+ },
+ "gateIn-1-0": {
+  "actor": "maro",
+  "text": "All hands. This is the last wall. On the other side of it there is nothing at all, and we are going through that too.",
+  "fx": "",
+  "feel": "stern",
+  "take": "290548df0b095aed",
+  "performance": "[inspiring, building] All hands. This is the last wall. On the other side of it there is nothing at all, and we are going through that too.",
+  "master": "de806fecc72a864f909acda98c6a45e7e4ed50d24722e43a04792eb8cbde0a72",
+  "source": "0efa65b7934f6ee3bdee1d9af4610a11bffceb9930b9402de01c45eccb654d07"
+ },
+ "gateOut-0-1": {
+  "actor": "maro",
+  "text": "I will tell them your name, General.",
+  "fx": "",
+  "feel": "sad",
+  "take": "c827be2b190796a3",
+  "performance": "[respectful] I will tell them your name, General.",
+  "master": "76404a94c8055d45e654453b2f516d6951f0ef5773fa8b90a7ee84b2bd20869f",
+  "source": "3ada74fb552d187305681b483483b06d48ef21a47ad70e01e62f74f03e44f095"
+ },
+ "crossing-1-1": {
+  "actor": "maro",
+  "text": "I can see it from here, old friend.",
+  "fx": "",
+  "feel": "sad",
+  "take": "b3724ace54eebd2f",
+  "performance": "[warm, moved] I can see it from here, old friend.",
+  "master": "2da4bf88cb2c0175eb468527b512add16b9e038dee05c9cb4c65046124a639cd",
+  "source": "4a3c385edf58a7552fe7dc768d9c28c3695544291618e2fc0844d39dfc714543"
+ },
+ "crossing-3-0": {
+  "actor": "maro",
+  "text": "Take us out, Engineer. All the way out.",
+  "fx": "",
+  "feel": "stern",
+  "take": "a7b06936c09feaea",
+  "performance": "[assured] Take us out, Engineer. All the way out.",
+  "master": "604c8228cc6f1f19777417137c17a36ab38271be151fe2cddad2cf06e601f1e1",
+  "source": "9b8c244bce84e8a60b89e22ebf9ba9d4b6b574b440f6a06a41c2c0d599cdb82a"
+ },
+ "secretPenelope-0-1": {
+  "actor": "maro",
+  "text": "I would like to know what my son was doing, at the end. If you would.",
+  "fx": "",
+  "feel": "sad",
+  "take": "84ff635de3891492",
+  "performance": "[vulnerable] I would like to know what my son was doing, at the end. If you would.",
+  "master": "4ed38e5545ab37ad56c6707df7c80686b89c750e1056a75cd1535badc87d5ed0",
+  "source": "e1bf3379ec133037775a47025f49097bd88f8864a8ac138a29e882591c03c906"
+ },
+ "penelopeLog-0-1": {
+  "actor": "maro",
+  "text": "Yes. That is him. Thank you. Bring the log home.",
+  "fx": "",
+  "feel": "sad",
+  "take": "e99d0619f8f3dd23",
+  "performance": "[holding back tears] Yes. That is him. Thank you. Bring the log home.",
+  "master": "e74264b51a25f7b76a4863dd9c7429c185bc3a402db0ad90a5aa3fff788a1d8d",
+  "source": "793c5e28e7b544b0cef47797ad534b2530d566b12721df2ac48fe91d277402e8"
+ },
+ "r-harborStart-0": {
+  "actor": "maro",
+  "text": "The dock is on the far side of the harbor. The Regency is between you and it.",
+  "fx": "comms",
+  "feel": "stern",
+  "take": "400c8fe680f04263",
+  "performance": "[firmly] The dock is on the far side of the harbor. The Regency is between you and it.",
+  "master": "6a6cb10775c93e89671686d1a036fae80a24540dc4f78f17f947f82c20f7478e",
+  "source": "3bd381e90cbd1e5dc33893446174b7a34fca4007f01b905e9b2d195abcef39cb"
+ },
+ "r-harborDone-0": {
+  "actor": "maro",
+  "text": "Path is clear. Get aboard. She is waiting for you.",
+  "fx": "comms",
+  "feel": "warm",
+  "take": "79c75f7a30946cf9",
+  "performance": "[wryly] Path is clear. Get aboard. She is waiting for you.",
+  "master": "aede1f3a8014da30b883b2e1e10fa7cb8fd3c463a621f85b8481cd0f841764b1",
+  "source": "7f283d5caddc9708337fc9f07c20618430e1e7cad7e1c1caecaa44042d638a05"
+ },
+ "r-moonStart-0": {
+  "actor": "maro",
+  "text": "Helm, give her room to turn. She’s a big ship.",
+  "fx": "comms",
+  "feel": "calm",
+  "take": "1e69d8c4e5b81049",
+  "performance": "[clearly] Helm, give her room to turn. She's a big ship.",
+  "master": "777634f5f63ace93cf619851d5de975c0d799971217933489365ecc878bf21f3",
+  "source": "27ccd4dfdd478ecfc2f4dd641cc49b01ec5be6451779dbfc1699083eb9992342"
+ },
+ "r-jupiterStart-0": {
+  "actor": "maro",
+  "text": "Mind the storm. It has eaten bigger ships than ours.",
+  "fx": "comms",
+  "feel": "stern",
+  "take": "571777bfe69f6390",
+  "performance": "[firmly] Mind the storm. It has eaten bigger ships than ours.",
+  "master": "29a8fd762d9bc91d0b3e7342660c25b57d1b49e7b9205ae462d670f064d07f28",
+  "source": "d4cdd77dd5de78e9f3b8aa1dc321f5418d64efc21fc6d4109494ee747c6d4ed5"
+ },
+ "r-gateStart-0": {
+  "actor": "maro",
+  "text": "Here they come. Hold the line, and hold it together.",
+  "fx": "comms",
+  "feel": "stern",
+  "take": "77909b7552aeb4af",
+  "performance": "[firmly] Here they come. Hold the line, and hold it together.",
+  "master": "6b8be60bbd99c9b0c323ee2f6b3c938360c2668f54981e270d12ae9dac2cf17a",
+  "source": "d87b9a013cfb8f60166c50ec7bcc049c3cab34fdea5d52c5cf326bcedd6af433"
+ },
+ "r-hubFirst-0": {
+  "actor": "maro",
+  "text": "Walk her decks a while. The helm is forward when you are ready.",
+  "fx": "",
+  "feel": "warm",
+  "take": "4f34c92d41836cac",
+  "performance": "[wryly] Walk her decks a while. The helm is forward when you are ready.",
+  "master": "715db1573f646bf7469c1243b4f3f56cb8e341769007305d19c397faea94defb",
+  "source": "d577d742ea4af2484f5e869dde1398b72e5a4c7585ac7e5e20d4b9e9653a965e"
+ },
+ "r-jumpFold-0": {
+  "actor": "maro",
+  "text": "Take us through.",
+  "fx": "comms",
+  "feel": "stern",
+  "take": "16f7a58200e88f99",
+  "performance": "[firmly] Take us through.",
+  "master": "f64e8853291de8d2b8e1ca4acb12403c7ac07b68550b95f63d1ea4e227700f27",
+  "source": "5f2843f81c69eb05a0080da83bf206de15366f5efce87b1d8e928b1bd3f0e358"
+ },
+ "t-tonicMaro-0": {
+  "actor": "maro",
+  "text": "The doctor sent you. Is it the honey one? Tell him I drank it. Stop looking at the plant.",
+  "fx": "",
+  "feel": "calm",
+  "take": "b2b415de32946031",
+  "performance": "[conversational] The doctor sent you. Is it the honey one? Tell him I drank it. Stop looking at the plant.",
+  "master": "32520481ce3160ce14c3ff7377b2f316b05badc1474cee30c50dda70885dc79f",
+  "source": "853917fdd0dac3aa0014faa18752142fb51501b018b4343c1679ad2f9c8cde73"
+ },
+ "t-maro1-0": {
+  "actor": "maro",
+  "text": "There you are. Welcome aboard, such as she is. Half the paint is still wet.",
+  "fx": "",
+  "feel": "warm",
+  "take": "9a4f9b14d530d124",
+  "performance": "[smiling] There you are. Welcome aboard, such as she is. Half the paint is still wet.",
+  "master": "e189fc040a49642b6c044f08eb3e7e293bcdd4bd7ec8d1ff058fd8136718a152",
+  "source": "8ad4b1a95ced7cd7526a41f52cad0c8edbd0f47bfe07e87758a1fc281cffecc8"
+ },
+ "t-maro1-1": {
+  "actor": "maro",
+  "text": "Three hundred and eleven people sleep on this ship. I intend to know all their names by Jupiter.",
+  "fx": "",
+  "feel": "calm",
+  "take": "4f5d09e29bf9cdd5",
+  "performance": "[conversational] Three hundred and eleven people sleep on this ship. I intend to know all their names by Jupiter.",
+  "master": "e9a1302ee6f58c8824ee7afc4f8a47e44b05b2ce61d4ccbca78f6f86c4579e5d",
+  "source": "862fe085cd05a794ce60c43570f724a21b621ba862040205d1c2fb037eb983cf"
+ },
+ "t-maro1-2": {
+  "actor": "maro",
+  "text": "The helm is forward of us, and the chart is yours now. The picket over the Moon will not move itself.",
+  "fx": "",
+  "feel": "stern",
+  "take": "0ed17d0517890abb",
+  "performance": "[earnest] The helm is forward of us, and the chart is yours now. The picket over the Moon will not move itself.",
+  "master": "1080e92e415dc65b451784ec3d47b7fd14a3679d49111f0a46a11cce91860b84",
+  "source": "593f4c86f8af7a4badf281e151465371e50cc79006ea150db911fa4dfbe9bf30"
+ },
+ "t-maro1-a0": {
+  "actor": "maro",
+  "text": "No. But I am upright, and that will do for today.",
+  "fx": "",
+  "feel": "calm",
+  "take": "377f461dde7fe41c",
+  "performance": "[conversational] No. But I am upright, and that will do for today.",
+  "master": "633b70fe433409ffdd29d541753076100ae1ec9727fc3ff47c8f12d6193e54a1",
+  "source": "58a37b54e3e4c7148b1cb6a8ae1855fe46f64282d8e1d9cc4a05848a444aa45b"
+ },
+ "t-maro1-b0": {
+  "actor": "maro",
+  "text": "Nobody is ready. Go anyway. That is the whole trick of it.",
+  "fx": "",
+  "feel": "warm",
+  "take": "3f3a67017c78e70f",
+  "performance": "[smiling] Nobody is ready. Go anyway. That is the whole trick of it.",
+  "master": "488d6d44971807b3ea221e7afb918dabade07c84e56a900a467d3d70666bd180",
+  "source": "ace5875bdaf2df889ed67ed1686c997f6806844cc8d7981dd30d1015698d41ac"
+ },
+ "t-maro2-0": {
+  "actor": "maro",
+  "text": "I keep looking for a light on the left. The Penelope always sat on our left.",
+  "fx": "",
+  "feel": "calm",
+  "take": "66798442a08b392b",
+  "performance": "[conversational] I keep looking for a light on the left. The Penelope always sat on our left.",
+  "master": "84a4992eb6ce5d10d7dfb4066ff3b3a2bcfd331c44b245420398249470267c73",
+  "source": "835fcdbd0b207f731620bf6a0dc373e000b80c80ce8bb704bfd88e193a853720"
+ },
+ "t-maro2-1": {
+  "actor": "maro",
+  "text": "Elias used to sign off with the weather. Clear skies, Mother. There is no weather out here. He thought that was very funny.",
+  "fx": "",
+  "feel": "sad",
+  "take": "60b97d069a65e6d7",
+  "performance": "[reflective] Elias used to sign off with the weather. Clear skies, Mother. There is no weather out here. He thought that was very funny.",
+  "master": "f2746e6ac4f177391cc700620b4dc5a80bbe055a52b36693a27ab938bc1c6cc6",
+  "source": "e3f35fe0559e3017a33e43a53f143d054aa03f6e5c55926c4b8e4385e5148839"
+ },
+ "t-maro2-a0": {
+  "actor": "maro",
+  "text": "Late. Kind. A dreadful cook. He would have liked you, and he would have lost money to you at cards.",
+  "fx": "",
+  "feel": "warm",
+  "take": "9ea927967137f023",
+  "performance": "[smiling] Late. Kind. A dreadful cook. He would have liked you, and he would have lost money to you at cards.",
+  "master": "b36f79d0c02bca254284f1777cbed57e3369a6e2fb371a3db96e8b9e943174e4",
+  "source": "5faf09ba559c45c9038cc0d643ce8bb5952328420e4ebdeaf424dc8ba258eeaa"
+ },
+ "t-maro2-b0": {
+  "actor": "maro",
+  "text": "So am I. Every morning, before the coffee. Then I get up, because he would be insufferable if I did not.",
+  "fx": "",
+  "feel": "sad",
+  "take": "dd097e4c499c3098",
+  "performance": "[reflective] So am I. Every morning, before the coffee. Then I get up, because he would be insufferable if I did not.",
+  "master": "d2998161aabe93730de056d68203bd16d6acc2fb481c3b104048286cdc697fe9",
+  "source": "086ce8c73b6d555119ad4a594870c539acfbda1d438a38c974f93e9f5fde63b7"
+ },
+ "t-maro3-0": {
+  "actor": "maro",
+  "text": "There was a beacon under the storm, when we took the Carrion. One of our own codes.",
+  "fx": "",
+  "feel": "stern",
+  "take": "0243793b31102024",
+  "performance": "[earnest] There was a beacon under the storm, when we took the Carrion. One of our own codes.",
+  "master": "78919ad2b56c923087e751f53d7f128d3a36914a12b066543f344ca1d29812e8",
+  "source": "7fef7be248b8c7edb41a394acc66987187d466837db98e3520bec03b757548de"
+ },
+ "t-maro3-1": {
+  "actor": "maro",
+  "text": "It is the Penelope's. I know it is. And I cannot order a crew down there for one old woman's sake.",
+  "fx": "",
+  "feel": "sad",
+  "take": "268daf59f0c48baf",
+  "performance": "[reflective] It is the Penelope's. I know it is. And I cannot order a crew down there for one old woman's sake.",
+  "master": "d7500b1e9a4aaf38176f2f7ba452f979020c51a428bb8aebf5ab5ad756206e72",
+  "source": "0eb0920ab3dcb8ca80688258ed37c2a346ce05f80edca27369cafdf597ec6748"
+ },
+ "t-maro3-a0": {
+  "actor": "maro",
+  "text": "Then I am asking. She lies low in the clouds, south of the wrecks. Bring me whatever there is.",
+  "fx": "",
+  "feel": "sad",
+  "take": "f588549022384791",
+  "performance": "[reflective] Then I am asking. She lies low in the clouds, south of the wrecks. Bring me whatever there is.",
+  "master": "5ae47119451b84b09e1c8413d261830ee839bad418c67a1a1ce8e8f4914fedc7",
+  "source": "968a1ac507b8fcccda3696a5e555cdfe5af7beec4a4a82c95051df401e7012eb"
+ },
+ "t-maro3-b0": {
+  "actor": "maro",
+  "text": "You did not even let me finish. Low in the clouds, south of the wrecks. Be careful.",
+  "fx": "",
+  "feel": "warm",
+  "take": "57ba40fd25bc0814",
+  "performance": "[smiling] You did not even let me finish. Low in the clouds, south of the wrecks. Be careful.",
+  "master": "9e4116c47c5618663757132481702e7c147bb90e8263404813776ccfeb44d9cf",
+  "source": "0227ae1a40f08a3736bf01e4effde5bbca681fefd4bda29ebfb22a36cb800687"
+ },
+ "t-maro4-0": {
+  "actor": "maro",
+  "text": "Forty people in the boats, and he went back for the cook. The cook lived, you know. He is two decks down, burning the rice.",
+  "fx": "",
+  "feel": "sad",
+  "take": "a8dcad669f3d32eb",
+  "performance": "[reflective] Forty people in the boats, and he went back for the cook. The cook lived, you know. He is two decks down, burning the rice.",
+  "master": "26bad94e1fc2f70809e3a68bb9c3feb18b4b22bc60a0394d76939a39fcd17160",
+  "source": "2edf464cdfd2a66fdc955744d5ae95d9186a57fcb3ff983b80bbd54c42c3c98c"
+ },
+ "t-maro4-1": {
+  "actor": "maro",
+  "text": "I asked him to make it the way Elias did. It was terrible. I had two bowls.",
+  "fx": "",
+  "feel": "warm",
+  "take": "c1f054441e03b6b3",
+  "performance": "[smiling] I asked him to make it the way Elias did. It was terrible. I had two bowls.",
+  "master": "ca2339a06feff2c96a177518c9f66cf7c9c525dd02b9abe317390b17b6938818",
+  "source": "789e5608ab59d40409cb4141536fa876ddfe5cc126f95015af9e6cbd339399e3"
+ },
+ "t-maro4-2": {
+  "actor": "maro",
+  "text": "Here. This was going to be his, when he had a ship of his own. You had better have it.",
+  "fx": "",
+  "feel": "calm",
+  "take": "4d20d1ae918b81c7",
+  "performance": "[conversational] Here. This was going to be his, when he had a ship of his own. You had better have it.",
+  "master": "f38348e219b9a44068159af78005381834e2a0f1b2aae71e1d55c43b5a632e64",
+  "source": "a0ebcff05b2bcb30e18badb0ced2493e5d287ab1e688ea17dfaf2439d22b7d10"
+ },
+ "t-maro5-0": {
+  "actor": "maro",
+  "text": "Do not stand there being tactful. You have seen me hold on to the chair.",
+  "fx": "",
+  "feel": "calm",
+  "take": "9a65bac13bd8398f",
+  "performance": "[conversational] Do not stand there being tactful. You have seen me hold on to the chair.",
+  "master": "9ec1a1acae2f98ba495400076ce63461b06bc0b5d4d484d44e60fc267361dc6e",
+  "source": "3ed54c8c98897934e2a5c2e04bf7b1a11c343352c1dec723725f2ae4a33b693c"
+ },
+ "t-maro5-1": {
+  "actor": "maro",
+  "text": "The doctor gives me a year, if I sit down. I have never been any good at sitting down.",
+  "fx": "",
+  "feel": "stern",
+  "take": "163884c0985a6856",
+  "performance": "[earnest] The doctor gives me a year, if I sit down. I have never been any good at sitting down.",
+  "master": "e2b1bd4595409b933feafa4820add00d17c69b642f1924aaf8b67e7e3f15c680",
+  "source": "c75884a376c43bda0a4c7e6a3de4dab2cbd98bca29b3abbe15cc2db58beb67d0"
+ },
+ "t-maro5-a0": {
+  "actor": "maro",
+  "text": "Good. Then there are three of us who know, and only one who nags.",
+  "fx": "",
+  "feel": "warm",
+  "take": "5314b95a2247b392",
+  "performance": "[smiling] Good. Then there are three of us who know, and only one who nags.",
+  "master": "5eb235a381291cb90a1d285929fa3be691f4bf27b2890437044a3eb923ddc1e7",
+  "source": "54adf73964382c25c609e8b70b4e3a3c6cae073ae4e7291d33de9684c22cfc4f"
+ },
+ "t-maro5-b0": {
+  "actor": "maro",
+  "text": "They should. And they will, when there is something useful they can do about it. Let me choose the day.",
+  "fx": "",
+  "feel": "calm",
+  "take": "1f5850614aab710f",
+  "performance": "[conversational] They should. And they will, when there is something useful they can do about it. Let me choose the day.",
+  "master": "78b5e503f49a3d0d528ae82853c41a4f833761720ca9447ddd2ac41e1b76b84c",
+  "source": "66429896e66f04562d505921d0029a596465250313219a8c00e5dade0ffd8bc1"
+ },
+ "t-maro6-0": {
+  "actor": "maro",
+  "text": "You kept your word. I noticed. I notice everything. It is the only part of me that still works.",
+  "fx": "",
+  "feel": "warm",
+  "take": "402a777af7ce55d7",
+  "performance": "[smiling] You kept your word. I noticed. I notice everything. It is the only part of me that still works.",
+  "master": "13463c1c272442d18ea83ab93b424c16616e81b71190950f2418901d6920272b",
+  "source": "346a9e04a1d65cdb93f3555a809588951184d46ce6f13db95df28732694bb9e1"
+ },
+ "t-maro6-1": {
+  "actor": "maro",
+  "text": "When I cannot stand this watch, somebody must. I have written down a name. I am not going to tell you whose.",
+  "fx": "",
+  "feel": "stern",
+  "take": "6c4419fc6b97ce70",
+  "performance": "[earnest] When I cannot stand this watch, somebody must. I have written down a name. I am not going to tell you whose.",
+  "master": "c73f39d1b24c691e59449dd2ae9160ba560d8286ed05fecd53654926d2a7285d",
+  "source": "8b0f67c461014a0f27007f37eda9ac755e319b917b095938a8b82c62ba479d02"
+ },
+ "t-maro7-0": {
+  "actor": "maro",
+  "text": "I told them. This morning, at breakfast. You were right, and I disliked it a great deal.",
+  "fx": "",
+  "feel": "warm",
+  "take": "9cdfec4fa626578c",
+  "performance": "[smiling] I told them. This morning, at breakfast. You were right, and I disliked it a great deal.",
+  "master": "af4330b832e706d33e59b4405186c10f7f3d89607d3e137045371317bb4dabee",
+  "source": "52bff1f0bde262477ee68eeb12fd4fcab5397a6a5aebd191c03d8d6a54764e43"
+ },
+ "t-maro7-1": {
+  "actor": "maro",
+  "text": "Nobody said a word. Then the cook brought me an orange. I do not know where he got it. I do not think I want to know.",
+  "fx": "",
+  "feel": "sad",
+  "take": "8fccd5e97c76675b",
+  "performance": "[reflective] Nobody said a word. Then the cook brought me an orange. I do not know where he got it. I do not think I want to know.",
+  "master": "55dbdf510f0ed96af980da14d33a75ae9991a1f6020c89ce23e6aecf9a6b9a1f",
+  "source": "a3531a6e6f1e17c685d6414658ca62e7416bdc062c164ea2e3d0641b448c861d"
+ },
+ "t-maroIdle-0": {
+  "actor": "maro",
+  "text": "I was younger than you when I first came out here. It has not got any smaller.",
+  "fx": "",
+  "feel": "calm",
+  "take": "dd63bc5b760abffa",
+  "performance": "[conversational] I was younger than you when I first came out here. It has not got any smaller.",
+  "master": "383bd72a8aa1b3ca9b5ff9c8e0431b6f4c84565fed32c37dd3ac07f079ace8f6",
+  "source": "da03a3c0e81168e813e02e342f81c2133ca18bcfc1d64ae1b96ab996dcac5a88"
+ },
+ "reefOut-0-0": {
+  "actor": "juno",
+  "text": "I got into the Mirage’s log. Listen to this.",
+  "fx": "",
+  "feel": "stern",
+  "take": "878a4e8247c74f5b",
+  "performance": "[urgent, clear] I got into the Mirage's log. Listen to this.",
+  "master": "0235dea092ce73b963f98322ac7cca3a8fd0529416cd374527aa451b44eb635d",
+  "source": "5f15514de0fd12f6afb0351709422df9e3dbab0078254571afb6717321e28279"
+ },
+ "reefOut-0-1": {
+  "actor": "juno",
+  "text": "“Keep the relief band open until the last passenger ship gets through.”",
+  "fx": "",
+  "feel": "stern",
+  "take": "fabb02d4836fc273",
+  "performance": "[reading aloud, solemn] “Keep the relief band open until the last passenger ship gets through.”",
+  "master": "5778b4687d7e598b4796140bddf30f653464cccca8111dbc8b658265b7e49ea4",
+  "source": "3e2c16effa226490120885e4aa91528956acd11dc734dab021584e3b0ec55b7e"
+ },
+ "reefOut-0-3": {
+  "actor": "juno",
+  "text": "That’s twenty-six years ago, Captain.",
+  "fx": "",
+  "feel": "sad",
+  "take": "03abcca0cbd6f827",
+  "performance": "[calling out a report] That's twenty-six years ago, Captain.",
+  "master": "0b0a3007d2e06c4c4a740afe4314a805f72b1209c57975721c44f44e5849ca93",
+  "source": "ec26eba270e43a971eaf8d01854c6f8fb795ccb1e764cf505c2f7fa82e67fb92"
+ },
+ "reefOut-0-4": {
+  "actor": "juno",
+  "text": "And she’s answered every call since.",
+  "fx": "",
+  "feel": "sad",
+  "take": "9da6fb23af6a0a10",
+  "performance": "[earnest, full voice] And she's answered every call since.",
+  "master": "956609056ab3c6ba960096a2ad244a8b829676ceafb4b8cb897693cea19b70ee",
+  "source": "c1052310a2d0413ba3bd26c796ff8f9337dc46568a0d5cda6e7824c6b66b7cc7"
+ },
+ "reefOut-1-0": {
+  "actor": "mira",
+  "text": "Captain, the jump cracked our lens.",
+  "fx": "",
+  "feel": "stern",
+  "take": "655313bef602fa86",
+  "performance": "[brisk report] Captain, the jump cracked our lens.",
+  "master": "bd2f86260971cb7f0527860cc4c8a0e8a72e350d32dfac4218cebe08830b09f1",
+  "source": "b64cb8db9c85686af745cffc31f8c57172e99cea846a5dfe0a82bcdc8acb95e0"
+ },
+ "reefOut-1-2": {
+  "actor": "mira",
+  "text": "Well, you got a couple of tons of pure crystal lying around?",
+  "fx": "",
+  "feel": "warm",
+  "take": "6743c0b4f5e1cf6e",
+  "performance": "[dry humor] Well, you got a couple of tons of pure crystal lying around?",
+  "master": "347c219e57adcaf88410db5889a0472c9969f186db47c9f35c7dccb3b90366fb",
+  "source": "3aa12aeb7277a385ef3d436ab3943cd7936a95e38d41c1c6599342004830e0e8"
+ },
+ "reefOut-1-3": {
+  "actor": "reyes",
+  "text": "As a matter of fact, I do. See that fourth star, just off the bow?",
+  "fx": "",
+  "feel": "warm",
+  "take": "280f73db15486a2e",
+  "performance": "[lightly amused] As a matter of fact, I do. See that fourth star, just off the bow?",
+  "master": "2179d9ee51ba9f3c3b4adf9ef149725c73aa5f8eb19e40ba02190661b4ff290b",
+  "source": "fed38abf6fc26b1430aefdddafe7e80212dcb6778823208495f42055a6d437b0"
+ },
+ "reefOut-1-4": {
+  "actor": "reyes",
+  "text": "Kharis. Those beaches are solid glass.",
+  "fx": "",
+  "feel": "warm",
+  "take": "80430ab777d1b851",
+  "performance": "[explaining brightly] Kharis. Those beaches are solid glass.",
+  "master": "d0dbcd27b6c6f12f3c0922f8bd06be60cacbb855cc6af2977ca187eff2324bcb",
+  "source": "c669a1be4fd2a8c6c0081a7dffa7dfa0c71a9d4717d5a01b93d70ed5d721fd44"
+ },
+ "underRed-0-1": {
+  "actor": "kaito",
+  "text": "They’re firing on you.",
+  "fx": "",
+  "feel": "shock",
+  "take": "eebfd838b95dc1e2",
+  "performance": "[surprised] They're firing on you.",
+  "master": "c1aed53fbf59a28c5be176df8e2ed32d3178a793755300d0a128b63edcbec9f0",
+  "source": "55f8d7bff3ffc614e8dbd22c1845b4c0345c79dc0e9f6945a780d4c90215960c"
+ },
+ "underRed-0-3": {
+  "actor": "kaito",
+  "text": "There are people on that train!",
+  "fx": "",
+  "feel": "shout",
+  "take": "61937bb6c4cdfb24",
+  "performance": "[shouting urgently] There are people on that train!",
+  "master": "db91fd7b1028c536587bcdd41fe7a0205fd8be938b7feb06f8dfd5b84a57c02f",
+  "source": "d6bc348ce2adcd1fd1689071cf47b4747d40681b559c52cc58f6627a19c3e9d7"
+ },
+ "underRed-0-5": {
+  "actor": "kaito",
+  "text": "Prisoners?",
+  "fx": "",
+  "feel": "shock",
+  "take": "920f1d637ab8f597",
+  "performance": "[skeptical] Prisoners?",
+  "master": "5c18ef1cbe96261df577044b76bee9d6c4ece642d4a2b501fdf4db14d0b6e943",
+  "source": "3453b6b86b63cf659ee9e4d5f6458ed481e0ab3ca7a8a5d66904461fccd1f9b9"
+ },
+ "underRed-0-7": {
+  "actor": "kaito",
+  "text": "Which end’s the brake?",
+  "fx": "",
+  "feel": "stern",
+  "take": "15b358762f9a9155",
+  "performance": "[determined] Which end's the brake?",
+  "master": "74a71247cf2313349bb4c4ae55df44f55010f1470be75c42c792f7953c907a8e",
+  "source": "fbbff7cf3e8d0b584dfa3a92c11ee5f3b0eb2f2567977e479b94380769e83322"
+ },
+ "underRed-0-9": {
+  "actor": "kaito",
+  "text": "If we lose the radio?",
+  "fx": "",
+  "feel": "stern",
+  "take": "c443b3d752ca8668",
+  "performance": "[urgent question] If we lose the radio?",
+  "master": "74eeadceb70d19263daa974ef149abc2196ea3dfbdcc1c0018e71741336eaceb",
+  "source": "58e3ab65f60457b831f581d002e9a957b01627366fe4a4a79c6d203659f53413"
+ },
+ "passengerList-0-1": {
+  "actor": "kaito",
+  "text": "Kaito Arden. Did we get them all?",
+  "fx": "",
+  "feel": "stern",
+  "take": "b3156965e61bd399",
+  "performance": "[catching breath] Kaito Arden. Did we get them all?",
+  "master": "e5fc28ab75d8cf3c357111479cec9b22a55b09076324dd0dd987899732836459",
+  "source": "74c10a93b9065197314d5f163a7fb431a24cda6c52305f66dd47efc9e1b21ec5"
+ },
+ "passengerList-0-3": {
+  "actor": "kaito",
+  "text": "Well, why are you still writing?",
+  "fx": "",
+  "feel": "shock",
+  "take": "6548cff1f6a552a7",
+  "performance": "[puzzled] Well, why are you still writing?",
+  "master": "7f9b178f059bc6e60af96bb5f0d50a118f859b7a18bc9f17f519444b9d2d0831",
+  "source": "cde748df23f3d56ed2f8744ba9ecfd7853755db2a9b0f45b619292f90c606941"
+ },
+ "passengerList-0-5": {
+  "actor": "kaito",
+  "text": "Give me the list. I can get a ship here.",
+  "fx": "",
+  "feel": "stern",
+  "take": "0dbfdf9b0814c121",
+  "performance": "[reassuring] Give me the list. I can get a ship here.",
+  "master": "f8a6bd47929bfe07e78ec66e805cab6fec701c2724b2ca2529729d98b592494c",
+  "source": "f866bed9379e0975922ec5975f40beee7a5d4c656278a7f390bf6457eaeee301"
+ },
+ "passengerList-0-7": {
+  "actor": "kaito",
+  "text": "I didn’t ask whose kids they were.",
+  "fx": "",
+  "feel": "stern",
+  "take": "d09eb26c72fd0026",
+  "performance": "[matter-of-fact] I didn't ask whose kids they were.",
+  "master": "2a5bea6d05be13d11d87ca7d03d5c9bd704f9cd375f0f2a35bb5270e3270fd04",
+  "source": "2f75a9de784a4c2a77ea8a1f7ae8b7cd11d1658b9e10ff7d6d52b71b3800cefc"
+ },
+ "twoKnocks-0-1": {
+  "actor": "kaito",
+  "text": "Vane? I put a tug down at the relay. We got the last thirteen off.",
+  "fx": "",
+  "feel": "warm",
+  "take": "0cd7c6dceda70eb9",
+  "performance": "[relieved] Vane? I put a tug down at the relay. We got the last thirteen off.",
+  "master": "4ba62bf3a5b7e19cbab09d7ff1a4417081bd631ea86fb22c0a69ff417eb4f70a",
+  "source": "9b351bb52a45b21eabe95d0e570f5564c69a3fdad49d1f5c3ab8437d638902e6"
+ },
+ "twoKnocks-0-3": {
+  "actor": "kaito",
+  "text": "I see it. Those guns are tracking your ferry.",
+  "fx": "",
+  "feel": "stern",
+  "take": "0e41e0b08a983f21",
+  "performance": "[brisk] I see it. Those guns are tracking your ferry.",
+  "master": "52b31bd42e7ce1d597224526546a15eee0a98c44734e7599ea30916d02600cd9",
+  "source": "83c59abc5526b5de22a39a5470691cb5c0b38462d19e98d3fc50490ae8f628d1"
+ },
+ "twoKnocks-0-5": {
+  "actor": "kaito",
+  "text": "Tuck in behind us. We’ll take the first hit.",
+  "fx": "",
+  "feel": "stern",
+  "take": "85ac3b3118fbc695",
+  "performance": "[decisive] Tuck in behind us. We'll take the first hit.",
+  "master": "528c715250a5350297723042d1445af8a626c8fd8afab6f1131438434a7d4eaa",
+  "source": "0eff8bca0f1d6732bf5b25268da93fb7b8dc7472fbab431c85d83d2bd71aa181"
+ },
+ "inTow-0-0": {
+  "actor": "kaito",
+  "text": "You owe me a new paint job.",
+  "fx": "",
+  "feel": "warm",
+  "take": "afd6cf013ff8bb20",
+  "performance": "[teasing] You owe me a new paint job.",
+  "master": "67d4f909c6e507943c7e8f913dfc420937180fc372bc457a6a7c4e534aa8b854",
+  "source": "ee56c141fe0ee6df92e90377414bfc80e7023032d21140cc825cbf47df50a1a6"
+ },
+ "inTow-0-2": {
+  "actor": "kaito",
+  "text": "Where are you taking them?",
+  "fx": "",
+  "feel": "warm",
+  "take": "ca3a1aab892d014b",
+  "performance": "[curious] Where are you taking them?",
+  "master": "c6b259fd20d657a39fb477facbc7f006653ad41c0df1bb6ad798ab89c22fd0f7",
+  "source": "d8639e78798cccbb4585ec3fa178ceb9f9899d35dc6908439af344b430fe5a9d"
+ },
+ "inTow-0-4": {
+  "actor": "kaito",
+  "text": "The forge? Vane, that’s what’s killing our sun.",
+  "fx": "",
+  "feel": "shock",
+  "take": "a8291941690ef97a",
+  "performance": "[shocked] The forge? Vane, that's what's killing our sun.",
+  "master": "4f8be869d15c285d66d78542dfb77427df59cd3f7c774a46b1f9cc351c5f1b38",
+  "source": "86377c1e3260eeb14840ab1c2c0f9d325dd41dc1e39c44bdb65473524c088f20"
+ },
+ "inTow-0-7": {
+  "actor": "kaito",
+  "take": "5ac015537e1d38cd",
+  "source": "5132c6989d62364327bbd57fa4c2b6a2618f7e03f127c58396474b2e4ad5fa7c",
+  "text": "Come with us, Vane. We’ll find a way.",
+  "fx": "",
+  "feel": "stern",
+  "performance": "[earnestly, offering] Come with us, Vane. We'll find a way.",
+  "master": "fb7e323a7e97059ac87a029e750dce786762c0a6646dc137aa5804231bbb2f0b"
+ },
+ "dawn-0-0": {
+  "actor": "kaito",
+  "text": "Captain!",
+  "fx": "",
+  "feel": "shock",
+  "take": "67c7b82971329856",
+  "performance": "[calls out sharply] Captain!",
+  "master": "fe1c4f2c89fef3e89fd2223089c6b7513097abd7b23bfbc224d09d787d6babea",
+  "source": "ecc242756c88665d5e3ec97262bf77bd3aced872d4673d67e1283163e2344dcc"
+ },
+ "dawn-0-1": {
+  "actor": "kaito",
+  "text": "The picket cut something loose.",
+  "fx": "",
+  "feel": "stern",
+  "take": "4bd03d2b4d6564c1",
+  "performance": "[urgent] The picket cut something loose.",
+  "master": "8fe3ceb76b8ba213464a2a70d38cc35ef0aaad67e822de5fdd48d9b2da1daf2a",
+  "source": "228c2495f043a54a6b3b339ed0adb5ec6d967a12817df230e44a35e837090526"
+ },
+ "dawn-0-2": {
+  "actor": "kaito",
+  "text": "That’s a mountain with engines.",
+  "fx": "",
+  "feel": "shock",
+  "take": "166124f39e60348a",
+  "performance": "[stunned] That's a mountain with engines.",
+  "master": "ca35c449830643b10fcc9ac1367130937ff97e4314d74928d4599209d72cffd5",
+  "source": "559bd4fd7f83d47e593d67bc1491cff0e1c8cce6e0209444b0fecbeb4301dc9d"
+ },
+ "dawn-1-1": {
+  "actor": "kaito",
+  "text": "District Six.",
+  "fx": "",
+  "feel": "sad",
+  "take": "96796681abbc8abb",
+  "performance": "[calls back urgently] District Six.",
+  "master": "754d48123bf81c2c0a1f17d1069a4356c658912e8b8bd1c900062735609eb22e",
+  "source": "7df57e298fa0a16585d0aa8749abf9425b8e3cf771da9a0b0b0edc813c23f14d"
+ },
+ "dawn-1-3": {
+  "actor": "mira",
+  "text": "We’d punch a hole right through the middle. The rest keeps going.",
+  "fx": "",
+  "feel": "stern",
+  "take": "668a8b27e0a9d8d7",
+  "performance": "[brisk, blunt] We'd punch a hole right through the middle. The rest keeps going.",
+  "master": "35f22917da365e11297d5088aafd0a96559760343f1bfc1be02f6911de4af585",
+  "source": "3a2651f8f7153eaf1f82cc88cf98e98594f978fdf18db09a7d7df5a0f2e316c2"
+ },
+ "dawn-1-5": {
+  "actor": "mira",
+  "text": "A hundred and twenty percent.",
+  "fx": "",
+  "feel": "stern",
+  "take": "99aec4cdab788fb9",
+  "performance": "[calling back, firm] A hundred and twenty percent.",
+  "master": "63bc625137d7b2baa06000cdfb7f3a345d7082b0d09a44eb8cb7be6d95a1af0c",
+  "source": "fb66fd1928da7120a16743e46352b6ab27de3f2be09e3bbb57befe777e73788a"
+ },
+ "dawn-1-7": {
+  "actor": "mira",
+  "text": "For three seconds.",
+  "fx": "",
+  "feel": "stern",
+  "take": "cb3d7d749d654585",
+  "performance": "[certain] For three seconds.",
+  "master": "e1c736c0a0f2ae8d5c8d6b37b78a7a0b9b188a32254633fa34e38ff4d1a396f9",
+  "source": "d36122a2f2f09c93f904e406cb2ef9f83b7ab0a546985dd479ea13e6bbe4355f"
+ },
+ "dawn-3-0": {
+  "actor": "mira",
+  "text": "All power to the cannon! Lights, heat, everything!",
+  "fx": "",
+  "feel": "shout",
+  "take": "6d1623ef3cc4c7de",
+  "performance": "[commanding shout] All power to the cannon! Lights, heat, everything!",
+  "master": "f48a0850942567420dede71ac42d956ea27231f9a43e5f15404a9afaac0112d3",
+  "source": "32e7ec9225d18918f2be6025b1ca517e4bbfab1788a484e78aa5e9fc7d0ec38a"
+ },
+ "dawn-3-1": {
+  "actor": "mira",
+  "text": "Eighty.",
+  "fx": "",
+  "feel": "stern",
+  "take": "5855f75e04ba2029",
+  "performance": "[calling out] Eighty.",
+  "master": "b3b31e2b02b9125058d9d1e350e1b7cece91c6a331892298ab9e2f8eb185a5d6",
+  "source": "31ba705bd22a9a49747a1aa53b277ee18a67eaf673c3957ce20ebef5c2c20dd2"
+ },
+ "dawn-3-2": {
+  "actor": "mira",
+  "text": "One hundred.",
+  "fx": "",
+  "feel": "stern",
+  "take": "d4d6b3af0f823e4c",
+  "performance": "[calling out] One hundred.",
+  "master": "c443d42156765ecb180eb4134ce8f94f07f601086892f53aa93abc86e1c7db21",
+  "source": "b0d05ad249cd9e981c8e8cd306c751d475974d7068507b7817f37351dc9e9986"
+ },
+ "dawn-3-3": {
+  "actor": "kaito",
+  "text": "Target locked.",
+  "fx": "",
+  "feel": "stern",
+  "take": "575886f7ac8b988a",
+  "performance": "[terse] Target locked.",
+  "master": "c6f3d0c335ec9b4d0323e1c7f74a9c03e992c9e594d72a442d56b2331cbd5090",
+  "source": "40a66f7014ec0649be8f062a8e7419b62f1138fed5234bd536b09574f8c178b4"
+ },
+ "dawn-3-4": {
+  "actor": "kaito",
+  "text": "Look away!",
+  "fx": "",
+  "feel": "shout",
+  "take": "9464cc9ff1ec8871",
+  "performance": "[shouts] Look away!",
+  "master": "70e55d4a3c7c4af6acf6ef3a236909c254ad7ee5cc12944703a17dbddb7423dd",
+  "source": "8f193ca0f86f8e315073c3cf6456f5b6b0ddc9e77b5c716a0bf20641bc78d41c"
+ },
+ "dawn-3-5": {
+  "actor": "mira",
+  "text": "One hundred and twenty!",
+  "fx": "",
+  "feel": "shout",
+  "take": "a1418cfb7dd9e910",
+  "performance": "[excited shout] One hundred and twenty!",
+  "master": "5dda6fb42404fb73c6bf4f83656ce37f132963b287ebebef209223b0abf58d70",
+  "source": "0828e92d751d1714532cb988f6cc272c71d98777fbffd47e6e63a210b6f4fe25"
+ },
+ "dawn-4-1": {
+  "actor": "juno",
+  "text": "It’s gone.",
+  "fx": "",
+  "feel": "shock",
+  "take": "654cc9675b4dbbbd",
+  "performance": "[stunned] It's gone.",
+  "master": "0f6e84dc9d20a6ad9fb2897b5a8a96672746ecd70a532902f0b79b9b451f3c73",
+  "source": "c65ea54c55e28a778ac64efe47b97a527ec971202f88e88fd50a629b3d45bbb8"
+ },
+ "dawn-4-2": {
+  "actor": "juno",
+  "text": "That whole mountain is just… gone.",
+  "fx": "",
+  "feel": "shock",
+  "take": "96d12bbb5691a7ce",
+  "performance": "[in disbelief] That whole mountain is just… gone.",
+  "master": "d6d957b3abffa9a4038425e13e2ea68eaa2d63b296f71258a159d9974a42ab1a",
+  "source": "93888ee476b82a8e273c73855ec34f9db135eff57470c50bedb11625c95b02a5"
+ },
+ "dawn-4-3": {
+  "actor": "juno",
+  "text": "I can’t stop my hands shaking.",
+  "fx": "",
+  "feel": "sad",
+  "take": "10820b1fe66d01a0",
+  "performance": "[voice trembling] I can't stop my hands shaking.",
+  "master": "b1570fd51be530657cf7d370b67915f15b31a4a38824ec068f412cf8399067b7",
+  "source": "4839a347310faf6cd947ba267e8ea311f367a9a4d0012ea5cc500dee935495ef"
+ },
+ "firstJump-0-0": {
+  "actor": "mira",
+  "text": "The loom is warm, Captain. The last thing we sent through one was a probe. We are still finding pieces of it.",
+  "fx": "",
+  "feel": "warm",
+  "take": "1d1ef596aaa73c84",
+  "performance": "[dry humor] The loom is warm, Captain. The last thing we sent through one was a probe. We are still finding pieces of it.",
+  "master": "41f91a40eb5bd80858fb2f046517c3ffc5503c3dbce82e65f3fb0a0c65b6136d",
+  "source": "b11f0b544a49173c8d1fededd25bf103c5494b3bd544e401f8c5a7070dd791fa"
+ },
+ "firstJump-1-0": {
+  "actor": "mira",
+  "text": "We call it a tacking stitch. Short, loose, and you do not look at it too closely.",
+  "fx": "",
+  "feel": "calm",
+  "take": "39927acc3b285b50",
+  "performance": "[explaining casually] We call it a tacking stitch. Short, loose, and you do not look at it too closely.",
+  "master": "1704787915eea05a8ea7aa944a305bd4b0be86c4e7eb9ae9be455cb7ee498698",
+  "source": "9843528f72eabb3b72df32b9f58d106f19f09c57f2e4d1416f36ab98a58824cf"
+ },
+ "firstJump-1-1": {
+  "actor": "juno",
+  "text": "And if it comes undone?",
+  "fx": "",
+  "feel": "shock",
+  "take": "be6e463e2bb0beb7",
+  "performance": "[skeptical] And if it comes undone?",
+  "master": "5dd991b5d131c65763b3300c75f0de8a444da25d0f49c97a85b07a0318ea999d",
+  "source": "abacf1e13e40e9a606397d23a7a9f3823ac9e9b2eab23f796245550c517d7efc"
+ },
+ "firstJump-1-2": {
+  "actor": "mira",
+  "text": "Then nobody aboard will ever be late for anything again.",
+  "fx": "",
+  "feel": "warm",
+  "take": "183d1b6eb142cf75",
+  "performance": "[deadpan] Then nobody aboard will ever be late for anything again.",
+  "master": "98633099332c36c8d5ed344d27cbcdb7f8e3732cadc1b8ca393c56cfd321c1e4",
+  "source": "74ec06be6dbfb537d173adde29df80808ff504142c1c129f0a69ff5c4ed4f7d6"
+ },
+ "carrionIn-0-0": {
+  "actor": "kaito",
+  "text": "There she is. She still has the Penelope's lines hanging from her jaw.",
+  "fx": "",
+  "feel": "stern",
+  "take": "51bea45c94aa32ad",
+  "performance": "[tense] There she is. She still has the Penelope's lines hanging from her jaw.",
+  "master": "a087f8ef3dee87c8119838a7d4ad4536377c45f68752931e63b26e6e1ffb96e1",
+  "source": "103c9c4d11acd8e9545e531d35f77a64827fa689c15a678bd97ac99f343d287c"
+ },
+ "carrionIn-0-1": {
+  "actor": "mira",
+  "text": "My brother was aboard the Ardent.",
+  "fx": "",
+  "feel": "sad",
+  "take": "398359c5c1265010",
+  "performance": "[contained grief] My brother was aboard the Ardent.",
+  "master": "6496fbf1d50749f1feadb962367e1d3e10344caa3e9e65bd03d1cbfa2314e811",
+  "source": "c43cbbc286619e554c16aa60eb72981a492213e56489e204c386f345371ab543"
+ },
+ "carrionOut-0-0": {
+  "actor": "juno",
+  "text": "She is going down into the storm. All of her.",
+  "fx": "",
+  "feel": "shock",
+  "take": "c37141387955d766",
+  "performance": "[stunned] She is going down into the storm. All of her.",
+  "master": "d60b50e93c6e31c8c02b655b63c74c4b95f694554e59a28aa19faa972bd391ad",
+  "source": "b354686f7dfdb3b7b93e104d09fbf86e825c88c6f72a2afd331e4010289d723a"
+ },
+ "carrionOut-0-1": {
+  "actor": "reyes",
+  "text": "There were eight hundred people aboard that ship.",
+  "fx": "",
+  "feel": "sad",
+  "take": "5aa49fc36ec19f6c",
+  "performance": "[somber] There were eight hundred people aboard that ship.",
+  "master": "1cd541ef670a9a0e24a809f1fc6e30a38eb1015f7a6a1fa1fd1bf1a7971ac7b8",
+  "source": "e9ebac7a942dd4dcecbfacccd74f72a57bfb744953bf3990d109adcac7799be9"
+ },
+ "carrionOut-0-2": {
+  "actor": "kaito",
+  "text": "There were eleven thousand aboard ours.",
+  "fx": "",
+  "feel": "stern",
+  "take": "e3fa270c66f570ba",
+  "performance": "[bitter] There were eleven thousand aboard ours.",
+  "master": "be850b1f2a5de34408e85eb9134a7421f4298312e42eae9a5217697bafe7fa00",
+  "source": "8eee9bcae0548d2f5b1f41bb34ea2666fe6d4a2246f21581d611dbf116478967"
+ },
+ "carrionOut-0-3": {
+  "actor": "reyes",
+  "text": "I know, lad. I can count both.",
+  "fx": "",
+  "feel": "sad",
+  "take": "cc2034a5aa42c5bc",
+  "performance": "[weary, kind] I know, lad. I can count both.",
+  "master": "93f960d450810b745f21d035e86178f15f101be2f67bc60f113512c0a48ae796",
+  "source": "80b715c45de93e51d39f46ad6553e6bb6f7683211f5b4f421b150c794d64f0d7"
+ },
+ "forgeIn-0-0": {
+  "actor": "mira",
+  "text": "There. In Pluto’s shadow.",
+  "fx": "",
+  "feel": "shock",
+  "take": "9b088e75f6addf63",
+  "performance": "[calls out] There. In Pluto's shadow.",
+  "master": "e10856dd1745fced5d406e226ce5229b0debbbb3fb7bb86b643a16d921f62db3",
+  "source": "ad05ed64b0bd43542bc71f5f20f80fd7db7fb81eb313ce2f7ae39113bf900ba3"
+ },
+ "forgeIn-0-1": {
+  "actor": "mira",
+  "text": "The Nightforge. Every thread of the Pall starts here.",
+  "fx": "",
+  "feel": "stern",
+  "take": "f9b2bcd12ad4f06a",
+  "performance": "[serious, clear] The Nightforge. Every thread of the Pall starts here.",
+  "master": "e4d9596b67c482c3fd54d24d05816b170b0b18a6c39d900bbc99317e5301a613",
+  "source": "43604f72f458c2468d9e4560383a24f0c8bf603d926affbdd884238ebc698c64"
+ },
+ "forgeIn-0-3": {
+  "actor": "kaito",
+  "text": "That’s Vane’s ferry.",
+  "fx": "",
+  "feel": "shock",
+  "take": "97292a34de44d023",
+  "performance": "[surprised] That's Vane's ferry.",
+  "master": "9c850edf142a8623a4ae2640557a3cb1e48755909c8ca21f921bb16f802de0f6",
+  "source": "29eb4577af6f24b189248df7e17c6c73713afc916d684b9e0f44c6e48d6f2872"
+ },
+ "forgeIn-1-0": {
+  "actor": "kaito",
+  "text": "Put me under that freighter. I can get inside.",
+  "fx": "",
+  "feel": "stern",
+  "take": "d9047f85a1fb4345",
+  "performance": "[eager] Put me under that freighter. I can get inside.",
+  "master": "8aa615a7dfe5d54e8643501a9f9f246bec467899345f12b68851f8bdb354ff71",
+  "source": "7b0d1c49f65ffc2b07fbc8840d71ff763bea9a5c39762926a73126a9b0da36dd"
+ },
+ "forgeIn-1-1": {
+  "actor": "juno",
+  "text": "You can’t fly a shuttle.",
+  "fx": "",
+  "feel": "warm",
+  "take": "c1e069ede0aa8e0e",
+  "performance": "[skeptical, amused] You can't fly a shuttle.",
+  "master": "8b0215f8a727a20db0839de56c3f4c4b926e1d358e64933f6421ceead86a804a",
+  "source": "2b2018abb24ee28d215bdfc2ff3f5b292cb4a73bdbf8f957b9bde35447e09b76"
+ },
+ "forgeIn-1-2": {
+  "actor": "kaito",
+  "text": "I can land one.",
+  "fx": "",
+  "feel": "stern",
+  "take": "cbb464ec19836f41",
+  "performance": "[protesting] I can land one.",
+  "master": "0e2f08c3326ac275042f3f31ae7a932657eed67a470d1e127642c41989fe4f44",
+  "source": "e51c1d985750dd89a66ba9c2b712481e3ee359fa53009a37c5b58caec81b8a1d"
+ },
+ "forgeIn-1-3": {
+  "actor": "juno",
+  "text": "Once.",
+  "fx": "",
+  "feel": "warm",
+  "take": "3a33c79dca5c2f07",
+  "performance": "[dryly] Once.",
+  "master": "70be251a97dd567bc85493a34e445b5376187b3ab665b4514d4d987f809762ba",
+  "source": "9b3dba2eec559296faeff22af8ce4e67ef361249a29a478d8149997afa72e4f0"
+ },
+ "forgeIn-1-4": {
+  "actor": "juno",
+  "text": "Move over.",
+  "fx": "",
+  "feel": "warm",
+  "take": "cc3b6d9f96345e0f",
+  "performance": "[chuckles, smiling] Move over.",
+  "master": "9a65191d822f4abfc1a96c7a86cc5503ad48fc26eb93c565c39b45e423a6aa28",
+  "source": "38c19a9c3387dd5020878d51856acc1349771671fc577f3294607adc4fae9220"
+ },
+ "atGate-0-1": {
+  "actor": "kaito",
+  "take": "525d48e5b9adfa56",
+  "source": "17efb6225d5802d9de681f6aa81892b5f529d2a0e1dc372fc16b5ce03755da03",
+  "text": "No, Vane. I looked.",
+  "fx": "",
+  "feel": "sad",
+  "performance": "[honestly, ashamed] No, Vane. I looked.",
+  "master": "283f7738f708dcf5b73e3addc98d1cdb9cc106225972f23eb31b4580c0eebc73"
+ },
+ "atGate-0-3": {
+  "actor": "kaito",
+  "take": "21bc7260283dba3b",
+  "source": "464982abcca06f45fab15c4f567fd5a0714bb5a4802dc26ef9812dfa6c2f8bda",
+  "text": "Your fleet’s leaving, Vane. Look out the window.",
+  "fx": "",
+  "feel": "stern",
+  "performance": "[insistent] Your fleet's leaving, Vane. Look out the window.",
+  "master": "f844e2ea1ea1f84a4827b857e652e2789d1f52c861b8a759f3b3f393b1e2cac0"
+ },
+ "atGate-0-6": {
+  "actor": "kaito",
+  "take": "da54d0822ab23de9",
+  "source": "dca7f76b009ba8f99f423c554da7d7188cf6ce424bf8519a2496b950ae257865",
+  "text": "That core could heat your city for years. Let me open the mains.",
+  "fx": "",
+  "feel": "stern",
+  "performance": "[urgent, persuading] That core could heat your city for years. Let me open the mains.",
+  "master": "40bc019e8cd0bbae81e0ba5dd4a2549657d8c8008e12babe568f0eb1e57cc1b3"
+ },
+ "atGate-0-8": {
+  "actor": "kaito",
+  "take": "7b1625ec0533f8b5",
+  "source": "9f23d62d05971f4a168d027569e45a4674874eea2123e5905fabc1a369df51d1",
+  "text": "And if I walk away, what happens to Earth?",
+  "fx": "",
+  "feel": "stern",
+  "performance": "[hurt, angry] And if I walk away, what happens to Earth?",
+  "master": "efa9e8f8ea29b1f6f020dbb9cbc8222bf6dcaab1c34c59349d5aa0bcdf7af685"
+ },
+ "firstCut-0-1": {
+  "actor": "kaito",
+  "take": "8912c54efc1370b5",
+  "source": "86a1322153f3a0ee226e14bce867ce0c2e662ee609a10942b410505f5a59be95",
+  "text": "I can’t.",
+  "fx": "",
+  "feel": "stern",
+  "performance": "[resolute] I can't.",
+  "master": "2b6820ba92861b23f16371078efa221532238fc13cd6f0e37df90c13bbfa4ed5"
+ },
+ "forgeOut-2-0": {
+  "actor": "adeyemi",
+  "text": "Captain, there’s a break in the Pall.",
+  "fx": "radio",
+  "feel": "stern",
+  "take": "051cc307fb65c5d6",
+  "performance": "[astonished] Captain, there's a break in the Pall.",
+  "master": "f3c6ba226fd9c544f7fb9d16fb14d8b0ad9120d9f06885d6185458da79f07bbe",
+  "source": "cdf1478f80861062c0b9e22592b371c76eaa1b763fa94071bced255231ccdfb9"
+ },
+ "forgeOut-2-1": {
+  "actor": "adeyemi",
+  "text": "There’s sunlight on the ice.",
+  "fx": "radio",
+  "feel": "warm",
+  "take": "c2b9b80b07e09a55",
+  "performance": "[overwhelmed with joy] There's sunlight on the ice.",
+  "master": "03d793ec68942339155b89f2fcf2bf5492c81d4e1777b80866c8c84b2cb741a3",
+  "source": "316250e2f275b7a609f6700d33871f357a92fc8663facbf6b6b2750179fba954"
+ },
+ "forgeOut-year-0": {
+  "actor": "adeyemi",
+  "text": "The gap will close again in a year.",
+  "fx": "radio",
+  "feel": "sad",
+  "take": "f9bc149ead770d01",
+  "performance": "[somber] The gap will close again in a year.",
+  "master": "257fe8769a4eacb6236f838f84e0e085212ec34d88fb1aa2900741667479e7b4",
+  "source": "0589d4631d0f02f23d881db91407a1b282696ba2022223e961a833e6ad741104"
+ },
+ "forgeOut-4-0": {
+  "actor": "mira",
+  "text": "Ready, Captain!",
+  "fx": "",
+  "feel": "warm",
+  "take": "4d52cf36a1b1f196",
+  "performance": "[pleased] Ready, Captain!",
+  "master": "c4594c40bba0e02e1682ac87923c3dd6d6bc18415fa9adbe3756dcfaf68b24a1",
+  "source": "cf1e037c485ed72050e9e3a7ae87ba186474f0ba7bd20543ace97ddcdf75fe46"
+ },
+ "forgeOut-4-1": {
+  "actor": "mira",
+  "text": "Loom’s steady.",
+  "fx": "",
+  "feel": "stern",
+  "take": "d38535d89297bb9a",
+  "performance": "[brisk announcement] Loom's steady.",
+  "master": "7f681fccb54401479f07963059c984619ea3084751617fc2f048d711ce35b045",
+  "source": "ce72d5d610cabce56edd79436ed5f79029c1596279b93001330bb2b2015b36f7"
+ },
+ "forgeOut-4-2": {
+  "actor": "mira",
+  "text": "Folding in three… two… one.",
+  "fx": "",
+  "feel": "stern",
+  "take": "471a919de1e2725c",
+  "performance": "[steady countdown] Folding in three… two… one.",
+  "master": "09ecc214736d976eb9178d7f23230624225f7c8134f7324575966e9ac369808c",
+  "source": "b84c5eaef5caa9ff54e6bfbf27a2bc3a290fb51a99441e0a0ccf1abbd42bf75e"
+ },
+ "forgeOut-4-3": {
+  "actor": "mira",
+  "text": "Pull the thread!",
+  "fx": "",
+  "feel": "shout",
+  "take": "c49c53b2220bb35a",
+  "performance": "[triumphant shout] Pull the thread!",
+  "master": "a27691b2a5ccee8f510addaba5c17228c82a84b6178adef00ce753a4c6d9303c",
+  "source": "ee744f82c2f83c351c67ed4440899bc8fe1c69e156fde89baee3bb9513866a6d"
+ },
+ "glassIn-0-0": {
+  "actor": "juno",
+  "text": "Another sun. We are standing under another sun.",
+  "fx": "",
+  "feel": "warm",
+  "take": "76c96f7740a91ea3",
+  "performance": "[wryly] Another sun. We are standing under another sun.",
+  "master": "7e4d1b9aa09bb282715ada997df64b9296d6dc765b507bdda8dc0e113bfb01c2",
+  "source": "905657d8495e84c7134290dab3baa5fa5fe478465ff6c99f14853dfd99a3ba19"
+ },
+ "glassIn-0-1": {
+  "actor": "reyes",
+  "text": "The drive needs lens crystal, and that desert is made of it. So is whatever is moving under the sand.",
+  "fx": "",
+  "feel": "stern",
+  "take": "9e8de508c7b5123a",
+  "performance": "[firmly] The drive needs lens crystal, and that desert is made of it. So is whatever is moving under the sand.",
+  "master": "806cc1cf1ae661f3ee7916d8e4cef9f5a7c5ece09ea476d841ca3d23c6b06f0d",
+  "source": "fd85b22f083c47896e928792238825d2751fbf5886701e34cd5b4f5ffefe9e4f"
+ },
+ "glassIn-1-1": {
+  "actor": "mira",
+  "text": "Take your name off the top and carry the drill, Pip.",
+  "fx": "",
+  "feel": "warm",
+  "take": "17f458b4e4fcca1b",
+  "performance": "[wryly] Take your name off the top and carry the drill, Pip.",
+  "master": "8cb876bc078a226422f28227396838ef36486d3256cd356a814b49dc8335e4ec",
+  "source": "b07770cfb96df78629df84113d67b2c48f80ea0bfe81176ca30fbc4184c8275b"
+ },
+ "glassOut-0-0": {
+  "actor": "kaito",
+  "text": "It was not guarding the crystal. It was guarding those. They are eggs.",
+  "fx": "",
+  "feel": "sad",
+  "take": "86b92ac9b3471d32",
+  "performance": "[grieving] It was not guarding the crystal. It was guarding those. They are eggs.",
+  "master": "0ba55ec3d6c60b777970dd75a800e86eb9deac52f4ff434c64630d40f06c4092",
+  "source": "fe4d3541230a0846d6eff7aec9b3ae9e0483ba3c06c3019bd3701d9156dea206"
+ },
+ "glassOut-0-1": {
+  "actor": "reyes",
+  "text": "Leave them the shade. We have what we came for.",
+  "fx": "",
+  "feel": "warm",
+  "take": "8afd99de0426c993",
+  "performance": "[wryly] Leave them the shade. We have what we came for.",
+  "master": "4a56667d069fe28bd4b43eb140927a450cb16b905b0e2d3f7302436108442f51",
+  "source": "f0e630072f5dfd5d8a78c01cad35dc66a0db7da2444aa815f94cbd9742d720b9"
+ },
+ "glassOut-1-1": {
+  "actor": "reyes",
+  "text": "If you rest, a year. If you do not rest, less.",
+  "fx": "",
+  "feel": "sad",
+  "take": "30612cd00d91d4e1",
+  "performance": "[gentle but firm] If you rest, a year. If you do not rest, less.",
+  "master": "5a2880c241ef4ade2142a18a900dbad5c64d323439d60b1ac93ca9cd791eb1f0",
+  "source": "0b7b75db48917fb5a6162327aa6b60e871fdbd138b932fc427596c844732eb80"
+ },
+ "choirIn-0-1": {
+  "actor": "juno",
+  "text": "I have lost two buoys in there. They did not break. They just stopped answering.",
+  "fx": "",
+  "feel": "shock",
+  "take": "9a5eab930231a94f",
+  "performance": "[alarmed] I have lost two buoys in there. They did not break. They just stopped answering.",
+  "master": "6292e293ea880ff2efbfce853f1a27f3680a2c324dbfe33b373abf00cff1a373",
+  "source": "491d3aa3e349ca86d141bc1126b1e81959bcf594f29a21c6ac95020f42cf76c3"
+ },
+ "choirOut-0-0": {
+  "actor": "reyes",
+  "text": "It was not hunting us. It was calling. All this time it thought there might be another one.",
+  "fx": "",
+  "feel": "sad",
+  "take": "d0fc4f91535cee00",
+  "performance": "[grieving] It was not hunting us. It was calling. All this time it thought there might be another one.",
+  "master": "cb185fec7eb6f30e456ef5f3ad67f0c95a24b444bc73f6933d8df37968a1917b",
+  "source": "cbce421b462b531e2db97df87b839ab06dbe756a19b00f53e1de46d6075b5aac"
+ },
+ "choirOut-0-1": {
+  "actor": "juno",
+  "text": "It let us go, in the end. Did you hear? It changed the song.",
+  "fx": "",
+  "feel": "sad",
+  "take": "97608388e80ef4df",
+  "performance": "[grieving] It let us go, in the end. Did you hear? It changed the song.",
+  "master": "71f14d46022eff888e0df45097f33cc94de6aa06f3b0d3cf7eb63694f74bd094",
+  "source": "9984ec9f4efca46342b3a652f2563e3f445aaeff79ba180512ee0c4185911c5b"
+ },
+ "crossing-0-1": {
+  "actor": "mira",
+  "text": "Mama? It is me. Yes, I am eating.",
+  "fx": "",
+  "feel": "warm",
+  "take": "05ff38f91a08c5cc",
+  "performance": "[fondly] Mama? It is me. Yes, I am eating.",
+  "master": "ff61e2adbb4507b6e752b5bc65a40c1697b3cd31cf98e5214837c6ff1a021eac",
+  "source": "abd5bf5eaf2cc1b1719467cc90052b9aee5a22143731777146e17d3a958a3cee"
+ },
+ "crossing-0-2": {
+  "actor": "kaito",
+  "text": "There is nobody on my list. I will just listen, if that is all right.",
+  "fx": "",
+  "feel": "sad",
+  "take": "0d5212f9598cd7b8",
+  "performance": "[wistful] There is nobody on my list. I will just listen, if that is all right.",
+  "master": "bb1d70c8aea345b6a089090e8b651b58ac4f0340a2a2f47c1fcc219ecfc0a9d7",
+  "source": "5c404b9a66703abe53cbbec4b5d45b9c47aae5db423a32200d75f2f4680e8a24"
+ },
+ "crossing-0-3": {
+  "actor": "juno",
+  "text": "Then come and shout at my sisters with me. There are five of them. They will adore you.",
+  "fx": "",
+  "feel": "warm",
+  "take": "32a1e390ab5b7f62",
+  "performance": "[wryly] Then come and shout at my sisters with me. There are five of them. They will adore you.",
+  "master": "d4c13799c7f5cf07745bed31130048a9c277f03dae07d18b012fad4a27322be2",
+  "source": "1e76beb8927791833c459311dedd824de019488330f589b10014e85301dc8cdb"
+ },
+ "crossing-2-0": {
+  "actor": "narrator",
+  "text": "Behind them lay every place a human being had ever stood. Ahead there was only the dark, and one small light in it.",
+  "fx": "",
+  "feel": "calm",
+  "take": "e49b9b7aafc869c3",
+  "performance": "[reflective] Behind them lay every place a human being had ever stood. Ahead there was only the dark, and one small light in it.",
+  "master": "616b1d0a340fa78d62454855695cfedc7f7c14f89e626b7b4f95cc040d0c6130",
+  "source": "a283222934cc7aa0dcc6b73491be1e034c5d444c7a3104caaa800fdedc9c5155"
+ },
+ "crossing-4-0": {
+  "actor": "narrator",
+  "text": "Two and a half million light years remain. Orihime, sail on. Three hundred and one days.",
+  "fx": "",
+  "feel": "calm",
+  "take": "48d5ffa39ea718b3",
+  "performance": "[solemn, hopeful] Two and a half million light years remain. Oh-ree-hee-meh, sail on. Three hundred and one days.",
+  "master": "0ba3ca0d6736f115ca7d97c9be5992f98dafbbbdbbbab810f8f8b327a6ebba3c",
+  "source": "0eefe714caef66372975a3ddc262c000318b9f0642f4d7831ec73b45b67b265d"
+ },
+ "secretBox-0-1": {
+  "actor": "juno",
+  "text": "Why does the tune make me feel so small?",
+  "fx": "",
+  "feel": "shock",
+  "take": "7ba43f1f05eeace9",
+  "performance": "[alarmed] Why does the tune make me feel so small?",
+  "master": "0d748558afc7afcb57294c87399dcd02e8a85275992fce12502f1750f72ce6a2",
+  "source": "aed53b3bcb41f70da823890ff9b5da70de35345da81ed1ff656eb33293b7386e"
+ },
+ "secretBox-0-2": {
+  "actor": "kaito",
+  "text": "Juno. I do not think we are getting bigger. I think the box is.",
+  "fx": "",
+  "feel": "shock",
+  "take": "7784244d7900363a",
+  "performance": "[alarmed] Juno. I do not think we are getting bigger. I think the box is.",
+  "master": "404b98f2c329c3aeee2ff4c1626056aa9917bdb198c934f3f023f42abeb2b10d",
+  "source": "e309ab2e62ca1dca0c369e1590fdf7379689d0e1722419e9367123248d1069fc"
+ },
+ "secretPenelope-0-0": {
+  "actor": "kaito",
+  "text": "Hull reads Penelope. The Carrion dragged her here, and then cut her loose.",
+  "fx": "",
+  "feel": "sad",
+  "take": "de475d4fe39890d8",
+  "performance": "[grieving] Hull reads Penelope. The Carrion dragged her here, and then cut her loose.",
+  "master": "7792812feb799ed74707d8586a862ee5a5225a966854e41d68e1079514aac1dd",
+  "source": "6229d1481d2fe0e75a7a19b8e15efbd0e2c1b51b501da7f9036ad58635d307f8"
+ },
+ "penelopeLog-0-0": {
+  "actor": "reyes",
+  "text": "The log runs nine more hours after the reactor died. He got forty people into the boats, and then he went back for the cook.",
+  "fx": "",
+  "feel": "sad",
+  "take": "df041c763863da17",
+  "performance": "[grieving] The log runs nine more hours after the reactor died. He got forty people into the boats, and then he went back for the cook.",
+  "master": "d43e5c2c4c08ed1fbb884c85f18087ac9e99adbc6cbb2c92647284d6640ec792",
+  "source": "94bf3f54c8ac2add5b479382a4b3313f049d741336a99fb8fce038829358be8c"
+ },
+ "secretVault-0-0": {
+  "actor": "mira",
+  "text": "It is hollow. The whole comet is hollow, and somebody left the lights on.",
+  "fx": "",
+  "feel": "warm",
+  "take": "48f54db1940ceed1",
+  "performance": "[wryly] It is hollow. The whole comet is hollow, and somebody left the lights on.",
+  "master": "0299c6401f8a163567da9587bb2e00ad33475d960c8d674368e68bc45190d237",
+  "source": "135a3922838a478414921e16e8ab773f5c12125bd8f8215204ea97ab6ab59764"
+ },
+ "r-harborStart-1": {
+  "actor": "juno",
+  "text": "So, the usual.",
+  "fx": "comms",
+  "feel": "warm",
+  "take": "b8dc5d5511e95baf",
+  "performance": "[wryly] So, the usual.",
+  "master": "3741c9d0b1d7ebbd2b8e1edf85e5bbafbd230c2072df2db72cf99f4f410a1f76",
+  "source": "d54ad67a1283f5a7cd58ec1eab065cbbe41b6983fe18a3407e97097970ea04ad"
+ },
+ "r-harborTram-0": {
+  "actor": "reyes",
+  "text": "This was the tram terminus. I used to buy oranges here. Mind the mortar.",
+  "fx": "comms",
+  "feel": "sad",
+  "take": "05457bdb2e2d70ef",
+  "performance": "[grieving] This was the tram terminus. I used to buy oranges here. Mind the mortar.",
+  "master": "9d19bf0434ec5475290d1b9c3ae0214dead63179b1d22b7f31c51d72e56ad93c",
+  "source": "170a8dd3b4033fc40eaa76bbd0fd8eaf037f1d74bd2f401e37f42f8de61337a0"
+ },
+ "r-harborWalker-0": {
+  "actor": "mira",
+  "text": "That walker is wearing half a building. Break its balance, then hit it while it is down!",
+  "fx": "comms",
+  "feel": "shout",
+  "take": "4d43d8db9bb51671",
+  "performance": "[shouts] That walker is wearing half a building. Break its balance, then hit it while it is down!",
+  "master": "174e237a3406c90367d6883e64587708a94d3dd042e518f6e65db7802aa81217",
+  "source": "270454507e6dfb2f17bb8833758c4fdbb7b8abe7239ee23aeabf980783567a56"
+ },
+ "r-moonStart-1": {
+  "actor": "kaito",
+  "text": "Main guns answer to you. Lead your targets.",
+  "fx": "comms",
+  "feel": "stern",
+  "take": "07e0ccef0afb3348",
+  "performance": "[firmly] Main guns answer to you. Lead your targets.",
+  "master": "876d1d37955edf40b3ff000c8fcf5153ffd1e0d2c0af93695da12e9f132d81ad",
+  "source": "c239ee9073d746d9d5abcc479177cf8da76f4d8fcd47ee4362ca25e196c66370"
+ },
+ "r-moonWave-0": {
+  "actor": "juno",
+  "text": "Fighters, coming around the limb!",
+  "fx": "comms",
+  "feel": "stern",
+  "take": "23a15c164d8694fa",
+  "performance": "[firmly] Fighters, coming around the limb!",
+  "master": "4a3572f43216057a63f7120cd8e5b6f00f579413fa40455f38888a60220b5e4d",
+  "source": "da4850307a0738e974e7115a92a30a66393e5ef1644cda746ac04d9d2c96a9e4"
+ },
+ "r-moonCannon-0": {
+  "actor": "mira",
+  "text": "Line her up first. Pick your moment.",
+  "fx": "comms",
+  "feel": "stern",
+  "take": "087c1c5ae62382a1",
+  "performance": "[firmly] Line her up first. Pick your moment.",
+  "master": "604ea854d1fdaedfec64679650cc9cd1798b01a63982ad9e1eeacb81cb78462c",
+  "source": "5ee6d6515c45de0df0a8a2b483106a70b931bd443a1ecf8a031d6bf4dc97ff60"
+ },
+ "r-brakeOff-0": {
+  "actor": "kaito",
+  "text": "Brake’s off!",
+  "fx": "comms",
+  "feel": "shout",
+  "take": "3eddd2bfad5ae805",
+  "performance": "[shouts] Brake's off!",
+  "master": "352a76c1a2d2f90097b4042ce94b2396ca7762a83f4bebd81c6ba81d73767d7d",
+  "source": "dbd16641757ec5c290a1957d196f54768987ae3b303ad7fbcc00a658ce49ffb1"
+ },
+ "r-rescueTug-0": {
+  "actor": "kaito",
+  "text": "I’ve got thirteen names and a tug sitting idle. Put her down at the relay. Bring them home.",
+  "fx": "comms",
+  "feel": "stern",
+  "take": "de5099d1ab26073b",
+  "performance": "[firmly] I've got thirteen names and a tug sitting idle. Put her down at the relay. Bring them home.",
+  "master": "310922df070408f043be4c647054b888e7191204979dcf70b3998597f8b788be",
+  "source": "86bc74fa0dc23c4b5d5829a79bd410327e3566c4e2ea437374d6f0fc3759a6f4"
+ },
+ "r-screenHits-0": {
+  "actor": "kaito",
+  "text": "She’s taking hits! Get between them!",
+  "fx": "comms",
+  "feel": "shout",
+  "take": "1cdf783cc0d84de4",
+  "performance": "[shouts] She's taking hits! Get between them!",
+  "master": "4702e512a90b99ecca9ba99fa436c0a7762c6374071ecb34849ddd963b1e9a72",
+  "source": "7295cfec1b2b153848c5dc104c99e204ed221c9fc1150d72f97afdbd070b04f2"
+ },
+ "r-screenRepair-0": {
+  "actor": "kaito",
+  "text": "Give her some power before the next wave!",
+  "fx": "comms",
+  "feel": "stern",
+  "take": "71123657c67217d7",
+  "performance": "[firmly] Give her some power before the next wave!",
+  "master": "61ff0a0fe79ddb7ed217a48d1b218bbee890f30822bda49392a5e0adfc5ea1f6",
+  "source": "6eaeeb29ab425c9e0aa5a72f76f2d6b2127c35572d6058e3a72999d319f45fb3"
+ },
+ "r-jupiterSignal-0": {
+  "actor": "kaito",
+  "text": "Faint beacon, low in the clouds. One of our own codes. That is not possible.",
+  "fx": "comms",
+  "feel": "shock",
+  "take": "827ac5e6325a403f",
+  "performance": "[alarmed] Faint beacon, low in the clouds. One of our own codes. That is not possible.",
+  "master": "dee091d0301df3574f9f56478ba702e94ea258b389ac045816f9bb380aa74f67",
+  "source": "a98bafe78d2ac07181311ca9b0a5ba813b043048ec45554a231cde91078e466d"
+ },
+ "r-jupiterHeart-0": {
+  "actor": "kaito",
+  "text": "Turrets are gone! Her heart is open, Captain!",
+  "fx": "comms",
+  "feel": "shout",
+  "take": "a9460182ff798efc",
+  "performance": "[shouts] Turrets are gone! Her heart is open, Captain!",
+  "master": "8cda31ff780230287f6e8b9038453caec9f0ed34ec794bc71c2f2ede911ecaff",
+  "source": "ec61d484e0290ef23253fe238d0b4a10b660c5f2f0ca659e632cd3bb7e999d47"
+ },
+ "r-tugStandby-0": {
+  "actor": "kaito",
+  "text": "I’ve asked for a tug. If we can get her out early, we’ll bring fuel back.",
+  "fx": "comms",
+  "feel": "stern",
+  "take": "aba906d6988408ce",
+  "performance": "[firmly] I've asked for a tug. If we can get her out early, we'll bring fuel back.",
+  "master": "674e7dffff2a42e79d85164662b6a629e32186cdf0889c1f5caf49051e544ad9",
+  "source": "9288ecb684a9705ede5135dd708052a70a5aded3942354dd345ad15c9f663a58"
+ },
+ "r-forgeQuiet-0": {
+  "actor": "kaito",
+  "text": "They don’t know we’re here. Stay behind them, out of the lights. Use your blade. One shot and we wake the whole place up.",
+  "fx": "comms",
+  "feel": "stern",
+  "take": "326a8e7e5a547127",
+  "performance": "[low, clear] They don't know we're here. Stay behind them, out of the lights. Use your blade. One shot and we wake the whole place up.",
+  "master": "df6f1214c10516ce132abc5b424fc96abf4e491f820b46fe9dcbcdc1fd57b798",
+  "source": "1d9fd018ea4804f020e5d87ea252f41759523ee396204ecadb57e21d2a644adb"
+ },
+ "r-forgeAlarm-0": {
+  "actor": "mira",
+  "text": "That’s the alarm! So much for quiet!",
+  "fx": "comms",
+  "feel": "shout",
+  "take": "c8da7d92dcb5cc77",
+  "performance": "[shouts] That's the alarm! So much for quiet!",
+  "master": "1ec66b88bf46852b9e31c95da37f5c729311b243c258ebc463d3df75bfacf6c9",
+  "source": "152152bd653b30490e1994be2e0e246ab1e71f9f151b2667512177846ad8191e"
+ },
+ "r-reefStart-0": {
+  "actor": "kaito",
+  "text": "Some of those engines are still warm. We might find people out there.",
+  "fx": "comms",
+  "feel": "stern",
+  "take": "9ce464ec40f82dcf",
+  "performance": "[firmly] Some of those engines are still warm. We might find people out there.",
+  "master": "1e8a052a795c7df9efc403dfeb87096773ed2f6599909281f6e0ea74e38be874",
+  "source": "64f6c4f110535d7874f06bf3b3bd01046bcf6e420a21f3fb4b5267d289d3fdc8"
+ },
+ "r-reefMines-0": {
+  "actor": "juno",
+  "text": "Mines in the channel! Shoot them before they wake up.",
+  "fx": "comms",
+  "feel": "shout",
+  "take": "e6877df2b358e747",
+  "performance": "[shouts] Mines in the channel! Shoot them before they wake up.",
+  "master": "f608f445d9e803ea48b9fbeea5babd76709745d357b3659286637d9f8b2bbe37",
+  "source": "020a25f06bda3ff08e05ecb9ecac29480c7b58c96bdb86955d3c8ca8335165af"
+ },
+ "r-reefHunter-0": {
+  "actor": "kaito",
+  "text": "There’s a wake! Follow the torpedoes back!",
+  "fx": "comms",
+  "feel": "shout",
+  "take": "2ccf6784ffc49c20",
+  "performance": "[shouts] There's a wake! Follow the torpedoes back!",
+  "master": "25ee891bdd4effb6c0f765d689c558eeb6e2b50189095de0cb7e76d69faf0513",
+  "source": "d74bc715112978c13896b76af78b76956852d18e75cc0577b0756bd5c62ca08e"
+ },
+ "r-reefWolf-0": {
+  "actor": "mira",
+  "text": "Her cloak’s failing! We’ve got it!",
+  "fx": "comms",
+  "feel": "shout",
+  "take": "3c373c48b5f58d42",
+  "performance": "[shouts] Her cloak's failing! We've got it!",
+  "master": "b8536391b57350096995a3fe3f535280a16fe03791049029e0e1523d77b0948d",
+  "source": "c3cea43c93b1156ce972e1c84d7ec28ef73e3cf52061db4130ecb55f84ddad24"
+ },
+ "r-forgeStart-0": {
+  "actor": "mira",
+  "text": "Three shield keys. One door. Try not to touch anything that’s glowing.",
+  "fx": "comms",
+  "feel": "stern",
+  "take": "f27dd6bf57d0611e",
+  "performance": "[wry] Three shield keys. One door. Try not to touch anything that's glowing.",
+  "master": "7a7597c90fb64ea737656a5074694b21e5a1d904b4b8753151a5d0c41e4f017c",
+  "source": "d2c9cafee95f0f14f75c7b1bed7875e49d212adea24d3c76cfcb0dc21ced95b9"
+ },
+ "r-forgeStart-1": {
+  "actor": "pip",
+  "text": "Everything is glowing.",
+  "fx": "robot",
+  "feel": "calm",
+  "take": "61575fc14d290fc3",
+  "performance": "[clearly] Everything is glowing.",
+  "master": "25a6d7a6e7a408363db34653c155825462eeeff2ec3d3aa2845ca6e061d7e9f1",
+  "source": "7f34f8a215c62dbaafc3a0d4f98a3447be3c72f592dcd4267da9b32803343b91"
+ },
+ "r-glassSkiff-0": {
+  "actor": "juno",
+  "text": "Sand skiffs! Keep the throttle open, and ram whatever you cannot shoot.",
+  "fx": "comms",
+  "feel": "warm",
+  "take": "6408d101ee512e8d",
+  "performance": "[wryly] Sand skiffs! Keep the throttle open, and ram whatever you cannot shoot.",
+  "master": "26624c452b90b2cf143162ee96cd0f27f8e5d2982b884c5e699608783dcf719a",
+  "source": "f00bb67b8e077c484b9ce3f106bac294377e3686794d32ba3d511a6c7be5fd0a"
+ },
+ "r-glassFoot-0": {
+  "actor": "juno",
+  "text": "The skiffs will not climb this. We go in on foot from here.",
+  "fx": "comms",
+  "feel": "calm",
+  "take": "2c5068454ec03499",
+  "performance": "[clearly] The skiffs will not climb this. We go in on foot from here.",
+  "master": "2a8a1883523da6ba0f23a3fd4c0870193538da2edf1cb8d705153d16791d79e6",
+  "source": "bc08a6813203c2f9c364b99a158d958d277685819ac9b1364b58bb01b39f68cd"
+ },
+ "r-glassStart-0": {
+  "actor": "reyes",
+  "text": "Do not stand still on the pale sand. It listens for footsteps.",
+  "fx": "comms",
+  "feel": "stern",
+  "take": "e1ee65ad6a749fed",
+  "performance": "[firmly] Do not stand still on the pale sand. It listens for footsteps.",
+  "master": "dd33d1387b480a6b5f764642caf1a0e312e49887166329cbf7a3862562abd3ac",
+  "source": "dbce2d081ce3ff4dbb2ab6298aa3357fa9d7e95494dabe8a0e008ea9f0e3b396"
+ },
+ "r-glassWorm-0": {
+  "actor": "juno",
+  "text": "Something big just went under us!",
+  "fx": "comms",
+  "feel": "shock",
+  "take": "c7b7e2d18a908503",
+  "performance": "[alarmed] Something big just went under us!",
+  "master": "e0437ac46968120ce9c1101a846352c940f05e333ad1f475ddfa8a1249995476",
+  "source": "fce391e8ae5b888958b7857fbf05121b8001e0c453dfe6047df3f16582ec6dd6"
+ },
+ "r-glassQueen-0": {
+  "actor": "reyes",
+  "text": "It bends light. Watch the ground, not the creature.",
+  "fx": "comms",
+  "feel": "stern",
+  "take": "de1a4edfa82fcd32",
+  "performance": "[firmly] It bends light. Watch the ground, not the creature.",
+  "master": "a994035932b0fb7b3edf7e0be9ca57fa62b545f8d1ad0e00af1316aee7024a80",
+  "source": "218629b79e539c68d8fdc77c1376fe8e51644ba9cca8b61f05de7ee0b8ca4d99"
+ },
+ "r-choirStart-0": {
+  "actor": "juno",
+  "text": "Wing is out. It is like flying through somebody else's dream.",
+  "fx": "comms",
+  "feel": "calm",
+  "take": "9cbf87dbf127795c",
+  "performance": "[clearly] Wing is out. It is like flying through somebody else's dream.",
+  "master": "38b00ddc1e0bfe9998b4bebddd4c8f7aa57d6aa367adf6fa1a27689fa1028af3",
+  "source": "e5af3c118dc49f774a9208cb42f9a306d026817bac78bd498b5f1e514832ce87"
+ },
+ "r-choirVault-0": {
+  "actor": "pip",
+  "text": "There is a comet parked over there. Comets do not park.",
+  "fx": "robot",
+  "feel": "calm",
+  "take": "926d738c85aaed15",
+  "performance": "[clearly] There is a comet parked over there. Comets do not park.",
+  "master": "d80126c2c52fa4068faf78b23ab167b3f21a12d60e396df896f78f62f803c402",
+  "source": "d459c290765a53955410357a95e59b1cdcc14a57bbb9edfc0e20619e855aaafa"
+ },
+ "r-choirLow-0": {
+  "actor": "reyes",
+  "text": "Hold your fire a moment. Listen to it.",
+  "fx": "comms",
+  "feel": "sad",
+  "take": "08c6d5289c018686",
+  "performance": "[grieving] Hold your fire a moment. Listen to it.",
+  "master": "541473169c36ecc73f4816fea2cd06f4154497fd05f218853670fecaf04d0582",
+  "source": "3d9ae0048a4735326becd7cea66a04d8c950742a25a979816439f6bd4f8cd7b3"
+ },
+ "r-boxStart-0": {
+  "actor": "pip",
+  "text": "We are three inches tall. My warranty does not cover this.",
+  "fx": "robot",
+  "feel": "calm",
+  "take": "e3747ef29031d902",
+  "performance": "[clearly] We are three inches tall. My warranty does not cover this.",
+  "master": "cc1b48ce2cb940b70fcf502c466268b22a436d95af93e27a7530462a6bf8952c",
+  "source": "ad1ae49d31eccdea61cdaef7e551a857ee495af303d2630ab6fc3d31cf8603dd"
+ },
+ "r-penelopeStart-0": {
+  "actor": "kaito",
+  "text": "No power, no air. Something is still walking about, though.",
+  "fx": "comms",
+  "feel": "stern",
+  "take": "5d372f5aba3cfc0b",
+  "performance": "[firmly] No power, no air. Something is still walking about, though.",
+  "master": "af6a61a73afe446869a67893cd9f174be67e4e37283e4e705fe0169b64846a95",
+  "source": "23b6300c033b8d3b0cab1308447752ed7dfb50fdefe250efeec6ac438973dbe3"
+ },
+ "r-penelopeStart-1": {
+  "actor": "reyes",
+  "text": "They hate the light. Hold a lamp on them, and strike while they cannot move.",
+  "fx": "comms",
+  "feel": "stern",
+  "take": "79c24496c03de326",
+  "performance": "[firmly] They hate the light. Hold a lamp on them, and strike while they cannot move.",
+  "master": "c749b081235c7d15660d53aaa16c96349d6ab5aeb1a1b6a2b5c46616cd8b9f7f",
+  "source": "3922f5ed1bc942b6d20699523b2c73e9370ce3c1255337f24e7f722626551eba"
+ },
+ "r-vaultStart-0": {
+  "actor": "mira",
+  "text": "No heroics. Fill the holds and go.",
+  "fx": "comms",
+  "feel": "stern",
+  "take": "ae110924fe90ea7a",
+  "performance": "[firmly] No heroics. Fill the holds and go.",
+  "master": "387ed620a78f0fb5d18efdf98b6a505745e6776fc1a118a23c3eacf49cb3bd7e",
+  "source": "abbc557da6f99087252c2be8fdb583e811bcceb112d4f4e2e10711f4a619983c"
+ },
+ "r-shipHurt-0": {
+  "actor": "mira",
+  "text": "Hull is buckling! We cannot take much more of this!",
+  "fx": "comms",
+  "feel": "shout",
+  "take": "3e05bd854a81aa9e",
+  "performance": "[shouts] Hull is buckling! We cannot take much more of this!",
+  "master": "f913beb64b8f5ad98902c220ca86499a301f2b383ab0a3c0f6f73fadd0d0f415",
+  "source": "8e506ad746a16aa6c2ccb4a88b5c38eb61837ac6d04fb7e24c15836263deea88"
+ },
+ "r-shipCannon-0": {
+  "actor": "mira",
+  "text": "Dawn Cannon ready!",
+  "fx": "comms",
+  "feel": "stern",
+  "take": "c47bc309a2ae89da",
+  "performance": "[firmly] Dawn Cannon ready!",
+  "master": "1376a8631a33aa2339db1009d51789c3f7974b08b228fea2f95501e7857593ff",
+  "source": "2b677fccfe7766cb119e93f777ec76ba2ed89c90330ca0967cefd0245e535662"
+ },
+ "r-downed-0": {
+  "actor": "reyes",
+  "text": "One of ours is down. Get to them!",
+  "fx": "comms",
+  "feel": "shout",
+  "take": "b249462b81173ec5",
+  "performance": "[shouts] One of ours is down. Get to them!",
+  "master": "e196ad34038f6359e5ecca590eb2d4123d506a548707b487c7480e5ab0f6a6b1",
+  "source": "eaa6db7f93f0a8d265655e53f59e344c5e45f9cf7456a134f51968cbeaf0dfee"
+ },
+ "r-bossDown-0": {
+  "actor": "kaito",
+  "text": "Target destroyed. I say again, target destroyed!",
+  "fx": "comms",
+  "feel": "shock",
+  "take": "f973f80675068679",
+  "performance": "[alarmed] Target destroyed. I say again, target destroyed!",
+  "master": "e158cd76ab5329f5bd09d04accb446cd4e7d560aa454821fd6089955e27545b1",
+  "source": "e6e5c47f53fe9e2949ce044a35171754b2ee06ac3510c13c64455f5d43c66a8f"
+ },
+ "r-jumpSpin-0": {
+  "actor": "mira",
+  "text": "Loom is turning. Three knots on the thread. Pull as each one crosses the eye.",
+  "fx": "comms",
+  "feel": "stern",
+  "take": "be9dfc130cf5a0c7",
+  "performance": "[firmly] Loom is turning. Three knots on the thread. Pull as each one crosses the eye.",
+  "master": "881d0b5c389d8f940085bc657f72ec6af53e69307ef7cdcca0a6d8afe2939e56",
+  "source": "f8553db735c237e43b22b9f603eef2a0356a51d15e17155fef2480ee88f44869"
+ },
+ "r-jumpOut-0": {
+  "actor": "juno",
+  "text": "Stars are where they should be. We are through!",
+  "fx": "comms",
+  "feel": "warm",
+  "take": "d478470f5e649528",
+  "performance": "[wryly] Stars are where they should be. We are through!",
+  "master": "8d5d779cd7b0f01d64895da95b6ac95a863320b9936c909366ee5ea0e8dc71b2",
+  "source": "b5de4ecf4d0ac6fd98bb1eb41b0c13cd9642b31587bd69ec6c1edca74a5c07a8"
+ },
+ "r-jumpClean-0": {
+  "actor": "mira",
+  "text": "Not a thread out of place. I have power to spare, so every weapon aboard is charged.",
+  "fx": "comms",
+  "feel": "warm",
+  "take": "96244e05ce73e5f9",
+  "performance": "[wryly] Not a thread out of place. I have power to spare, so every weapon aboard is charged.",
+  "master": "00bcacb2d4e7cca0b1172e3d0b8f6466402bf769ad2b07327f907c4cdb69bae8",
+  "source": "b269527ae95aed5e56d21301ecfaeeeb3794c7d76aed9c91bb1b35a0159a1bf8"
+ },
+ "r-jumpFair-0": {
+  "actor": "mira",
+  "text": "That will hold. I would not lean on it.",
+  "fx": "comms",
+  "feel": "calm",
+  "take": "71342c46edb73504",
+  "performance": "[clearly] That will hold. I would not lean on it.",
+  "master": "fb7320c979e6c30149bebce855c86ac1b69e984f566940567c02754083df9497",
+  "source": "7758d2c273cfcdd9f0c1e863bc4c0c9364a8621b6fc1fb2fd67048b116e0d1e2"
+ },
+ "r-jumpRough-0": {
+  "actor": "mira",
+  "text": "We are through. I would not call that sewing.",
+  "fx": "comms",
+  "feel": "calm",
+  "take": "646416b338c6bd27",
+  "performance": "[clearly] We are through. I would not call that sewing.",
+  "master": "892030830353a00e4fc800b07449f0aafb396b670ba981798e263e0fdd8853ff",
+  "source": "80200e859f8b6425a0cd342428f49ac6d4ef99c681481da581a47073abbcca22"
+ },
+ "t-tonicPip-0": {
+  "actor": "pip",
+  "text": "I cannot drink. I have, however, logged that I was thought of. Twice.",
+  "fx": "robot",
+  "feel": "calm",
+  "take": "de28323675509f72",
+  "performance": "[conversational] I cannot drink. I have, however, logged that I was thought of. Twice.",
+  "master": "51b6b2ed88332ad40836ff5189eb63f9b26c8642c8bf39834459ddf8dce4139d",
+  "source": "dc90764c6fd44b76a21016f745500e609d54320d17db1ac17b340680fb2c8e03"
+ },
+ "t-tonicJuno-0": {
+  "actor": "juno",
+  "text": "Sleep? I have a wing of nine, and six of them are nineteen. Give it here. Cheers. Oh, that is horrible.",
+  "fx": "",
+  "feel": "warm",
+  "take": "569e8c4835e89fc3",
+  "performance": "[smiling] Sleep? I have a wing of nine, and six of them are nineteen. Give it here. Cheers. Oh, that is horrible.",
+  "master": "800e8ca1e94ad177795c46218f797467838d333eded834b35270e03fca12b997",
+  "source": "f082b1baf04df4c0b397fa8ac9466da0bb3c1d19d49264547dd1b2ed9b509a96"
+ },
+ "t-tonicKaito-0": {
+  "actor": "kaito",
+  "text": "Thank you. I do sleep. Just not when it is quiet.",
+  "fx": "",
+  "feel": "calm",
+  "take": "e13e4b635d76a0c8",
+  "performance": "[conversational] Thank you. I do sleep. Just not when it is quiet.",
+  "master": "7a1f9fdb92a0dd65c2c3681e3498d7c52dac484e50e918de6e87d59c88c7b8b3",
+  "source": "76282c6deaaea8519b60917495f8e0b90568753354bde4b291f4d9e8c399721f"
+ },
+ "t-mira1-0": {
+  "actor": "mira",
+  "text": "Mind the cable. And that one. That one will kill you, so mind it most.",
+  "fx": "",
+  "feel": "warm",
+  "take": "c64d0cb70c9dea7c",
+  "performance": "[smiling] Mind the cable. And that one. That one will kill you, so mind it most.",
+  "master": "a37df16bda778f7827aaa275637f62166ead46f86ebe9ec35d54c83f56b21e80",
+  "source": "7073d09678f97216f71494fd1a35ce95f997e65b8ba4791c2b4ea1e1f5410d1a"
+ },
+ "t-mira1-1": {
+  "actor": "mira",
+  "text": "Bring me scrap and cores, and I will make this ship do things her builders would write to me about.",
+  "fx": "",
+  "feel": "calm",
+  "take": "b4444061d093b77c",
+  "performance": "[conversational] Bring me scrap and cores, and I will make this ship do things her builders would write to me about.",
+  "master": "2511b4ed5a569d224995d305dc1e5c3b3d534063c88619ff538fbc9a0eb4264b",
+  "source": "94cacd21e2bf83875d0c8fd47543f7a04e164edd6baf2d9852a5ac1aaa45b838"
+ },
+ "t-mira1-a0": {
+  "actor": "mira",
+  "text": "What day is it? No, do not tell me. I was happy.",
+  "fx": "",
+  "feel": "calm",
+  "take": "e055d817f65a36b6",
+  "performance": "[conversational] What day is it? No, do not tell me. I was happy.",
+  "master": "859d63497b78a166e6ba3f350c24811e87dd3f629129cd81e402a2af0659162f",
+  "source": "896a846d64732d6e0ba29539fb383489031d0852b7e1f65f38bcb2dbf93b432e"
+ },
+ "t-mira1-b0": {
+  "actor": "mira",
+  "text": "Guns, armor, engines, and a new coffee pot. In the other order.",
+  "fx": "",
+  "feel": "stern",
+  "take": "32f80b8648ecf5cd",
+  "performance": "[earnest] Guns, armor, engines, and a new coffee pot. In the other order.",
+  "master": "014ad4951872e66697e031a7da19776d38df199f5b7a0ca5b5b36d23eda20b55",
+  "source": "8e4f4dc33ce8b53bb8d6dabd52e776ee878889e0a35473a236e648978c3beab7"
+ },
+ "t-mira3-0": {
+  "actor": "mira",
+  "text": "Oh, that is lovely. Listen to it ring. You cannot buy that. There is nobody left to buy it from.",
+  "fx": "",
+  "feel": "warm",
+  "take": "265b35b2b0d5040f",
+  "performance": "[smiling] Oh, that is lovely. Listen to it ring. You cannot buy that. There is nobody left to buy it from.",
+  "master": "cc91f462aafd9de5848ec20ff71808b1a87b6ac50dc3793761e42ed9b967abf8",
+  "source": "7e879da541df1f956ad2bba0c2de3791a9d4e496a00e0f0719ad620b68028d03"
+ },
+ "t-mira3-1": {
+  "actor": "mira",
+  "text": "The main guns are rebored. Do not tell the captain how. She will ask you. Look stupid.",
+  "fx": "",
+  "feel": "calm",
+  "take": "50b87de311f4d9f5",
+  "performance": "[conversational] The main guns are rebored. Do not tell the captain how. She will ask you. Look stupid.",
+  "master": "cfa5d617d9a6419a1d93297f4a810924c9c18bc262ff734fb8e0aed4b58204d5",
+  "source": "36593858232ba633300a75c1ad475eedd9377c24cff19ed7b54bba8744e4027f"
+ },
+ "t-mira2-0": {
+  "actor": "mira",
+  "text": "Those asteroids you keep hiding behind. Have you ever looked inside one? Star iron. It is older than the sun.",
+  "fx": "",
+  "feel": "calm",
+  "take": "e5dcca7ca72861e3",
+  "performance": "[conversational] Those asteroids you keep hiding behind. Have you ever looked inside one? Star iron. It is older than the sun.",
+  "master": "9001ee326b60a70d3677ac02b351c525bea16ba779228fe03b2b007aab2f65bf",
+  "source": "97f1a74c88089b92dbb2ad761e7a78a3e06f67835cd3af985dcd718a6fd1537c"
+ },
+ "t-mira2-1": {
+  "actor": "mira",
+  "text": "Crack six of them open for me. Shoot them, ram them, shout at them. I am not particular.",
+  "fx": "",
+  "feel": "warm",
+  "take": "1caa0c13ec767e00",
+  "performance": "[smiling] Crack six of them open for me. Shoot them, ram them, shout at them. I am not particular.",
+  "master": "828af19fbcc939b2808acad4fcc5d083b49006766cd5de727f3b8a54debe6fd0",
+  "source": "b1056b7c43b3899648fe276d7e9b29c896051d726cbaaf90eb4222a2d31fb67f"
+ },
+ "t-mira2-a0": {
+  "actor": "mira",
+  "text": "A bigger bang. I know my audience.",
+  "fx": "",
+  "feel": "warm",
+  "take": "dbba5c47c16d603c",
+  "performance": "[smiling] A bigger bang. I know my audience.",
+  "master": "bce03be92b6105cc0c9c0475ff67bdd05393b95ac0771474ca5f187c1e0172e5",
+  "source": "cb3b532fcd49cd98e3b3a3b12124e4b50da909fe70959cbd96a46c0f0dbfe863"
+ },
+ "t-mira2-b0": {
+  "actor": "mira",
+  "text": "That is what worries me. Six. Not the whole belt.",
+  "fx": "",
+  "feel": "warm",
+  "take": "7a3dcded9f6ed51b",
+  "performance": "[smiling] That is what worries me. Six. Not the whole belt.",
+  "master": "13a4cedd3e3d84a29c0f71b78382eaac061a405d5cfbc86c2528bfca7e7c6c32",
+  "source": "a65687a206ee62352beaf9194dc5d5c3df031990f56f78915f4e44dcae32bfbb"
+ },
+ "t-mira4-0": {
+  "actor": "mira",
+  "text": "Jonas was on the Ardent. Engine room, same as me. We used to race each other at cleaning a valve.",
+  "fx": "",
+  "feel": "sad",
+  "take": "2a6a9a50be8657bb",
+  "performance": "[reflective] Jonas was on the Ardent. Engine room, same as me. We used to race each other at cleaning a valve.",
+  "master": "bff4f159ee211da4280f0325c8dd8193fc98c45600aa467a242ce40ce88ba49c",
+  "source": "8f03c6236d377b4cda9da08b854e9ef935a5f6f5ecc243999e306755cc372484"
+ },
+ "t-mira4-1": {
+  "actor": "mira",
+  "text": "I watched the Carrion go down, and I waited to feel it. I just thought, that reactor was badly shielded. Somebody should have told them.",
+  "fx": "",
+  "feel": "sad",
+  "take": "7b307905bc2256f3",
+  "performance": "[reflective] I watched the Carrion go down, and I waited to feel it. I just thought, that reactor was badly shielded. Somebody should have told them.",
+  "master": "4c2f0f8a1627237ece9bc627c8ec1b455fb13acc2266ec8da960283f6f6b3da7",
+  "source": "aa625ef26b44c71cc52d558d279d053cdcb34a3d7f1a5942fb71cfdfb12f277a"
+ },
+ "t-mira4-a0": {
+  "actor": "mira",
+  "text": "No. Right. Thank you. Pass me that spanner, and stay a minute.",
+  "fx": "",
+  "feel": "sad",
+  "take": "020ab0d3f5db28ef",
+  "performance": "[reflective] No. Right. Thank you. Pass me that spanner, and stay a minute.",
+  "master": "b3a985f8ee1f9d6f564a399436455c5d76112f9c411877db9a35fb39b23ae86c",
+  "source": "20286e741b2658cd8278bfc6d56597409a380b8218496bec363fcab1b637d306"
+ },
+ "t-mira4-b0": {
+  "actor": "mira",
+  "text": "He would say the welds are ugly. He would be right, too. Go away, you have made my eyes hurt.",
+  "fx": "",
+  "feel": "warm",
+  "take": "129c76c3e9203768",
+  "performance": "[smiling] He would say the welds are ugly. He would be right, too. Go away, you have made my eyes hurt.",
+  "master": "50d2a5a5bbeb25ea4cbef59e6242c8835cd5072e8046551fdc6ea0bdb3f1f727",
+  "source": "70b4d9fa9097f34435f5f3bb2a514baa94c00b131ac742df0498ab43bf044169"
+ },
+ "t-mira5-0": {
+  "actor": "mira",
+  "text": "I cleaned the number two valve this morning. Four minutes, ten seconds. That is his record. That was his record.",
+  "fx": "",
+  "feel": "warm",
+  "take": "79e298de230d9cec",
+  "performance": "[smiling] I cleaned the number two valve this morning. Four minutes, ten seconds. That is his record. That was his record.",
+  "master": "251b5de80e0a3ee912debe50b1de3a20a1d67c76770b4971665497d8723a5e5e",
+  "source": "db4f74e3f8a3231e150739a20b5891fc76685722cf071d3e4eddc0542bd2c78b"
+ },
+ "t-mira5-1": {
+  "actor": "mira",
+  "text": "I put his name on the inside of the cover. Nobody will ever see it. But she will run a little better, I think.",
+  "fx": "",
+  "feel": "calm",
+  "take": "753c0f2a400f9b25",
+  "performance": "[conversational] I put his name on the inside of the cover. Nobody will ever see it. But she will run a little better, I think.",
+  "master": "6a45d5aee3210d52b2e357334568485771fac44e1fb3a3dd7811e2155f7c4f67",
+  "source": "21ed16d75bd3a026d9f10c2b7e282de2595784b1e62fa36ed667a48aa6764d7e"
+ },
+ "t-reyes1-0": {
+  "actor": "reyes",
+  "text": "You again. Sit. Breathe. Other arm. You have two, I checked.",
+  "fx": "",
+  "feel": "warm",
+  "take": "43c25a2dca0fe99d",
+  "performance": "[smiling] You again. Sit. Breathe. Other arm. You have two, I checked.",
+  "master": "4f44e67aa91a4e9120a04d22bb5b80eedb983d492c9990927d2329da124ddca6",
+  "source": "ebba8da124cf5028da333d0e4f60c52625a2baef8593cfefe7383251c07046a4"
+ },
+ "t-reyes1-1": {
+  "actor": "reyes",
+  "text": "I have forty beds and one orange. I am keeping the orange for morale. Nobody is allowed to eat it.",
+  "fx": "",
+  "feel": "calm",
+  "take": "be64ab1b157656d8",
+  "performance": "[conversational] I have forty beds and one orange. I am keeping the orange for morale. Nobody is allowed to eat it.",
+  "master": "385ead681ac984f11fed16074bfdb219725385ec308637da773d9d3e68066e05",
+  "source": "9dc62f2c3f154d5cebd51b97e4c321bf585285418e0a99c29a9dd391082156b7"
+ },
+ "t-reyes1-a0": {
+  "actor": "reyes",
+  "text": "Mine. Go on, out. You are healthy. It is upsetting the patients.",
+  "fx": "",
+  "feel": "warm",
+  "take": "718ac981ebe38a0b",
+  "performance": "[smiling] Mine. Go on, out. You are healthy. It is upsetting the patients.",
+  "master": "d69b4b4c4070aba12fc34a72c4acfef543f71914bff8800f4d95c07349eeda41",
+  "source": "89c835ecc013a10eebc91132cf2d0e38863c09e298bb33b1def32b2a9faea7ab"
+ },
+ "t-reyes1-b0": {
+  "actor": "reyes",
+  "text": "Thirty will walk again. I am not going to round that number up for you.",
+  "fx": "",
+  "feel": "sad",
+  "take": "722f4be3857c8b98",
+  "performance": "[reflective] Thirty will walk again. I am not going to round that number up for you.",
+  "master": "59bfb43157210d40dd6f047d3d1f319aeb475c960487197ba178174d615b0f21",
+  "source": "3bd3e97a8857671b8b281e9323f1a02b3a8f680e053ef5631f2fa8b5ef8d043f"
+ },
+ "t-reyes3-0": {
+  "actor": "reyes",
+  "text": "Two patients, and one plant. That is better than I hoped.",
+  "fx": "",
+  "feel": "warm",
+  "take": "c273a70d98ad088b",
+  "performance": "[smiling] Two patients, and one plant. That is better than I hoped.",
+  "master": "5f2542c542fab4c8898539a38f061f3f664b5c26bae3c4829fbb09f0bc986798",
+  "source": "f7d2836dd2391abf6b7c5e743e7c53e889d6d51f73bda6d01049c922e080cb4c"
+ },
+ "t-reyes3-1": {
+  "actor": "reyes",
+  "text": "Take this. It is a better kit than the navy gives you. Do not ask where the navy thinks it is.",
+  "fx": "",
+  "feel": "calm",
+  "take": "3c53a36d2c87c770",
+  "performance": "[conversational] Take this. It is a better kit than the navy gives you. Do not ask where the navy thinks it is.",
+  "master": "8459f5e9f2ac555ac9c0ce1257c55b182286ccd96932f0c8b89b138c96748d28",
+  "source": "dad95d2d45eed811cda57a53311a700b96a0542074039076d83fb97a6b6bc755"
+ },
+ "t-reyes2-0": {
+  "actor": "reyes",
+  "text": "Nobody on this ship sleeps. They think I do not notice, because I am awake too.",
+  "fx": "",
+  "feel": "calm",
+  "take": "4c198c2762ca5818",
+  "performance": "[conversational] Nobody on this ship sleeps. They think I do not notice, because I am awake too.",
+  "master": "b83737adfc84687f2b37de07ef7522ec4e9fe6dc22a8c8927788210e1a211902",
+  "source": "993bfba47f6774191f6e2c5d93d61cc36cd7b2cd555efacf022374a589f9c8c3"
+ },
+ "t-reyes2-1": {
+  "actor": "reyes",
+  "text": "I have made a tonic. It is mostly honey. Take it round for me, to any two of them, and watch them drink it. They lie.",
+  "fx": "",
+  "feel": "warm",
+  "take": "746ec8fe375a99a9",
+  "performance": "[smiling] I have made a tonic. It is mostly honey. Take it round for me, to any two of them, and watch them drink it. They lie.",
+  "master": "c53818df3da4e98317a242e3d735086441534ea54472420f770980c375daa52c",
+  "source": "a8aa963bfe2d333ed5a20d8cef9a029bb5f795fd8dc670df755890cb93221e86"
+ },
+ "t-reyes6-0": {
+  "actor": "reyes",
+  "text": "One hundred and six names. This one is a shopping list. Somebody was going to make soup.",
+  "fx": "",
+  "feel": "sad",
+  "take": "dc61088a8b5185b6",
+  "performance": "[reflective] One hundred and six names. This one is a shopping list. Somebody was going to make soup.",
+  "master": "26acba259f50f6f9c40330aad08c975f1cbbd293189f9fb6d8731358153367b2",
+  "source": "4f602ef5e2c276afa5da426352651703f3167cafea71fb9a48467b8d704744e8"
+ },
+ "t-reyes6-1": {
+  "actor": "reyes",
+  "text": "I read them out in the mess, after supper. I thought people would leave. Nobody left.",
+  "fx": "",
+  "feel": "warm",
+  "take": "1b416c1ad38b70ad",
+  "performance": "[smiling] I read them out in the mess, after supper. I thought people would leave. Nobody left.",
+  "master": "c44bddd6f0346b7bb566a749812d2c316b7fe34ccfda3635339586f253542468",
+  "source": "211c5667a2533fd18e1342f06a671264ee2d5b7d05e31e3d6e3b4193b596eccd"
+ },
+ "t-reyes4-0": {
+  "actor": "reyes",
+  "text": "I write them down, you know. Ours, and theirs when I can get them. Somebody should have the full count.",
+  "fx": "",
+  "feel": "sad",
+  "take": "39816ba3d20d1170",
+  "performance": "[reflective] I write them down, you know. Ours, and theirs when I can get them. Somebody should have the full count.",
+  "master": "eb817247be440bb8b97e4777bd6eb5b768eb08a154884a3b8c2f75b72df32921",
+  "source": "f362717a906726bc4f4b7875dacbd86353aba71ff9e6a52d531701990abff6c7"
+ },
+ "t-reyes4-1": {
+  "actor": "reyes",
+  "text": "Eight hundred on the Carrion. I have eleven names. The radio operator was called Ansel. He talked about fishing.",
+  "fx": "",
+  "feel": "calm",
+  "take": "42f39abe8bc3e422",
+  "performance": "[conversational] Eight hundred on the Carrion. I have eleven names. The radio operator was called Ansel. He talked about fishing.",
+  "master": "e347d600c2b0de5bc37657d3141e5746fbfc625d1fe6bc588ea36198099e1969",
+  "source": "2675cd203f72709ddf9dbfd9f338908d4fad85267c8af87082a898ed5e2efe91"
+ },
+ "t-reyes4-a0": {
+  "actor": "reyes",
+  "text": "Because one day somebody will ask what it cost, and I would like to hand them the whole bill.",
+  "fx": "",
+  "feel": "calm",
+  "take": "ddf7942ec786800c",
+  "performance": "[conversational] Because one day somebody will ask what it cost, and I would like to hand them the whole bill.",
+  "master": "aeb2c315a931bb7ac8b421cacc865ff27a4cac1a863cec251d668052541a5469",
+  "source": "c0323ff00a2ac4924b1d7045b4c060d120f22485144431f8a8395791cc698475"
+ },
+ "t-reyes4-b0": {
+  "actor": "reyes",
+  "text": "No. But not doing it helps less.",
+  "fx": "",
+  "feel": "sad",
+  "take": "6766cfe4bbed4331",
+  "performance": "[reflective] No. But not doing it helps less.",
+  "master": "4ec696108632d8b55d2da24bf923adf987a2f16ba5d032803691b5ddc40bb2cc",
+  "source": "c228324194463a928f97d15a31342b51ddfcd7e6d60a40dc916ca51df4e5a5a9"
+ },
+ "t-reyes5-0": {
+  "actor": "reyes",
+  "text": "There is a reef out there, made of forty wars' worth of wrecks. There will be caches. Logs. Somebody's last letters.",
+  "fx": "",
+  "feel": "calm",
+  "take": "d13c4f67ee552a7a",
+  "performance": "[conversational] There is a reef out there, made of forty wars' worth of wrecks. There will be caches. Logs. Somebody's last letters.",
+  "master": "1406187d3e9fc2db32c60b34591daea8825d5bb73be3a2e9a5f97ae68d17f41c",
+  "source": "f32f98bba4dadba3c7a32f0db1800a4a9dbef9230210d18a6d4f176bd50ba829"
+ },
+ "t-reyes5-1": {
+  "actor": "reyes",
+  "text": "If you open them, bring me whatever is written down. Three would be a start. The dead do not mind waiting, but I do.",
+  "fx": "",
+  "feel": "stern",
+  "take": "c10d1ae4b4c559c9",
+  "performance": "[earnest] If you open them, bring me whatever is written down. Three would be a start. The dead do not mind waiting, but I do.",
+  "master": "7ea1e8733151d1c574dc3a67a9a293b4be3a8d28fdde1b0dfd79368385756227",
+  "source": "6a6c85eb9f258d12e93449afddc8095059e128a76720310fe51d32893e5a10dc"
+ },
+ "t-juno1-0": {
+  "actor": "juno",
+  "text": "Mind the paint, she is still tacky. I am naming the wings after my sisters. I have five sisters and four wings, so there has been a row.",
+  "fx": "",
+  "feel": "warm",
+  "take": "9276e85687455820",
+  "performance": "[smiling] Mind the paint, she is still tacky. I am naming the wings after my sisters. I have five sisters and four wings, so there has been a row.",
+  "master": "41674dab74d767e2ded0d4ecc733bd0b6d16e417088de5a147f50be4c61a61a9",
+  "source": "3419afb03f7ed529f3b2f4ca5e5a9581071b6c30ed0a4caed37c472510518853"
+ },
+ "t-juno1-1": {
+  "actor": "juno",
+  "text": "If you want to fly with me, bring a friend. The ship needs one of you at the wheel.",
+  "fx": "",
+  "feel": "calm",
+  "take": "342903e1ebeebee2",
+  "performance": "[conversational] If you want to fly with me, bring a friend. The ship needs one of you at the wheel.",
+  "master": "b576e1b0b85a1e575715342762005ffe59c1d41444918e5094a98d37b2ce8c1e",
+  "source": "993f83c7e82846396330951e1ad5771bba27cb333a01d81c78f324bd6e9676ad"
+ },
+ "t-juno1-a0": {
+  "actor": "juno",
+  "text": "Adaeze. She will say she does not care. She will say it for about nine years.",
+  "fx": "",
+  "feel": "warm",
+  "take": "ba0319ee8a750d02",
+  "performance": "[smiling] Adaeze. She will say she does not care. She will say it for about nine years.",
+  "master": "1956b72e98b1a555e883484e53bb1d2b65ead8ca97dd063385007dbf59ad5c74",
+  "source": "95e41e3a68071803377d109b2170d7d532a3903681711400d4ac7ed68c34022c"
+ },
+ "t-juno1-b0": {
+  "actor": "juno",
+  "text": "Mine. That is not bragging. I moved the good engine myself.",
+  "fx": "",
+  "feel": "warm",
+  "take": "1b7b78da90854b13",
+  "performance": "[smiling] Mine. That is not bragging. I moved the good engine myself.",
+  "master": "e94d700aa2e890095e85e6bd81110e84fd36a541fabc5186ea589e1ac9216cf4",
+  "source": "19e9a4082294245a5399c811dc78a8e820b317a639284aedc2719adac2bf5548"
+ },
+ "t-juno3-0": {
+  "actor": "juno",
+  "text": "Twenty! I have been asking the gunners to tell me you were cheating, and they will not.",
+  "fx": "",
+  "feel": "warm",
+  "take": "90c668192124febe",
+  "performance": "[smiling] Twenty! I have been asking the gunners to tell me you were cheating, and they will not.",
+  "master": "50128cbf0503265dfd1f8400d38a44caedc7fc246e37857fd8b727661dc7ea6e",
+  "source": "dc56df8a364ed47c3c273284db1fa8872825aaca18c3851e91c47d7bbd7f0036"
+ },
+ "t-juno3-1": {
+  "actor": "juno",
+  "text": "A bet is a bet. I was saving this for myself, so say thank you nicely.",
+  "fx": "",
+  "feel": "warm",
+  "take": "7810a6bb54707437",
+  "performance": "[smiling] A bet is a bet. I was saving this for myself, so say thank you nicely.",
+  "master": "41f5f281d0c18e18d9ac84809b917c93d878f2c1d54a4d377646ced21ff4622e",
+  "source": "983c2bdfb2fa02c5f995d45901371280ab3604bf4364922b505ba412c87ff87c"
+ },
+ "t-juno2-0": {
+  "actor": "juno",
+  "text": "I had four at the Moon. Somebody on the bridge counted three. Somebody on the bridge needs their eyes looked at.",
+  "fx": "",
+  "feel": "warm",
+  "take": "9095ee6c8b5d6f28",
+  "performance": "[smiling] I had four at the Moon. Somebody on the bridge counted three. Somebody on the bridge needs their eyes looked at.",
+  "master": "8679698ef85abf04c5108d06bab2fa7428a91e6e5657d3b8eba2f27385492ecc",
+  "source": "aa12cd8f00238c75df25a31a2015c2eee42fb4ebc7d78e7efb1f548dbd4e0c1b"
+ },
+ "t-juno2-1": {
+  "actor": "juno",
+  "text": "Here is the game. You get twenty fighters, and I owe you something nice. Until you do, you wash my wing.",
+  "fx": "",
+  "feel": "warm",
+  "take": "7e2d6c77da70a22b",
+  "performance": "[smiling] Here is the game. You get twenty fighters, and I owe you something nice. Until you do, you wash my wing.",
+  "master": "75245423a83908f29e7f267f4db5037d7d5c996325f7ab4b5a65e3d5dd8e06fc",
+  "source": "2e9f17b14f6d3e3014c45678f31f9807f219e850512c7c49004315a76a39e7f9"
+ },
+ "t-juno2-a0": {
+  "actor": "juno",
+  "text": "Oh, I like this one. Go on, then. Twenty. I will be counting.",
+  "fx": "",
+  "feel": "warm",
+  "take": "cf0b6dbde40f7d84",
+  "performance": "[smiling] Oh, I like this one. Go on, then. Twenty. I will be counting.",
+  "master": "07c70f12603b1a07ee3e8f12194e7e581ec6e0718b287cfb52b59bf036053164",
+  "source": "b759349c21190a2538461160eabb1c15722516d482542752b0f3e3aa5a757209"
+ },
+ "t-juno2-b0": {
+  "actor": "juno",
+  "text": "Out loud. It keeps the rest of it quiet.",
+  "fx": "",
+  "feel": "calm",
+  "take": "5191c162ea4a222b",
+  "performance": "[conversational] Out loud. It keeps the rest of it quiet.",
+  "master": "c0c10b544078622a76fc46b33cba655577adb139849b603f29e2122daf8913a1",
+  "source": "76b0dbdaddd1f757a68e8c80d1f3a3fdfd7735a98102d6332d63a3086cdb0dcc"
+ },
+ "t-juno4-0": {
+  "actor": "juno",
+  "text": "Can I tell you something, and you do not do the face?",
+  "fx": "",
+  "feel": "calm",
+  "take": "1bc40a9680cf046c",
+  "performance": "[conversational] Can I tell you something, and you do not do the face?",
+  "master": "be6403d38a4b877fe29e0f97b1e256c5edb74d519f102ad836fa78fed2d29903",
+  "source": "8e3040bf3713923238449efba9e200e205185b7b208ca0cc437e2cb168e244b2"
+ },
+ "t-juno4-1": {
+  "actor": "juno",
+  "text": "My hands shook, coming back from the forge. Not in the fight. After. I sat in the cockpit for an hour with the engine off.",
+  "fx": "",
+  "feel": "sad",
+  "take": "858e84d3738021a6",
+  "performance": "[reflective] My hands shook, coming back from the forge. Not in the fight. After. I sat in the cockpit for an hour with the engine off.",
+  "master": "8b053c108da4613d60221b5c5fbe8cfb7f77914636cb03006cec17f514a4a6bc",
+  "source": "29d17fa6e0dc5ea211d2ac97e7a1d069581d8d6a9e39025989ddc60f0443b5c7"
+ },
+ "t-juno4-a0": {
+  "actor": "juno",
+  "text": "Do they? Good. No, not good. You know what I mean. Stay a bit.",
+  "fx": "",
+  "feel": "warm",
+  "take": "37ef56bcef9da6b3",
+  "performance": "[smiling] Do they? Good. No, not good. You know what I mean. Stay a bit.",
+  "master": "12f7a6f9447c024157b95bbb2f58e105dddcfb6e70f8e3e58b94b24465d7d99c",
+  "source": "77bd1cca42e94436e24e3986a2e564215ae9c16faf71f101d70994b1e5aa10cd"
+ },
+ "t-juno4-b0": {
+  "actor": "juno",
+  "text": "I did. He showed me his. Then he gave me a biscuit. He is quite a good doctor.",
+  "fx": "",
+  "feel": "calm",
+  "take": "0ca5aee1197b4dc4",
+  "performance": "[conversational] I did. He showed me his. Then he gave me a biscuit. He is quite a good doctor.",
+  "master": "99dabf3e504a14cc4f02849d5a3f7ef54b34f0e25debc7b4c5d01b1c39656a8b",
+  "source": "cc88905f1f2e56ed8812271693f71d126018ef23a336f52acacee4b1c2a1e308"
+ },
+ "t-juno5-0": {
+  "actor": "juno",
+  "text": "I recorded something for my sisters. It is eleven minutes long, and most of it is me telling them not to touch my room.",
+  "fx": "",
+  "feel": "warm",
+  "take": "58b59fbc9fa81d92",
+  "performance": "[smiling] I recorded something for my sisters. It is eleven minutes long, and most of it is me telling them not to touch my room.",
+  "master": "6e5b3d42f749745b5955945b6c08516a611b61c8fc8e1c8403a0da5fef28ba76",
+  "source": "2a3313d2f1373c2b3df0d1023b699104e884c3cc233b796e85d0a78bc3d9b7f0"
+ },
+ "t-juno5-1": {
+  "actor": "juno",
+  "text": "At the end I said I would be home for Adaeze's birthday. That is in nine months. I have never once been on time for it.",
+  "fx": "",
+  "feel": "sad",
+  "take": "a689b082860537ae",
+  "performance": "[reflective] At the end I said I would be home for Adaeze's birthday. That is in nine months. I have never once been on time for it.",
+  "master": "2a0f39c2918ff834c8eb0813fbb05e01f6cdeb8bb2b5d86f8019c108ee0ae838",
+  "source": "2abe9926abcbfdb03effb0f30ef0e70b4eee4f1ecde309173673b2fe66efac32"
+ },
+ "t-passengerCopy-0": {
+  "actor": "kaito",
+  "text": "Thirteen of them. There’s a little girl on here who’s got the same birthday as me.",
+  "fx": "",
+  "feel": "warm",
+  "take": "1becc0baa8a2a1bf",
+  "performance": "[smiling] Thirteen of them. There's a little girl on here who's got the same birthday as me.",
+  "master": "cedcf296301fd36e24bcfe430f8299140cf8122f26a12008054ded14def6de7e",
+  "source": "228e14c7312d68091b2294ae7a1043a79ca74b192ae121000c4f9025403ece2e"
+ },
+ "t-passengerCopy-a0": {
+  "actor": "kaito",
+  "text": "The last one’s on board. I’m keeping the list till I can cross them off myself.",
+  "fx": "",
+  "feel": "warm",
+  "take": "dc3b902856201088",
+  "performance": "[smiling] The last one's on board. I'm keeping the list till I can cross them off myself.",
+  "master": "b492e923ae8c40446e700fdbea1d78e9efcccf546aca5db30c8f4a5e328c72b7",
+  "source": "819f50b29b9c68c0b8a2df96a627d0504647e5f72a424b41287a17d58c555bb3"
+ },
+ "t-passengerCopy-b0": {
+  "actor": "kaito",
+  "text": "I thought about it. How easy it would have been to leave her up on that roof.",
+  "fx": "",
+  "feel": "sad",
+  "take": "7744b6363ed946e5",
+  "performance": "[reflective] I thought about it. How easy it would have been to leave her up on that roof.",
+  "master": "d7386dc104297ecf8cc73755a3a88d9f3e02d04a798413b54477d13439c6ea1a",
+  "source": "ee5a8c0ffc5e5d3edc3483d3cbed03e33c6479275f71bc24d3af65b94ebfdff8"
+ },
+ "t-manifests-0": {
+  "actor": "kaito",
+  "text": "A million seats. I’ve been through the manifest three times.",
+  "fx": "",
+  "feel": "sad",
+  "take": "20f9fff00b3e6751",
+  "performance": "[reflective] A million seats. I've been through the manifest three times.",
+  "master": "f89359016216ea7a93bbd2441c6ab78970acfc58ce5f1260986c33d204a86630",
+  "source": "ee8b362917b0c99588513ffd7b254d9ea11bd947f6ac66abea0f04fa32a9a51d"
+ },
+ "t-manifests-a0": {
+  "actor": "kaito",
+  "text": "Even if we stripped every ship in the fleet, we’d still be short.",
+  "fx": "",
+  "feel": "stern",
+  "take": "f5bbe405cdef3010",
+  "performance": "[earnest] Even if we stripped every ship in the fleet, we'd still be short.",
+  "master": "5d4863e640734b6d540fe339db7ea8488647bdad5873e0e0a99f929e53b602be",
+  "source": "0187bdaa438ec2b74197861191f52e8e58455b1c91ff785de8970eeea1ca3058"
+ },
+ "t-manifests-b0": {
+  "actor": "kaito",
+  "text": "I’d tell her myself. I don’t think I can.",
+  "fx": "",
+  "feel": "sad",
+  "take": "209ab9778ab964b5",
+  "performance": "[reflective] I'd tell her myself. I don't think I can.",
+  "master": "ab5d43df021201be1f4897c54d4cb510dbac83b83a752d3973c81ccfb5768668",
+  "source": "fd866a90668a01abfdceb6f5a9a460570fde21f15226af6b52b5879641ed7cf9"
+ },
+ "t-kaito1-0": {
+  "actor": "kaito",
+  "text": "Tactical is manned. I have checked the plot four times. I will check it again when you leave.",
+  "fx": "",
+  "feel": "stern",
+  "take": "da29bf23c4494d5a",
+  "performance": "[earnest] Tactical is manned. I have checked the plot four times. I will check it again when you leave.",
+  "master": "2d818c527d433d781d8fe0af82cea1242ad5f0905bb60cf965b3c29b95cde716",
+  "source": "ad7eb09a003a6d4d3deebfb3d08bb1a8e2fd21289c3060611e119ec0174e097f"
+ },
+ "t-kaito1-1": {
+  "actor": "kaito",
+  "text": "You were at Saturn too. You do not have to say anything about it. I only wanted to say that I know.",
+  "fx": "",
+  "feel": "calm",
+  "take": "d2ddab3c3bac0e21",
+  "performance": "[conversational] You were at Saturn too. You do not have to say anything about it. I only wanted to say that I know.",
+  "master": "833d97663c3f748ec147f06df012c9a679676ec019b3caaa29ba5ab91be9541e",
+  "source": "e8250034acf18b3a6c31885d316a79208fa2c83ea0bb048d464e7a1822e88963"
+ },
+ "t-kaito1-a0": {
+  "actor": "kaito",
+  "text": "Sixty one times. We lose it every time. I am looking for the one where fewer of us do.",
+  "fx": "",
+  "feel": "sad",
+  "take": "c698e25857e5c1df",
+  "performance": "[reflective] Sixty one times. We lose it every time. I am looking for the one where fewer of us do.",
+  "master": "1540da035fb6b66d34b3f3f3886082996aae1e70e47bc0ceb10813896fecddfe",
+  "source": "0e97458d6b696f885cfa84d68a6d0aaea72af2bb93c8046c03e255d0d3cc4d6d"
+ },
+ "t-kaito1-b0": {
+  "actor": "kaito",
+  "text": "After this watch. And the next one, probably.",
+  "fx": "",
+  "feel": "calm",
+  "take": "5fffb4b613efe2e2",
+  "performance": "[conversational] After this watch. And the next one, probably.",
+  "master": "39cf482c417114d2bc631f26ebf2993ce4852405f9923ae39b394e90dd7321ce",
+  "source": "824c8527b6f9c32e313101a14ab7444f6eb278b3805a98004728ad6c920fdebf"
+ },
+ "t-kaito3-0": {
+  "actor": "kaito",
+  "text": "Twelve. The last two were good. The others were lucky, but lucky counts.",
+  "fx": "",
+  "feel": "calm",
+  "take": "0543aadf2f806bd7",
+  "performance": "[conversational] Twelve. The last two were good. The others were lucky, but lucky counts.",
+  "master": "5a7a75e68228f448007e99a1428bfd078e711e37441f82cf6f7ca1055e17f679",
+  "source": "f83467681e4a5531398007ba00ff2d799f63370073866f70c0247d0897c010f6"
+ },
+ "t-kaito3-1": {
+  "actor": "kaito",
+  "text": "This was my father's. No, take it. It has been in a locker for three years, and he would have hated that.",
+  "fx": "",
+  "feel": "warm",
+  "take": "3d0187e9269a3f6d",
+  "performance": "[smiling] This was my father's. No, take it. It has been in a locker for three years, and he would have hated that.",
+  "master": "08184dce106d7202d3ec396fff1fa301a1e733cd5428e264b78aaa9fe48b1b16",
+  "source": "a3629957d24968150c88558529010baa9ee4c893af62e2163e495c3609bacee7"
+ },
+ "t-kaito2-0": {
+  "actor": "kaito",
+  "text": "You strike first and think after. That works until you meet somebody who waits.",
+  "fx": "",
+  "feel": "calm",
+  "take": "22f6a85fde855770",
+  "performance": "[conversational] You strike first and think after. That works until you meet somebody who waits.",
+  "master": "5f82a2f0496f463222d28433020b9a20bde1f15e41d4a6a096451e1d081da9db",
+  "source": "8c00087c4dbcb03f63825b870efc142bbb0480f030822e9b6d0ee95e3e309826"
+ },
+ "t-kaito2-1": {
+  "actor": "kaito",
+  "text": "When the blow comes in magenta, do not step back. Turn it aside. Do that twelve times, where I can hear about it.",
+  "fx": "",
+  "feel": "stern",
+  "take": "a83738fa26724b10",
+  "performance": "[earnest] When the blow comes in magenta, do not step back. Turn it aside. Do that twelve times, where I can hear about it.",
+  "master": "b0396c95c65d464865920c54c4caacafac1bbf9b947a2b13540c6894aa13ea0b",
+  "source": "35f21880275cd2e72a6410b8331d2a5c92fc4e34543c6ab4fb8e16ce025c499b"
+ },
+ "t-kaito2-a0": {
+  "actor": "kaito",
+  "text": "Then the doctor will hear about it instead.",
+  "fx": "",
+  "feel": "calm",
+  "take": "35175da3f0e11d1d",
+  "performance": "[conversational] Then the doctor will hear about it instead.",
+  "master": "cd6aba8a3b02cd06b08d52f623fefc9f5495045dc9f6e0023570e0641a48632b",
+  "source": "ddf82e87df1a84b8795c621eacb5fc0593218db3d8c9808930c88268a9871e21"
+ },
+ "t-kaito2-b0": {
+  "actor": "kaito",
+  "text": "My father. He had a school, and eleven students, and a very bad roof. I still dream about the roof.",
+  "fx": "",
+  "feel": "warm",
+  "take": "7b4da368bfa9d748",
+  "performance": "[smiling] My father. He had a school, and eleven students, and a very bad roof. I still dream about the roof.",
+  "master": "3e2ecfaf6bdb7ff07de0dc5962f4722042efaa86463023b4b5c6c4f647ccf927",
+  "source": "fb4d6183a6f131596df10ef433d521638effc7c379874d9eaf4fe03a5037cc21"
+ },
+ "t-kaito4-0": {
+  "actor": "kaito",
+  "take": "48d8a2c45faa8952",
+  "source": "d18ba384efb962399d9dc03b876ae8e13321b9725cc3d2dfa16fa0dadebdb1c9",
+  "text": "Two knocks meant I was clear. I sat there with my fist against the hull. I couldn’t do it.",
+  "fx": "",
+  "feel": "sad",
+  "performance": "[shaken] Two knocks meant I was clear. I sat there with my fist against the hull. I couldn't do it.",
+  "master": "ea2543bcdb46e0c0acc4cd249d0a80994a8619a90d75421856e721053dc658ca"
+ },
+ "t-kaito4-1": {
+  "actor": "kaito",
+  "take": "ffbacc400dd04e92",
+  "source": "98069e405f79c5de736e5e07ece0c53cb89303204335f9445385f9ddd09fdf0c",
+  "text": "Then I saw the lights go out in the school. So I knocked.",
+  "fx": "",
+  "feel": "stern",
+  "performance": "[somber] Then I saw the lights go out in the school. So I knocked.",
+  "master": "3aff6b60f9509a06bccc0b0d72a83d4038d75d3146f5575d824c6480d61bb53a"
+ },
+ "t-kaito4-a0": {
+  "actor": "kaito",
+  "take": "15d87c9472d9c39c",
+  "source": "0551920e62d09b043d38091fc35f33ab5580982facecabce29eaa8e5fad6f05e",
+  "text": "She lifted my hand off the wheel. So gently. I keep thinking about that.",
+  "fx": "",
+  "feel": "calm",
+  "performance": "[remembering, regret] She lifted my hand off the wheel. So gently. I keep thinking about that.",
+  "master": "bad98c85e34a229cb8e31432687d038dd4f8a76edb6bc8cb2536c3ac612b7123"
+ },
+ "t-kaito4-b0": {
+  "actor": "kaito",
+  "take": "6860eae8c1476ded",
+  "source": "72081f96a855f0f26dbd51a746813080db16ab5ec54228b49ca3560480d9c34c",
+  "text": "It’s warm. I check every watch.",
+  "fx": "",
+  "feel": "stern",
+  "performance": "[wry, gentle] It's warm. I check every watch.",
+  "master": "4803b8ba7198dc6e64cae189f74be5063fb64033b2ae6c0726681d17b67f823a"
+ },
+ "t-kaito5-0": {
+  "actor": "kaito",
+  "text": "There is a list for calls home, before we leave the galaxy. My name is on it. I did not put it there.",
+  "fx": "",
+  "feel": "calm",
+  "take": "9900b0f426e35f34",
+  "performance": "[conversational] There is a list for calls home, before we leave the galaxy. My name is on it. I did not put it there.",
+  "master": "245549a1b7eeb056a0f0186bb371d8913b447eb2b2c1a5bc9d3b80a9dc51bbbc",
+  "source": "c3353e8738b011009981a4f494134e8fef88ea86892628f876db981043871937"
+ },
+ "t-kaito5-1": {
+  "actor": "kaito",
+  "text": "Somebody wrote underneath, talk to whoever you like. The spelling was very confident.",
+  "fx": "",
+  "feel": "warm",
+  "take": "c165b7df85c80624",
+  "performance": "[smiling] Somebody wrote underneath, talk to whoever you like. The spelling was very confident.",
+  "master": "458392662d668c9293a2f417a5bb336f420a58afaaff4ce398764faa3e35b76f",
+  "source": "a1c9ee83a73dc3bb878e1cd3bdd80553f2a727b30fbecc48329c56c40e62599b"
+ },
+ "t-pip1-0": {
+  "actor": "pip",
+  "text": "Welcome aboard. I am PIP-9. The other eight are a long story, and mostly about stairs.",
+  "fx": "robot",
+  "feel": "calm",
+  "take": "4daa585aaf3949c5",
+  "performance": "[conversational] Welcome aboard. I am PIP-9. The other eight are a long story, and mostly about stairs.",
+  "master": "4c7957563da7611cf6e47b2e836321750ec9301601064a3cb88c3055ff7d2388",
+  "source": "edbf83156e68bc2eab34b8db56570991b727114ea2f637230f7534efaf1c3a26"
+ },
+ "t-pip1-1": {
+  "actor": "pip",
+  "text": "I have counted the stars. There are too many. I recommend fewer.",
+  "fx": "robot",
+  "feel": "calm",
+  "take": "387113857b057f94",
+  "performance": "[conversational] I have counted the stars. There are too many. I recommend fewer.",
+  "master": "64ff21903bce23a450023fb9e00a7ab807c559fbcc291c68076a5645a44b0a4f",
+  "source": "44ad96f7f9b245ecf45ca1e354e9c55a0e083d42add75cec651e0e51423d012b"
+ },
+ "t-pip1-a0": {
+  "actor": "pip",
+  "text": "Stairs.",
+  "fx": "robot",
+  "feel": "calm",
+  "take": "7689c1aecdca1f8b",
+  "performance": "[conversational] Stairs.",
+  "master": "60c660c103bdccfa79f0012e395bf676341599b7948cd3faead287939aab67ec",
+  "source": "75633e71ce448eace6b680bea4b7332d417aafcee3450ff66bc968a1959e7748"
+ },
+ "t-pip1-b0": {
+  "actor": "pip",
+  "text": "I carry things, I know things, and I play the records. The last one is a secret. I have now told everyone.",
+  "fx": "robot",
+  "feel": "warm",
+  "take": "9733be92cfdcb034",
+  "performance": "[smiling] I carry things, I know things, and I play the records. The last one is a secret. I have now told everyone.",
+  "master": "306800e2743d33930d5bb59137aeb7fbd381570aacc0a9593c07ba9b746145cf",
+  "source": "4a566f5f18772df2e550ac689c7249278401f3bfd483326c465d8da86c1f12ac"
+ },
+ "t-pip3-0": {
+  "actor": "pip",
+  "text": "It was a lullaby. I have played it one hundred and four times. Twice would have been sufficient, but I was having a feeling.",
+  "fx": "robot",
+  "feel": "warm",
+  "take": "7bb6cacac2a35357",
+  "performance": "[smiling] It was a lullaby. I have played it one hundred and four times. Twice would have been sufficient, but I was having a feeling.",
+  "master": "85e69404653d2851a9001680e9a39116283709aad64e4ae01649aba0b4844b67",
+  "source": "d42a5670e00ae5d5b907c233d3614f7e12071d3653756a3c5e8a3171ac38e3d1"
+ },
+ "t-pip3-1": {
+  "actor": "pip",
+  "text": "I have put it in the club, for anybody who would like to feel three inches tall.",
+  "fx": "robot",
+  "feel": "calm",
+  "take": "aa5c470ee3a3c8bc",
+  "performance": "[conversational] I have put it in the club, for anybody who would like to feel three inches tall.",
+  "master": "4850b41c41f7a057b50887e3df3e6c7cc070b48056e74d366b697862775add26",
+  "source": "48ef1a52bb061f14e9ea893086130bdc73721082df1b0c7b1e59053ab0ded765"
+ },
+ "t-pip2-0": {
+  "actor": "pip",
+  "text": "On Mars, I heard music behind a wall. I mentioned it at the time. Nobody ever follows up.",
+  "fx": "robot",
+  "feel": "calm",
+  "take": "b62afb19ce534010",
+  "performance": "[conversational] On Mars, I heard music behind a wall. I mentioned it at the time. Nobody ever follows up.",
+  "master": "d0db80278af303845a4e32a8434094a989913df3dfef9abf64f2f988d89d05fb",
+  "source": "535cd4777a7e78ddbf84ae6f772b30ca8a5080996ff9493e02902febc1230302"
+ },
+ "t-pip2-1": {
+  "actor": "pip",
+  "text": "It is the west yard of the relay, the wall with the crack in it. A good strong shot should do. I would like to know the name of the tune.",
+  "fx": "robot",
+  "feel": "calm",
+  "take": "65cf3f265a632227",
+  "performance": "[conversational] It is the west yard of the relay, the wall with the crack in it. A good strong shot should do. I would like to know the name of the tune.",
+  "master": "c2256adea39e22c915e269871655068d5a1fa423376c8022ad017745ca5e126d",
+  "source": "a9039f5dd215c91bf9938ae982f0940c7007698d137a696c08c2963b29d306ee"
+ },
+ "t-pip5-0": {
+  "actor": "pip",
+  "text": "It said to take what you need, and leave a light for the next. So I left one. It is my spare indicator lamp.",
+  "fx": "robot",
+  "feel": "calm",
+  "take": "cc847a2599d53bee",
+  "performance": "[conversational] It said to take what you need, and leave a light for the next. So I left one. It is my spare indicator lamp.",
+  "master": "c82f0bbfbdbce8312caf394e62ba857e3f6036837ae26ca4b89b7b87b8c4bb0d",
+  "source": "f1c0b962bf491770c18c2bf03d8068ca6b7886cd4797aa903e39de4c06d5d562"
+ },
+ "t-pip5-1": {
+  "actor": "pip",
+  "text": "It was my favorite. I did not say so at the time. I am saying so now.",
+  "fx": "robot",
+  "feel": "sad",
+  "take": "68bcc1b9a8f6a829",
+  "performance": "[reflective] It was my favorite. I did not say so at the time. I am saying so now.",
+  "master": "59a17a830090a8aff54de302db9b1b9d7b0fd8f65f019b61ad865bc6de5d041f",
+  "source": "0f6604b1eb51921796c4d24e952b3f9ea01fac9749d424c9e3bdd9dc5e76e534"
+ },
+ "t-pip4-0": {
+  "actor": "pip",
+  "text": "The nebula ahead of us sings. There is also a comet in it, and the comet is parked. Comets do not park.",
+  "fx": "robot",
+  "feel": "calm",
+  "take": "edaef91c120af411",
+  "performance": "[conversational] The nebula ahead of us sings. There is also a comet in it, and the comet is parked. Comets do not park.",
+  "master": "74033ce464e58e2de802e7c03313740fa5984125c23fd5c71e8c1504521a6c87",
+  "source": "f92c92e1ce67b04655d473367bacfddab68ba88eb21b9da461b213b47190f513"
+ },
+ "t-pip4-1": {
+  "actor": "pip",
+  "text": "Look north of the middle reach. I would go myself, but I am needed here, for the records.",
+  "fx": "robot",
+  "feel": "calm",
+  "take": "b27ad69b8edd7d6d",
+  "performance": "[conversational] Look north of the middle reach. I would go myself, but I am needed here, for the records.",
+  "master": "e181c43c6df778835309196cb61361b391c33b464eb85cf2d95ac67495fb8bb8",
+  "source": "0fe2918129da9972af06ab6ce4ea03ae2c029d4785f5d0a89951bd46d4025992"
+ },
+ "t-ilma1-0": {
+  "actor": "ilma",
+  "text": "You are standing very close to a machine that remembers me. Do not be afraid. It is only a little of me, left behind, like warmth in a chair.",
+  "fx": "hall",
+  "feel": "calm",
+  "take": "75bac799ecf69382",
+  "performance": "[conversational] You are standing very close to a machine that remembers me. Do not be afraid. It is only a little of me, left behind, like warmth in a chair.",
+  "master": "84b969ea35b3004bfdd46cd7096cd9717a7b646855f8ca6ae3ec6926423964c4",
+  "source": "3caa7fac86951e28846187dba68a94d0a095e74bf9f2b707420fca5977738140"
+ },
+ "t-ilma1-1": {
+  "actor": "ilma",
+  "text": "The rest of me is a long way off. When you fold the sky, I feel it. A tug, on a thread.",
+  "fx": "hall",
+  "feel": "sad",
+  "take": "095363bb3b6fd833",
+  "performance": "[reflective] The rest of me is a long way off. When you fold the sky, I feel it. A tug, on a thread.",
+  "master": "26bd2b4cb84519f18185b50c7a251535972933d3dda0c6137722431493d73be7",
+  "source": "b0bd07829b662db9d9622accc840d391aa7c62887b8224f6e83b20cf9f287469"
+ },
+ "t-ilma1-a0": {
+  "actor": "ilma",
+  "text": "When your loom is still, a little. You sing in the corridors. You are all very flat.",
+  "fx": "hall",
+  "feel": "warm",
+  "take": "4b422332457041f8",
+  "performance": "[smiling] When your loom is still, a little. You sing in the corridors. You are all very flat.",
+  "master": "338ac191f0174d4d89848878daa4037fc12b4f2c6e2a55f887b9770fab85c3b8",
+  "source": "2318bebb860f2738730a10336d12f1b4f85de00f74846a6526359acf591bf824"
+ },
+ "t-ilma1-b0": {
+  "actor": "ilma",
+  "text": "The sky is two pieces of cloth. You hold them together, and hope. That is all that weaving ever was.",
+  "fx": "hall",
+  "feel": "calm",
+  "take": "ea07ebe4fbf0afc0",
+  "performance": "[conversational] The sky is two pieces of cloth. You hold them together, and hope. That is all that weaving ever was.",
+  "master": "ffd741036ce490aa4f5b6cc754604135054364ec3468a49f072372a2f67e5be6",
+  "source": "2413690127f16fd79a9da6321ec8cf174168bef3edc8ff6dc0247b7636952c5c"
+ },
+ "t-ilma2-0": {
+  "actor": "ilma",
+  "text": "You tore the Pall. I felt it open. For one hour there was morning on your world, and I wept, and I do not know whether this part of me can weep.",
+  "fx": "hall",
+  "feel": "sad",
+  "take": "8d5e4c9d133ea24f",
+  "performance": "[reflective] You tore the Pall. I felt it open. For one hour there was morning on your world, and I wept, and I do not know whether this part of me can weep.",
+  "master": "cb653d0b45bffe58b98eab5876af9d99ada8eb27af667669c3851557be6e4b52",
+  "source": "f84722b8de457730b5168af8ceecb8dfcc6658d5e7fb9d9e882229f9a9ac1b7f"
+ },
+ "t-ilma2-1": {
+  "actor": "ilma",
+  "text": "We made it to be a blanket. It was for suns that were dying, so that their people could be warm a little longer. Please remember that we meant to be kind.",
+  "fx": "hall",
+  "feel": "calm",
+  "take": "d83bbb5ff2afce32",
+  "performance": "[conversational] We made it to be a blanket. It was for suns that were dying, so that their people could be warm a little longer. Please remember that we meant to be kind.",
+  "master": "71f7422c69cf68732b8b124b427324e9a213f4f1c05bce4c2fae288d6f43478c",
+  "source": "ff548815ad82ad1942942e336e78574957581d617b008555e0489305fa0961d2"
+ },
+ "t-ilma2-a0": {
+  "actor": "ilma",
+  "text": "They called to us when their own sun failed, and we came too late. So they took the loom, and swore that they would never again have to ask.",
+  "fx": "hall",
+  "feel": "sad",
+  "take": "a091cad73a011428",
+  "performance": "[reflective] They called to us when their own sun failed, and we came too late. So they took the loom, and swore that they would never again have to ask.",
+  "master": "e73b37fc8a48fa816e66e871f724883646a0e44edd608ac3a7c83fe85c14e1fd",
+  "source": "f6a7099ddc7620915f95af09c7e5d4cab830cc1e67ac44cfa4436f6026bf430b"
+ },
+ "t-ilma2-b0": {
+  "actor": "ilma",
+  "text": "Thank you. It is a long time since anybody knew something kind about us.",
+  "fx": "hall",
+  "feel": "warm",
+  "take": "e9bf564534cff9d9",
+  "performance": "[smiling] Thank you. It is a long time since anybody knew something kind about us.",
+  "master": "61efe9a867dca005609c2170ba444301c6ba7dfaef32b07776c7132dbffe9f1b",
+  "source": "857318db3780271c738afe145faa03b7ae764ce50eeb4ff9174d5eed828d0095"
+ },
+ "t-ilma3-0": {
+  "actor": "ilma",
+  "text": "The great one in the nebula. I heard its song change, when you had gone by. It is not lonely in the same way now.",
+  "fx": "hall",
+  "feel": "warm",
+  "take": "a41c7179e104e103",
+  "performance": "[smiling] The great one in the nebula. I heard its song change, when you had gone by. It is not lonely in the same way now.",
+  "master": "12e7207c96c8a436979b7e3fb92480807f6c47438b0a6c1c657a67fda60c097b",
+  "source": "ee651be4757e8e8d5044380c1c72f795f3db5b2077640b8a8b07f01add05ed2f"
+ },
+ "t-ilma3-1": {
+  "actor": "ilma",
+  "text": "When you come to me, I will not look like this. It has been longer for me than I have told you. Come anyway.",
+  "fx": "hall",
+  "feel": "sad",
+  "take": "bfe84753161aa636",
+  "performance": "[reflective] When you come to me, I will not look like this. It has been longer for me than I have told you. Come anyway.",
+  "master": "14363a926a976f5349e4b0070cbad31b63e00c109ef65e31e82702213e79dd9c",
+  "source": "4234b7633e183330f3075218849592764216efc8ff841ad17af29f49bc5c462e"
+ },
+ "t-miraIdle-0": {
+  "actor": "mira",
+  "text": "Still here. Still holding it all together with wire and bad language.",
+  "fx": "",
+  "feel": "warm",
+  "take": "5ab51b11148b7fe1",
+  "performance": "[smiling] Still here. Still holding it all together with wire and bad language.",
+  "master": "8e47cbd3f90af15e6afb9bff69cca3c8781ddbc9d4d6eefce728c96dca19fb11",
+  "source": "0d3d9e9a6cf09a6d319344bb05d2397eb5c51d14e9bad9b3315d148d7acdb0e0"
+ },
+ "t-reyesIdle-0": {
+  "actor": "reyes",
+  "text": "You look tired. That is not a diagnosis. It is a uniform.",
+  "fx": "",
+  "feel": "warm",
+  "take": "2c7bb51ec3cd984e",
+  "performance": "[smiling] You look tired. That is not a diagnosis. It is a uniform.",
+  "master": "c5c4a8f1e10ac28046e84113eeb800f04f6af2bb0772b8ae4d9635130478e1d2",
+  "source": "de729cd1e0ae5cb6d43a9c18f8b95b5764f498490daa4c27f2a22f9380c3c9b2"
+ },
+ "t-junoIdle-0": {
+  "actor": "juno",
+  "text": "Go on, then. The sky will not clear itself.",
+  "fx": "",
+  "feel": "warm",
+  "take": "053b840726897805",
+  "performance": "[smiling] Go on, then. The sky will not clear itself.",
+  "master": "7900b0921ec2755493c4867f6560cf4b8ba7273018f2465a11ab8642100d121a",
+  "source": "7931bc8dfd7b24e1c68007a36ac9a7fa81b1d48867002f05bc28aff64757d254"
+ },
+ "t-kaitoIdle-0": {
+  "actor": "kaito",
+  "text": "There is nothing on the plot. I prefer it when there is something on the plot.",
+  "fx": "",
+  "feel": "calm",
+  "take": "3f9ce363fd9f9a57",
+  "performance": "[conversational] There is nothing on the plot. I prefer it when there is something on the plot.",
+  "master": "3a044000aa82d7adbfa613bbc8acf7db4f641febc3731870868adb8fd81de938",
+  "source": "24544fbab116ceb2c483b81153553dd7103944fb9f00066710ea5e3088e1d732"
+ },
+ "t-pipIdle-0": {
+  "actor": "pip",
+  "text": "I am humming. It helps the others. They have asked me to stop.",
+  "fx": "robot",
+  "feel": "calm",
+  "take": "f7f4ffd2dd64ae2b",
+  "performance": "[conversational] I am humming. It helps the others. They have asked me to stop.",
+  "master": "5079bfac43c442a82d63fb49bdc29aa43e3eea948516025245386fb74e41becc",
+  "source": "cbf6a291c6f9916b7e7348fcfa7053a91ff0c9675ab76d6ed48341d84dd088cc"
+ },
+ "t-ilmaIdle-0": {
+  "actor": "ilma",
+  "text": "I am still here. A little. Go gently.",
+  "fx": "hall",
+  "feel": "calm",
+  "take": "35ee7434150f453d",
+  "performance": "[conversational] I am still here. A little. Go gently.",
+  "master": "1a637d9011db0298198563b7399b0c48d049b576b731e64f34da284d38a86489",
+  "source": "66d4768ddb4c80973b2ad24498831f6d6c7b926ff42640e8aa517f1b677186d2"
+ },
+ "t-wall2-0": {
+  "actor": "narrator",
+  "text": "The lamp under the Penelope has been moved. It sits at the end of the row now, by itself, turned toward the bridge.",
+  "fx": "",
+  "feel": "sad",
+  "take": "4cebf79878688308",
+  "performance": "[reflective] The lamp under the Penelope has been moved. It sits at the end of the row now, by itself, turned toward the bridge.",
+  "master": "f8f9c280f35be1068dba58911cce1933312fbfd0f1085aca7bd5e7db6962e440",
+  "source": "e429b92f335a0fc7b41f8f73c6c9a46ff8e23c8c1398e4c9af34836f615b8a5f"
+ },
+ "t-wall1-0": {
+  "actor": "narrator",
+  "text": "Thirty one ships, eleven thousand names, and a small lamp under each ship. Somebody dusts them every morning. Nobody has seen who.",
+  "fx": "",
+  "feel": "sad",
+  "take": "e6401e076abc488d",
+  "performance": "[reflective] Thirty one ships, eleven thousand names, and a small lamp under each ship. Somebody dusts them every morning. Nobody has seen who.",
+  "master": "02b61365621d0bf84bc72900db060d012576422ce2cb55128cf337365727fdfe",
+  "source": "5ea07f819a2718a01c18cb5fd331acced5aaa70bf35f4e3ef40b977be90d5b59"
+ },
+ "t-window1-0": {
+  "actor": "narrator",
+  "text": "Nothing out there is as near as it looks. You find the one yellow star, and put your thumb over it. Then you take your thumb away again.",
+  "fx": "",
+  "feel": "calm",
+  "take": "24c2a9334e941aed",
+  "performance": "[conversational] Nothing out there is as near as it looks. You find the one yellow star, and put your thumb over it. Then you take your thumb away again.",
+  "master": "261897466031aafe1e56b64237f1e0f0da8269799cba7fe0db97b109a871d35c",
+  "source": "4c61dbdc321135ca725e529f44f8a0311ba49e6a17b09f200933c6e07b257f19"
+ },
+ "t-wings1-0": {
+  "actor": "narrator",
+  "text": "Four names, painted under the canopies by the same unsteady brush. Chidera. Ngozi. Ifeoma. Amara.",
+  "fx": "",
+  "feel": "calm",
+  "take": "cc18a5b30e69708a",
+  "performance": "[conversational] Four names, painted under the canopies by the same unsteady brush. Chidera. Ngozi. Ifeoma. Amara.",
+  "master": "5cce461ed44a0d1ae82d4d3b577c4b753f1bd9e717d3b8d0be0030a983039385",
+  "source": "53195b31066c658ea8d50731c5ef955bf33c5f08a66e373a44e55647535c834a"
+ },
+ "t-board1-0": {
+  "actor": "narrator",
+  "text": "Choir practice, cancelled. Lost, one glove, left. Found, one glove, left, not the same glove. Somebody has drawn a sun in the corner, and nobody has taken it down.",
+  "fx": "",
+  "feel": "warm",
+  "take": "194fdc2eeab8a80e",
+  "performance": "[smiling] Choir practice, cancelled. Lost, one glove, left. Found, one glove, left, not the same glove. Somebody has drawn a sun in the corner, and nobody has taken it down.",
+  "master": "5715f3bfa7a3863e192bd3ab574ff11235b1fd9b7f91002cd9f0df6fc298c42a",
+  "source": "b4b269dd3963092a0c5407ce6e56cc11e64dc0a6356f7821d32f6f40420858f3"
+ },
+ "glassIn-1-0": {
+  "actor": "pip",
+  "text": "Statistically, someone will be eaten. I have started a list.",
+  "fx": "robot",
+  "feel": "calm",
+  "take": "19f7641f828d4898",
+  "performance": "[matter-of-fact] Statistically, someone will be eaten. I have started a list.",
+  "master": "c1e7de659058bf3e2c7c1b650a09c9f85219685d8793fe259a9310d7844e9c53",
+  "source": "10a89f8bdb7df79de166040bcda32b9bc6d59b1fda0fdfecbcf10aab7d2b2922"
+ },
+ "choirIn-0-0": {
+  "actor": "pip",
+  "text": "The nebula is singing. I do not have a setting for that.",
+  "fx": "robot",
+  "feel": "calm",
+  "take": "d1280612382b754b",
+  "performance": "[matter-of-fact] The nebula is singing. I do not have a setting for that.",
+  "master": "eb02855a3cc2e0cfb45cf31ea8ab7404f76a26a10e642775cab8d7cd9b009cda",
+  "source": "276705703fddb32d5ffb03de481d24a18b3987215ab2c0a1692e7e047087b804"
+ },
+ "crossing-0-0": {
+  "actor": "pip",
+  "text": "Last call before we leave the galaxy. One minute each. The queue is very long.",
+  "fx": "robot",
+  "feel": "calm",
+  "take": "438140967fde1eaa",
+  "performance": "[matter-of-fact] Last call before we leave the galaxy. One minute each. The queue is very long.",
+  "master": "88c4de53eb57c34e2dfe2aba3fdd65e79826b5557bb1b529c5327fa09bfddd97",
+  "source": "4c6a297dc16f8b2908117a4d7f98ce08ae4fef37778b1da94a65f14494b1f29c"
+ },
+ "secretBox-0-0": {
+  "actor": "pip",
+  "text": "It is a music box. Somebody carried this all the way to Mars.",
+  "fx": "robot",
+  "feel": "calm",
+  "take": "518556a83f1c9eb6",
+  "performance": "[matter-of-fact] It is a music box. Somebody carried this all the way to Mars.",
+  "master": "f1aa75c1a01ae888e95811efdb7aa0dbbede0ccd0dc083415465a879052c0d58",
+  "source": "722cfca7c4a12309231be86fa79e2b7cd0d6e16f61a16b44ebea1938694c050a"
+ },
+ "secretVault-0-1": {
+  "actor": "pip",
+  "text": "Weaver script. It says: take what you need, and leave a light for the next.",
+  "fx": "robot",
+  "feel": "calm",
+  "take": "1a0792a03852a2c7",
+  "performance": "[matter-of-fact] Weaver script. It says: take what you need, and leave a light for the next.",
+  "master": "8c757aa60ff4a3a9914d37d51e38cbfb2f3e29daff3618802480b2df7bd3b821",
+  "source": "0db469e161dd4780214cefef775d279713daa0e85f452ae275fc6254f5ec4811"
+ },
+ "r-reefDown-0": {
+  "actor": "kaito",
+  "text": "That’s it. She’s gone.",
+  "fx": "comms",
+  "feel": "sad",
+  "take": "e602bf012a5e08d4",
+  "performance": "[announcing solemnly] That's it. She's gone.",
+  "master": "82d0ea47b6d4d28ca6fc2820bc41933f686184f2752c998c49d11dd52b4e5fd5",
+  "source": "5b5b94bca814f065302f60fe7e628dd85bfec2803a9f2c0e5b010f4e3c664c2b"
+ },
+ "atGate-0-11": {
+  "actor": "kaito",
+  "take": "a475c090e284ad4b",
+  "source": "d92180a18a4f57d65a6b57af66eb5b97a9931b688b480d5b2a58d1dfe8614c92",
+  "text": "To take my hand off the sword.",
+  "fx": "",
+  "feel": "sad",
+  "performance": "[remembering] To take my hand off the sword.",
+  "master": "d630de59d20ced614d0ffb916853d33f087d3c5d59672b83042d9875bb63c801"
+ },
+ "forgeOut-pier-0": {
+  "actor": "kaito",
+  "take": "7c79370c88053879",
+  "source": "ef06420de08715f88c6fc4c0c3e324612c03f2f78ad15dc894160b2661ccf59f",
+  "text": "How much colder did it have to get, Vane? When were you going to stop?",
+  "fx": "",
+  "feel": "stern",
+  "performance": "[winded, bitter anger] How much colder did it have to get, Vane? When were you going to stop?",
+  "master": "da4f772a548b4d46d74fc0b4cab3d884ac55a4acf65ea45808703778692b4bd0"
+ },
+ "forgeOut-pier-15": {
+  "actor": "kaito",
+  "take": "7ce43d0b7c173c4f",
+  "source": "2b2afa9fafd31bced4e20044657d2c480bae2e6868fcad64e9ae4e6b99c44875",
+  "text": "On Mars, you counted every last one.",
+  "fx": "",
+  "feel": "sad",
+  "performance": "[reassuring, full voice] On Mars, you counted every last one.",
+  "master": "a701471ec01974a93948d248432df37faa842b3eb1066bd894acc935678d1690"
+ },
+ "forgeOut-pier-17": {
+  "actor": "kaito",
+  "take": "0fd129d5e5098ec1",
+  "source": "cc164120fa15fc962758cb1e2f95e499fddb0515a12649d3b54805c3613a8d00",
+  "text": "Show me how to open it.",
+  "fx": "",
+  "feel": "stern",
+  "performance": "[steady, asking for help] Show me how to open it.",
+  "master": "0cdc084bef74d985cdbc0764c94748114bbc38a6b75a69d73ffc0279c3ee5435"
+ },
+ "forgeOut-pier-18": {
+  "actor": "kaito",
+  "take": "697fe97570bcc23e",
+  "source": "0598ce962ebc2a1b3078281bddb50c6dddc2cc8dc0c355900f66ad46788eeb9d",
+  "text": "There. Lock it there.",
+  "fx": "",
+  "feel": "stern",
+  "performance": "[urgent, calling out] There. Lock it there.",
+  "master": "eb21eef2c0a2f5583e28a69fd0b5f314d921f502b23840019e4d8c53110134ca"
+ },
+ "forgeOut-pier-20": {
+  "actor": "kaito",
+  "take": "baba148c30c52d88",
+  "source": "5da95559374f90afe485838d48a5856e7f8d8a2de8dcb2c537ce16e5445354f9",
+  "text": "Here. Try my sword.",
+  "fx": "",
+  "feel": "stern",
+  "performance": "[urgent] Here. Try my sword.",
+  "master": "1eafc8da5fd405f1af95e431a98cdbb5065cac09fd07938de05236eb169e292a"
+ },
+ "forgeOut-pier-23": {
+  "actor": "kaito",
+  "take": "49bfc1d70bac2ea1",
+  "source": "3fefbfdf8648324887d1d7f1eb84a8431e2039fc59351d61341c5377190a13e4",
+  "text": "Then I’ll hold it. Get to the ferry.",
+  "fx": "",
+  "feel": "stern",
+  "performance": "[calls out, determined] Then I'll hold it. Get to the ferry.",
+  "master": "e6693e431ec791cf2dff6f35f9eab9fd9a0b4e02d277991c78a96ed76e3317dd"
+ },
+ "forgeOut-pier-25": {
+  "actor": "kaito",
+  "take": "9957fdc53f306787",
+  "source": "95571784cc15c481506207637311acbe1aee64125001f9b7ac253ea532c108d4",
+  "text": "Come with me.",
+  "fx": "",
+  "feel": "sad",
+  "performance": "[pleading, voice catching] Come with me.",
+  "master": "e07b7a073dcfa46c20428d659c6d7d482fd2897e77c62298e137cd473f713d76"
+ },
+ "forgeOut-pier-28": {
+  "actor": "kaito",
+  "take": "ab1ddd935633f471",
+  "source": "1b66b73b1bacec124759534573bb7e258590d908507765f13667958b6a1b9855",
+  "text": "Vane…",
+  "fx": "",
+  "feel": "sad",
+  "performance": "[steady, tender] Vane…",
+  "master": "1e4083a8cbe2557b4941fef87d693ebabfa4642f832e1d17e0b1a7e7febf3af7"
+ },
+ "forgeOut-pier-30": {
+  "actor": "kaito",
+  "take": "03d8314df13ca79c",
+  "source": "1155fbbb7ce66c08d1bf3b47aed92d8729f3c04a20bee1cc89cabca12e7fbde6",
+  "text": "Captain. Cut the thread.",
+  "fx": "",
+  "feel": "stern",
+  "performance": "[grief under control, giving the order] Captain. Cut the thread.",
+  "master": "86b0b8405e92963ddcc6a31d002cb51145888cf9006cea037df42da148a24a84"
+ },
+ "forgeOut-post-0": {
+  "actor": "kaito",
+  "take": "3438507a18c1de6f",
+  "source": "cfbc42053299ea0b2ea0d7c0411b8ee93bd160b39164d0aff2494e629283b6e3",
+  "text": "“Dear Mr Arden, we’ve been back at school for a month.",
+  "fx": "",
+  "feel": "warm",
+  "performance": "[reading a letter aloud, gentle] “Dear Mr Arden, we've been back at school for a month.",
+  "master": "9bb1d762bc0790c8920908b0db065c2cd8be489163f3a38da3b5b8a18520d8c0"
+ },
+ "forgeOut-post-1": {
+  "actor": "kaito",
+  "take": "6b9995afe317cdde",
+  "source": "3c4351b7c84c4cb333213c3e186ff03633cc3ea56b394574cd78de808a623326",
+  "text": "I lost my mittens on the very first day.",
+  "fx": "",
+  "feel": "warm",
+  "performance": "[reading aloud, wry] I lost my mittens on the very first day.",
+  "master": "570547874d62376b351feee6d6cae3019a3e998a35ae015a07d982c7cbeb0bad"
+ },
+ "forgeOut-post-2": {
+  "actor": "kaito",
+  "take": "c309f83adceb1acc",
+  "source": "8b5ac5c0d27ef3bd2b3128dd18c44b22b52250e2a273dcc905281bd11eec5c94",
+  "text": "Please don’t tell my mum. She still hasn’t noticed.”",
+  "fx": "",
+  "feel": "warm",
+  "performance": "[warm, trying not to laugh] Please don't tell my mum. She still hasn't noticed.”",
+  "master": "53b9bab764637ebae7062f77b4a06ada19900992dfbe48acbec792f4db05f324"
+ }
+}

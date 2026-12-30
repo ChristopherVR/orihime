@@ -4,7 +4,8 @@
  *   node scripts/phone.ts
  */
 import { execFile } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { build } from 'vite';
@@ -12,21 +13,40 @@ import { build } from 'vite';
 const run = promisify(execFile);
 const root = join(import.meta.dirname, '..');
 const out = join(root, 'dist/phone');
-await build({ root, base: './', mode: 'phone', publicDir: false, logLevel: 'warn', build: { rollupOptions: { output: { entryFileNames: 'assets/game.js', assetFileNames: 'assets/[name][extname]' } }, outDir: out, emptyOutDir: true, modulePreload: false } });
+await build({ root, base: './', mode: 'phone', publicDir: false, logLevel: 'warn',
+  build: { outDir: out, emptyOutDir: true, modulePreload: false } });
 
-// Converted once and kept; only what changed is done again.
+// The same line ID can hold different cuts. A restored older recording
+// can predate an obsolete MP3, so compare both files by content.
 const [from, kept] = [join(root, 'public/audio'), join(root, 'tools/.cache/mp3')];
 const todo = (readdirSync(from, { recursive: true }) as string[]).filter((f) => f.endsWith('.ogg'));
+const manifest = join(kept, 'masters.json');
+type Receipts = Record<string, { master:string; encoded:string }>;
+const prior:Receipts = existsSync(manifest) ? JSON.parse(readFileSync(manifest,'utf8')) : {};
+const receipts:Receipts = {};
+const digest = (file:string) => createHash('sha256').update(readFileSync(file)).digest('hex');
+let converted = 0;
 const convert = async (f: string) => {
   const [a, b] = [join(from, f), join(kept, f.replace(/ogg$/, 'mp3'))];
-  if (existsSync(b) && statSync(b).mtimeMs > statSync(a).mtimeMs) return;
+  const key = f.replaceAll('\\','/');
+  const quality = f.startsWith('music') ? '4' : '5';
+  const master = `libmp3lame-q${quality}:${digest(a)}`;
+  const old = prior[key];
+  if (old?.master === master && existsSync(b) && digest(b) === old.encoded) {
+    receipts[key] = old;
+    return;
+  }
   mkdirSync(dirname(b), { recursive: true });
-  await run('ffmpeg', ['-v', 'error', '-y', '-i', a, '-map_metadata', '-1', '-c:a', 'libmp3lame', '-q:a', f.startsWith('music') ? '4' : '5', b]);
+  await run('ffmpeg', ['-v', 'error', '-y', '-i', a, '-map_metadata', '-1', '-c:a', 'libmp3lame', '-q:a', quality, b],{windowsHide:true});
+  receipts[key] = { master, encoded:digest(b) };
+  converted++;
 };
 const queue = [...todo];
 await Promise.all(Array.from({ length: 6 }, async () => { for (let f = queue.pop(); f; f = queue.pop()) await convert(f); }));
+writeFileSync(manifest, JSON.stringify(receipts));
+console.log(`Verified ${todo.length} phone tracks, converted ${converted}.`);
 // A few files instead of hundreds: every song on its own, the effects together, the voices by when they are heard.
-const OPENING = ['saturn', 'prologue', 'message', 'launch', 'firstJump'];
+const OPENING = ['saturn', 'carrionCome', 'rearguard', 'alone', 'descent', 'marsContact', 'message', 'homecoming', 'launch', 'firstJump'];
 const home = (path: string) => {
   const [kind, name] = path.split('/') as [string, string];
   if (kind !== 'voice') return kind === 'music' ? `${name}.mp3` : 'effects.mp3';
@@ -52,6 +72,13 @@ writeFileSync(join(out, 'audio/index.json'), JSON.stringify(index));
 for (const f of readdirSync(join(out, 'assets'))) if (f.endsWith('.woff')) rmSync(join(out, 'assets', f));
 
 const page = join(out, 'index.html');
-writeFileSync(page, readFileSync(page, 'utf8').replaceAll(' crossorigin', ''));
+mkdirSync(join(out,'credits'),{recursive:true});
+for (const name of ['amd-fsr.txt','meshoptimizer.txt']) {
+  copyFileSync(join(root,'public/credits',name),join(out,'credits',name));
+}
+for (const name of ['orihime.webmanifest', 'orihime-192.png', 'orihime-512.png', 'favicon.ico']) {
+  copyFileSync(join(root, 'public', name), join(out, name));
+}
+writeFileSync(page, readFileSync(page, 'utf8').replaceAll(' crossorigin', '').replace('href="/orihime.webmanifest"', 'href="./orihime.webmanifest"'));
 const all = (readdirSync(out, { recursive: true }) as string[]).filter((f) => statSync(join(out, f)).isFile());
 console.log(`${all.length} files, ${(all.reduce((n, f) => n + statSync(join(out, f)).size, 0) / 1e6).toFixed(1)} MB in dist/phone`);

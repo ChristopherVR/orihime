@@ -3,7 +3,7 @@ import { autoAim } from '../src/client/aim.ts';
 
 type Foe = Parameters<typeof autoAim>[1][number];
 const me = { x: 0, y: 0, craft: 'foot', state: 'free' } as const;
-const foe = (id: number, x: number, more: Partial<Foe> = {}): Foe => ({ id, kind: 'trooper', x, y: 0, state: 'stalk', ...more }) as Foe;
+const foe = (id: number, x: number, more: Partial<Foe> = {}): Foe => ({ id, kind: 'trooper', x, y: 0, state: 'stalk', phase: 1, ...more }) as Foe;
 
 describe('aim for thumbs', () => {
   it('faces the nearest enemy awake and in reach', () => {
@@ -25,7 +25,15 @@ describe('aim for thumbs', () => {
     expect(autoAim(me, [foe(1, 330), foe(2, -200)], 'idle', 1)?.id).toBe(2);
   });
   it('does not give away the cloaked hunter', () => {
-    expect(autoAim({ ...me, craft: 'ship' }, [foe(1, 300, { kind: 'mirage' })], 'gun', 0)).toBeNull();
+    for (const state of ['recover','stalk'] as const) {
+      const pilot={ ...me, craft:'ship' } as const;
+      for (const phase of [1,2,3]){
+        const target=foe(1,300,{kind:'mirage',phase,state});
+        expect(autoAim(pilot,[target],'gun',1)).toBe(phase===3?target:null);
+        const attack={...target,state:'windup'} as const;
+        expect(autoAim(pilot,[attack],'gun',1)).toBe(attack);
+      }
+    }
   });
   it('turns a charging Dawn Cannon to the great enemy, however far', () => {
     const boss = foe(2, 2000, { kind: 'carrion' as Foe['kind'] });

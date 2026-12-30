@@ -1,18 +1,30 @@
 import * as THREE from 'three';
 import { dice, glowSprite } from './toon.ts';
+import { GRID, planetGrid } from './planetGrid.ts';
+import { geography } from './geography.ts';
+import coasts from '../art/coasts.json' with { type: 'json' };
 
 /** Suns and worlds for the film sets: painted by shaders in flat anime tones, but alive. */
 
-export const NOISE = /* glsl */ `
+export const FIELD = /* glsl */ `
   float hash1(float p) { p = fract(p * 0.1031); p *= p + 33.33; return fract(p * (p + p)); }
   float hash3(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+  #ifdef PLANET_GRID
+  uniform highp sampler3D uGrid;
+  #endif
   float noise(vec3 p) {
     vec3 i = floor(p), f = fract(p);
     f = f * f * (3.0 - 2.0 * f);
+    #ifdef PLANET_GRID
+    return textureLod(uGrid, (i + f + .5) / float(PLANET_GRID), 0.).r;
+    #else
     return mix(mix(mix(hash3(i), hash3(i + vec3(1, 0, 0)), f.x), mix(hash3(i + vec3(0, 1, 0)), hash3(i + vec3(1, 1, 0)), f.x), f.y),
       mix(mix(hash3(i + vec3(0, 0, 1)), hash3(i + vec3(1, 0, 1)), f.x), mix(hash3(i + vec3(0, 1, 1)), hash3(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+    #endif
   }
   float fbm(vec3 p) { return noise(p) * 0.53 + noise(p * 2.03 + 7.1) * 0.27 + noise(p * 4.1 + 3.7) * 0.13 + noise(p * 8.3 + 1.9) * 0.07; }
+`;
+export const NOISE = FIELD + /* glsl */ `
   /** A painted edge: hard, but one pixel soft. */
   float edge(float at, float x) { float w = fwidth(x) + 0.0001; return smoothstep(at - w, at + w, x); }`;
 
@@ -201,7 +213,7 @@ export class Sun {
       const u = Math.min(0.99, Math.max(0, (cover + q.more + Math.sin(t * 0.9 + q.pace) * 0.02 - 0.15) / (Math.PI - 0.4)));
       q.tube.visible = q.needle.visible = cover > 0.02;
       (q.tube.geometry as THREE.BufferGeometry).setDrawRange(0, Math.floor(u * 120) * 30);
-      const at = q.path.getPointAt(Math.floor(u * 120) / 120);
+      const at = q.path.getPointAt(u);
       q.needle.position.copy(at);
       // Object3D.lookAt works in world space, so turn it by hand inside the tilted cloth.
       q.needle.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), q.path.getTangentAt(u));
@@ -209,114 +221,147 @@ export class Sun {
   }
 }
 
+
+// Natural Earth 1:110m land rings, projected from 180°W and 90°N at 16 samples per degree.
+// https://www.naturalearthdata.com/downloads/110m-physical-vectors/110m-land/
+let shorelines: THREE.CanvasTexture | undefined;
+/** Reuse Earth's equirectangular shoreline for the council's status map. */
+export function traceContinents(c: CanvasRenderingContext2D, width: number, height: number) {
+  c.save();
+  c.scale(width / 5760, height / 2880);
+  c.beginPath();
+  for (const ring of coasts) {
+    c.moveTo(ring[0]!, ring[1]!);
+    for (let i = 2; i < ring.length; i += 2) c.lineTo(ring[i]!, ring[i + 1]!);
+    c.closePath();
+  }
+  c.restore();
+}
+function continents() {
+  if (shorelines) return shorelines;
+  if(typeof document==='undefined')return new THREE.Texture();
+  const canvas = document.createElement('canvas');
+  canvas.width = 2048; canvas.height = 1024;
+  const c = canvas.getContext('2d')!;
+  c.fillStyle = '#000';
+  c.fillRect(0, 0, canvas.width, canvas.height);
+  c.fillStyle = '#f00';
+  traceContinents(c, canvas.width, canvas.height);
+  c.fill('evenodd');
+  geography(c);
+  shorelines = new THREE.CanvasTexture(canvas);
+  shorelines.wrapS = THREE.RepeatWrapping;
+  return shorelines;
+}
+// The terminator, reflected sunlight and corona use the same inertial Sun
+// vector. Only the terrain, weather and street lighting turn with the globe.
+const IRRADIANCE = /* glsl */ `
+  uniform vec3 uSun;
+  uniform float uShadow;
+  varying vec3 vP, vN, vEye;
+  float daylight(float altitude) {
+    float day = smoothstep(-.094, .12, altitude);
+    float pall = 1. - smoothstep(.11 + .16 * altitude, .77 + .18 * altitude, uShadow);
+    return day * pall;
+  }`;
 const WORLD = /* glsl */ `
-  uniform float uTime, uIce, uLamps; uniform vec3 uSun; varying vec3 vP, vN, vEye;
+  uniform sampler2D uCoasts;
+  uniform float uTime, uIce, uLamps;
   ${NOISE}
+  ${IRRADIANCE}
   void main() {
-    float land = fbm(vP * 2.3 + 5.2) + (noise(vP * 14.0) - 0.5) * 0.06;
-    float hill = fbm(vP * 7.0 + 1.0);
-    float shore = edge(0.53, land);
-    vec3 sea = mix(vec3(0.012, 0.07, 0.2), vec3(0.03, 0.17, 0.33), edge(0.46, land));
-    vec3 ground = mix(vec3(0.12, 0.17, 0.09), vec3(0.3, 0.24, 0.13), edge(0.5, hill));
-    vec3 c = mix(sea, ground, shore);
-    // Ice walks in from the poles; pack ice breaks up ahead of it.
-    float cold = abs(vP.y) + (fbm(vP * 4.0 + 9.0) - 0.5) * 0.75 + shore * 0.06;
-    float line = 1.0 - uIce;
-    float crack = 1.0 - abs(fbm(vP * 9.0) * 2.0 - 1.0);
-    float floe = edge(0.52, noise(vP * 38.0)) * (1.0 - shore);
-    float ice = max(edge(line, cold), edge(line - 0.12, cold) * floe);
-    vec3 snow = mix(vec3(0.3, 0.44, 0.64), vec3(0.5, 0.64, 0.8), edge(0.47, hill + shore * 0.05));
-    snow = mix(snow, vec3(0.12, 0.27, 0.5), edge(0.95, crack) * (1.0 - shore) * 0.8);
+    vec3 p = normalize(vP);
+    vec3 n = normalize(vN);
+    vec3 view = normalize(vEye);
+    vec3 sun = mat3(viewMatrix) * uSun;
+    float l = dot(n, sun);
+    float alt = max(0., l);
+    float light = daylight(l);
+    float rim = 1. - max(0., dot(n, view));
+    vec2 uv = vec2(atan(p.x,p.z)*.15915494, asin(p.y)*.31830989) + .5;
+    vec3 atlas = texture2D(uCoasts,uv).rgb;
+    float shore = smoothstep(.16,.8,atlas.r);
+    float shallows = texture2D(uCoasts,uv,3.1).r;
+    float high = fbm(p*18.+.4);
+    float fine = fbm(p*114.);
+    float ridge = abs(fbm(p*53. + 1.3*high) - .5);
+    float mountain = atlas.b * (1. - smoothstep(.01,.27,ridge));
+    // Narrow aqua shelf off each coast, deep blue beyond the shelf break.
+    vec3 sea = mix(vec3(.005,.039,.147),vec3(.016,.119,.284),smoothstep(.19,.75,high));
+    sea += vec3(.012,.19,.16)*smoothstep(.06,.59,shallows)*(.4+fine);
+    vec3 ground = mix(vec3(.024,.132,.094), vec3(.213,.217,.11), smoothstep(.21,.81,high+.25*(fine-.5)));
+    float arid = 1. - smoothstep(.035,.25,abs(abs(p.y)-.47));
+    ground = mix(ground,vec3(.47,.32,.16),arid*smoothstep(.31,.75,fbm(p*4.8+6.8)));
+    ground *= .72 + .56*fine;
+    ground = mix(ground,vec3(.19,.21,.19)*(fine+.49),mountain);
+    ground += vec3(.43,.49,.54)*smoothstep(.68,.99,mountain+.31*(fine-.4));
+    vec3 c = mix(sea,ground,shore);
+    float glare = pow(max(0.,dot(n, normalize(sun+view))),104.) * (1.-shore);
+    c += vec3(.95,.78,.59)*glare*(.08+.52*fine);
+    // Ice walks in from the poles. The first crystals pick out the ridges.
+    float cold = abs(p.y) + (fbm(p*4.+9.)-.5)*.61 + shore*.031 + .22*mountain + .046*fine;
+    float line = 1.044 - uIce;
+    float floe = smoothstep(.38,.6, fine)*(1.-shore);
+    float ice = max(smoothstep(line-.035,line+.015,cold), smoothstep(line-.15,line,cold)*floe);
+    vec3 snow = mix(vec3(.18,.34,.54),vec3(.65,.79,.94),smoothstep(.12,.83,high+.27*(fine-.5)));
+    snow = mix(snow,vec3(.082,.19,.36),smoothstep(.415,.51,ridge)*(1.-shore));
     c = mix(c, snow, ice);
-    float cloud = fbm(vec3(vP.x * 3.0, vP.y * 7.0, vP.z * 3.0) + fbm(vP * 3.0) * 2.0 + uTime * 0.012);
-    c = mix(c, vec3(0.62, 0.7, 0.82), edge(0.62, cloud) * 0.75);
-    // Three tones of light, the way a cel would be painted.
-    float l = dot(vP, uSun) + (hill - 0.5) * 0.1;
-    float day = edge(-0.02, l) * 0.42 + edge(0.22, l) * 0.58;
-    vec3 night = c * vec3(0.045, 0.06, 0.14) + vec3(0.003, 0.005, 0.016);
-    // City lamps, in clusters, going out one by one.
-    vec3 cell = floor(vP * 85.0);
-    float town = smoothstep(0.5, 0.68, noise(vP * 8.0 + 3.0)) * shore;
-    float lamp = step(1.0 - town * 0.5, hash3(cell)) * step(hash3(cell + 40.0), uLamps);
-    lamp *= 1.0 - smoothstep(0.25, 0.5, length(fract(vP * 85.0) - 0.5));
-    night += vec3(2.0, 1.15, 0.4) * lamp;
-    c = mix(night, c * vec3(1.05, 0.98, 0.92), day);
-    float rim = 1.0 - max(0.0, dot(normalize(vN), normalize(vEye)));
-    c += vec3(0.22, 0.5, 1.0) * pow(rim, 3.0) * (0.12 + 0.9 * smoothstep(-0.3, 0.5, l));
-    gl_FragColor = vec4(c, 1.0);
+    // High cirrus and low, self-shadowing cloud decks. Advect over the
+    // surface, with a cyclone over open water east of Honshu.
+    vec3 w = p + uTime*vec3(-.0021,.00021,.0012);
+    vec2 r = w.xy - vec2(.375,.373);
+    float swirl = 4.4*exp(-dot(r,r)*56.) * smoothstep(.37,.69, -w.z);
+    w.xy += mat2(cos(swirl),sin(swirl),-sin(swirl),cos(swirl))*r - r;
+    float winds = fbm(w*5.+1.7);
+    vec3 lane = w*vec3(7.,15.,7.) + 2.4*winds;
+    float cloud = fbm(lane+.42*fbm(w*36.));
+    float wisps = fbm(w*vec3(32.,68.,29.) + 6.3*cloud);
+    float curl = cloud + .35*(wisps-.5) + .14*(fine-.5);
+    float cover = smoothstep(.535,.69,curl);
+    c *= 1. - .32*smoothstep(.46,.62,cloud);
+    vec3 white = mix(vec3(.38,.52,.71), vec3(.97,.961,.91),smoothstep(.47,.78,curl));
+    c = mix(c, white, .87*cover + .095*smoothstep(.58,.75,wisps));
+    vec3 night = c * vec3(.067,.112,.233) + vec3(.0013,.0038,.012);
+    // The street grid is locked to the same coordinates as the coastline.
+    // Pre-filter fine pinpricks at distance, retaining the cities' glow.
+    float town = min(1., atlas.g + .06*smoothstep(.1,.7,1.-shallows)) * shore * uLamps;
+    town *= .52 + .57 * noise(p * 135.) + .28 * noise(p * 489.);
+    vec2 cell = uv * vec2(3500.,1750.);
+    float point = hash3(vec3(floor(cell),.72));
+    float width = length(fwidth(cell));
+    float lamp = step(.86-town*.46,point) * (1.-smoothstep(.06,.43+.16*width,length(fract(cell)-.5)));
+    lamp = mix(lamp,.18,smoothstep(.86,3.,width));
+    float smog = texture2D(uCoasts,uv,1.45).g * uLamps;
+    night += (vec3(2.84,1.66,.53)*lamp*town + vec3(.29,.113,.035)*smog*smog) * (1.-cover*.72);
+    vec3 day = c * mix(vec3(1.35,.55,.42),vec3(1.25,1.19,1.085),smoothstep(-.04,.34,l)) * (.17 + .83*sqrt(alt));
+    c = mix(night, day, light);
+    c += vec3(.09,.29,.68)*pow(rim,1.97)*(.095+light);
+    c += vec3(.41,.74,1.)*pow(rim,9.)*(.073+1.1*light);
+    gl_FragColor = vec4(c,1.);
   }`;
 const AIR = /* glsl */ `
-  uniform vec3 uSun; varying vec3 vP, vN, vEye;
+  ${IRRADIANCE}
   void main() {
-    float d = max(0.0, -dot(normalize(vN), normalize(vEye)));
-    gl_FragColor = vec4(vec3(0.2, 0.48, 1.0) * pow(smoothstep(0.0, 0.4, d), 2.0) * (0.1 + 0.9 * smoothstep(-0.5, 0.6, dot(vP, uSun))), 1.0);
+    vec3 n = normalize(vN);
+    float d = max(0., -dot(n, normalize(vEye)));
+    float lit = daylight(dot(n, mat3(viewMatrix)*uSun));
+    float atmosphere = pow(smoothstep(.0,.294,d),2.45);
+    gl_FragColor = vec4(vec3(.14,.41,.96) * atmosphere * (.091+lit), 1.);
   }`;
 
 /** Earth, freezing. `set(t, ice, lamps)`: ice 0..1 from the poles, and how many cities still have light. */
 export class Earth {
   readonly root = new THREE.Group();
-  private readonly u = { uTime: { value: 0 }, uIce: { value: 0 }, uLamps: { value: 1 }, uSun: { value: new THREE.Vector3() } };
+  private readonly u = { uGrid: { value: planetGrid() }, uCoasts: { value: continents() }, uTime: { value: 0 }, uIce: { value: 0 }, uLamps: { value: 1 }, uShadow: { value: 0 }, uSun: { value: new THREE.Vector3() } };
   constructor(r: number, sun: [number, number, number]) {
     this.u.uSun.value.set(...sun).normalize();
     this.root.add(
-      new THREE.Mesh(new THREE.SphereGeometry(r, 96, 64), new THREE.ShaderMaterial({ vertexShader: BALL, fragmentShader: WORLD, uniforms: this.u })),
-      new THREE.Mesh(new THREE.SphereGeometry(r * 1.07, 72, 48), new THREE.ShaderMaterial({ vertexShader: BALL, fragmentShader: AIR, uniforms: this.u, side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })),
+      new THREE.Mesh(new THREE.SphereGeometry(r, 144, 92), new THREE.ShaderMaterial({ defines: { PLANET_GRID: GRID }, vertexShader: BALL, fragmentShader: WORLD, uniforms: this.u })),
+      new THREE.Mesh(new THREE.SphereGeometry(r * 1.044, 112, 64), new THREE.ShaderMaterial({ vertexShader: BALL, fragmentShader: AIR, uniforms: this.u, side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })),
     );
   }
-  set(t: number, ice: number, lamps: number): void {
+  set(t: number, ice: number, lamps: number, shadow = 0): void {
+    this.u.uShadow.value = shadow;
     [this.u.uTime.value, this.u.uIce.value, this.u.uLamps.value] = [t, ice, lamps];
-  }
-}
-
-/**
- * A picture of a sun or a world, retaken a few times a second. Their surfaces are costly to work out, and in a
- * fight they are small, slow and never looked at for long.
- */
-export class Portrait extends THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> {
-  private readonly shot: THREE.WebGLRenderTarget;
-  private readonly studio = new THREE.Scene();
-  private readonly eye = new THREE.PerspectiveCamera(12, 1, 1, 1e5);
-  private wait = 0;
-  private readonly every: number;
-  /** `size` is how wide the picture is in the world, `pixels` how fine; it is retaken every `every` frames. */
-  constructor(subject: THREE.Object3D, size: number, pixels: number, every = 14) {
-    const shot = new THREE.WebGLRenderTarget(pixels, pixels, { type: THREE.HalfFloatType, samples: 4 });
-    // Light that adds to what is behind it must leave the picture see-through.
-    subject.traverse((o) => {
-      const m = (o as THREE.Mesh).material as THREE.Material | undefined;
-      if (m?.blending === THREE.AdditiveBlending) Object.assign(m, { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
-    });
-    super(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({
-      map: shot.texture, transparent: true, depthWrite: false, fog: false,
-      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-    }));
-    this.shot = shot;
-    this.every = every;
-    this.studio.add(subject);
-    this.eye.position.z = size / 2 / Math.tan((6 * Math.PI) / 180);
-    this.frustumCulled = false;
-    this.renderOrder = -1;
-  }
-
-  override onBeforeRender = (gl: THREE.WebGLRenderer, _s: THREE.Scene, cam: THREE.Camera): void => {
-    if (this.wait-- > 0) return;
-    this.wait = this.every;
-    const far = this.eye.position.length();
-    this.eye.quaternion.setFromRotationMatrix(cam.matrixWorld);
-    this.eye.position.set(0, 0, far).applyQuaternion(this.eye.quaternion);
-    const [target, clear, alpha, shadows] = [gl.getRenderTarget(), gl.getClearColor(new THREE.Color()), gl.getClearAlpha(), gl.shadowMap.autoUpdate];
-    gl.shadowMap.autoUpdate = false;
-    gl.setClearColor(0, 0);
-    gl.setRenderTarget(this.shot);
-    gl.clear();
-    gl.render(this.studio, this.eye);
-    gl.setRenderTarget(target);
-    gl.setClearColor(clear, alpha);
-    gl.shadowMap.autoUpdate = shadows;
-  };
-
-  dispose(): void {
-    this.shot.dispose();
-    for (const o of [this as THREE.Object3D, this.studio]) o.traverse((q) => { if (q instanceof THREE.Mesh) { q.geometry.dispose(); (q.material as THREE.Material).dispose(); } });
   }
 }

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { damageEnemy, hitPlayer } from '../src/sim/combat.ts';
-import { SHIP } from '../src/sim/data.ts';
+import { damageEnemy, hitPlayer, stepHazard, stepShot } from '../src/sim/combat.ts';
+import { BARRAGE, ENEMIES, SHIP, STORM, STRIDER } from '../src/sim/data.ts';
 import { derive, rollItem } from '../src/sim/items.ts';
 import { FIRST, STAGES, fleetLeft } from '../src/sim/stages.ts';
 import { JUMP } from '../src/sim/jump.ts';
@@ -29,6 +29,9 @@ test('a new game opens on the battle at Saturn and waits for everyone', () => {
   run(w, 1);
   expect(w.scene).toBeNull();
   expect(w.stage).toBe('saturn');
+  run(w, 1);
+  expect(w.active).toBe(0);
+  expect(w.enemies.some((e) => e.kind === 'fighter' && e.state !== 'sleep')).toBe(true);
 });
 
 test('the next mission can be foreseen without touching this one', () => {
@@ -50,6 +53,8 @@ test('until there is a ship, each mission leads straight to the next', () => {
   const leave = (id: 'saturn' | 'mars' | 'harbor') => {
     const out = STAGES[id].exits[0]!;
     w.complete = true;
+    const site = STAGES[id].recovery;
+    if (site) w.recovery = site.ticks + site.approach;
     for (const p of ps) Object.assign(p, { x: out.x, y: out.y });
     run(w, 1);
     const seen = [w.scene!.id, ...w.scene!.queue];
@@ -57,14 +62,159 @@ test('until there is a ship, each mission leads straight to the next', () => {
     return seen;
   };
   w.done = 0b1111;
-  expect(leave('saturn')).toEqual(['alone', 'prologue']);
+  expect(leave('saturn')).toEqual(['alone', 'rollCall', 'descent']);
   expect(w.stage).toBe('mars');
   w.done = 0b111;
-  expect(leave('mars')).toEqual(['message', 'homecoming']);
+  expect(leave('mars')).toEqual(['message', 'rollCall', 'homecoming']);
   expect(w.stage).toBe('harbor');
   w.done = 0b111;
-  expect(leave('harbor')).toEqual(['launch']);
+  expect(leave('harbor')).toEqual(['launch', 'rollCall']);
   expect(w.stage).toBe('orihime');
+});
+
+test('the crater film leaves both opponents to the player, even when skipped, and a retry starts in combat', () => {
+  const { w, ps } = party('mars', ['kaito'], { done: ['saturn'] });
+  const pilot = ps[0]!;
+  enter(w, 2);
+  run(w, 1);
+  expect(w.scene?.id).toBe('marsContact');
+  const guards = w.enemies.filter((e) => e.kind === 'warden');
+  expect(guards).toHaveLength(2);
+  run(w, 90, () => ({ buttons: Btn.Attack, my: -1 }));
+  act(w, pilot.id, { a: 'ready', scene: 'marsContact' });
+  run(w, 1);
+  expect(w.scene).toBeNull();
+  expect(guards.every((e) => e.hp === e.maxHp)).toBe(true);
+  expect(w.recovery).toBe(-1);
+  expect(w.shots).toHaveLength(0);
+
+  const target = guards[0]!;
+  const start = pilot.y;
+  run(w, 105, (p, t) => {
+    const dx = target.x - p.x, dy = target.y - p.y, dist = Math.hypot(dx, dy);
+    return { my: t < 32 ? -1 : 0, ax: dx / dist, ay: dy / dist, buttons: Btn.Attack };
+  });
+  expect(pilot.y).toBeLessThan(start);
+  expect(target.hp).toBeLessThan(target.maxHp);
+  expect(w.active).toBe(2);
+  fell(w, pilot);
+  run(w, 450);
+  enter(w, 2);
+  run(w, 1);
+  expect(w.scene).toBeNull();
+  expect(w.enemies.filter((e) => e.kind === 'warden')).toHaveLength(2);
+  expect(w.active).toBe(2);
+  expect(w.recovery).toBe(-1);
+});
+
+test('at Mars one pilot can hold the crash site while the other defends, then both have to board', () => {
+  const { w, ps } = party('mars', ['mira', 'kaito'], { done: ['saturn'] });
+  const site = STAGES.mars.recovery!;
+  const out = STAGES.mars.exits[0]!;
+  const [first, other] = [ps[0]!, ps[1]!];
+  enter(w, 2);
+  run(w, 1);
+  expect(w.recovery).toBe(-1);
+  expect(w.enemies.filter((e) => e.kind === 'warden')).toHaveLength(2);
+  expect(w.scene?.id).toBe('marsContact');
+  const positions = w.enemies.map(e => [e.x, e.y, e.t]);
+  act(w, first.id, { a: 'ready', scene: 'marsContact' });
+  run(w, 36);
+  expect(w.enemies.map(e => [e.x, e.y, e.t])).toEqual(positions);
+  act(w, other.id, { a: 'ready', scene: 'marsContact' });
+  run(w, 1);
+  expect(w.scene).toBeNull();
+  w.enemies.find(e => e.kind === 'warden')!.hp = 0;
+  run(w, 1);
+  expect(w.events.some(e => e.e === 'victory')).toBe(false);
+  for (const e of w.enemies) e.hp = 0;
+  run(w, 1);
+  expect(w.events.filter(e => e.e === 'victory')).toHaveLength(1);
+  expect(w.recovery).toBe(0);
+  expect(w.said).toContain('marsDig');
+  expect(w.enemies.some((e) => e.kind === 'drone')).toBe(true);
+  w.enemies = [];
+  for (const p of ps) Object.assign(p, out);
+  run(w, 2);
+  expect(w.complete).toBe(false);
+  expect(w.scene).toBeNull();
+  Object.assign(first, { x: site.x, y: site.y });
+  run(w, 30);
+  expect(w.recovery).toBe(30);
+  Object.assign(first, out);
+  run(w, 20);
+  expect(w.recovery).toBe(0);
+  for (const p of ps) Object.assign(p, { x: site.x, y: site.y });
+  run(w, site.ticks - 1);
+  expect(w.complete).toBe(false);
+  Object.assign(other, out);
+  run(w, 1);
+  expect(w.complete).toBe(true);
+  expect(w.said).toContain('marsDone');
+  expect(w.scene).toBeNull();
+  Object.assign(first, out);
+  run(w, site.approach - 1);
+  expect(w.scene).toBeNull();
+  // A player can step out of the pickup zone during the approach. The
+  // shuttle finishes landing, but it won't leave anyone behind.
+  Object.assign(other, { x: site.x, y: site.y });
+  run(w, 30);
+  expect(w.recovery).toBe(site.ticks + site.approach);
+  expect(w.scene).toBeNull();
+  Object.assign(other, out);
+  run(w, 1);
+  expect(w.scene).toMatchObject({ id: 'message', queue: ['rollCall', 'homecoming'], next: 'harbor' });
+  loadStage(w, 'harbor');
+  expect(w.recovery).toBe(-1);
+});
+
+test('a wipe during recovery keeps the Wardens dead but restarts the defense', () => {
+  const { w, ps } = party('mars', ['juno']);
+  const p = ps[0]!;
+  enter(w, 2);
+  run(w, 1);
+  act(w, p.id, { a: 'ready', scene: 'marsContact' });
+  run(w, 1);
+  for (const e of w.enemies) e.hp = 0;
+  run(w, 1);
+  const { x, y } = STAGES.mars.recovery!;
+  Object.assign(p, { x, y });
+  run(w, 5);
+  expect(w.recovery).toBe(5);
+  fell(w, p);
+  run(w, 450);
+  expect(w.recovery).toBe(0);
+  expect(w.complete).toBe(false);
+  expect(w.enemies.some((e) => e.kind === 'warden')).toBe(false);
+  expect(w.enemies.some((e) => e.kind === 'drone')).toBe(true);
+});
+
+test('Jupiter locks on, gives the helm time to leave, then strikes both fleets only once', () => {
+  const { w, ps } = party('jupiter', ['kaito', 'mira']);
+  enter(w, 0);
+  run(w, 1);
+  w.tick = STORM.every - 1;
+  run(w, 1);
+  const h = w.hazards.find((hazard) => hazard.kind === 'lightning')!;
+  const wing = ps.find((p) => p.craft === 'wing')!;
+  const ship = ps.find((p) => p.craft === 'ship')!;
+  expect(h).toMatchObject({ x: wing.x, y: wing.y, delay: STORM.delay - 1 });
+  wing.y += h.r + 170;
+  const e = spawnEnemy(w, 'destroyer', h.x, h.y, 0);
+  e.state = 'stalk';
+  ship.iframes = 0;
+  const before = [wing.hp, ship.hp, e.hp];
+  while (h.delay > 0) stepHazard(w, h);
+  expect([wing.hp, ship.hp, e.hp]).toEqual(before);
+  stepHazard(w, h);
+  expect(wing.hp).toBe(before[0]);
+  expect(ship.hp).toBeLessThan(before[1]!);
+  expect(e.hp).toBeLessThan(before[2]!);
+  const after = [ship.hp, e.hp];
+  ship.iframes = 0;
+  while (stepHazard(w, h)) { /* let the afterglow die */ }
+  expect([ship.hp, e.hp]).toEqual(after);
+  expect(w.events.filter((e) => e.e === 'thunder')).toHaveLength(1);
 });
 
 test('at Saturn the Carrion cannot be hurt, only outlasted, and then she shoots at your back', () => {
@@ -88,13 +238,105 @@ test('at Saturn the Carrion cannot be hurt, only outlasted, and then she shoots 
   expect(w.scene?.id).toBe('rearguard');
   expect(w.enemies.some((e) => e.kind === 'carrion')).toBe(false);
   expect(fleetLeft(w)).toBe(1);
-  w.scene = null;
-  run(w, 201);
+  const orders = () => w.events.filter(e => e.e === 'radio' && e.id === 'saturnRun');
+  expect(orders()).toHaveLength(0);
+  // Skip just after a firing cycle. Maro must call the turn immediately,
+  // even though the next enemy beam is still several seconds away.
+  w.tick = Math.ceil(w.tick / BARRAGE.every) * BARRAGE.every;
+  w.scene!.ready.push(p.id);
+  run(w, 1);
+  expect(w.scene).toBeNull();
+  expect(orders()).toHaveLength(1);
+  run(w, BARRAGE.every);
+  expect(orders()).toHaveLength(1);
   expect(w.hazards.some((h) => h.kind === 'beam' && h.delay > 0)).toBe(true);
 });
 
+test('Strider leaps require a fresh press after recharge, independently of stamina and other buttons', () => {
+  const { w, ps } = party('mars', ['kaito']);
+  const p = ps[0]!;
+  const jump = () => ({ buttons: Btn.Dodge });
+  run(w, 1, jump);
+  expect([p.state, p.jumpCool]).toEqual(['dodge', STRIDER.leap.cooldown]);
+  run(w, STRIDER.leap.ticks + 1);
+  p.stamina = p.d.maxStamina;
+  run(w, 1, () => ({ buttons: Btn.Dodge | Btn.Parry }));
+  expect(p.state).toBe('parry');
+  run(w, p.jumpCool - 2);
+  run(w, 4, jump);
+  expect([p.state, p.jumpCool]).toEqual(['free', 0]);
+  run(w, 1);
+  run(w, 1, jump);
+  expect([p.state, p.jumpCool]).toEqual(['dodge', STRIDER.leap.cooldown]);
+});
+
+test('the pursuing gun sounds once at lock and once when the marked lane goes live', () => {
+  const { w, ps: [pilot] } = party('saturn', ['kaito']);
+  w.done = 3;
+  w.tick = BARRAGE.every - 1;
+  Object.assign(pilot!, { x: 2100, y: 0, iframes: 0 });
+  const hp = pilot!.hp;
+  const cues = () => w.events.filter(e => e.e === 'barrage').map(e => e.firing);
+  run(w, 1);
+  const lane = w.hazards.find(h => h.kind === 'beam')!;
+  expect(cues()).toEqual([false]);
+  expect(lane.delay).toBe(BARRAGE.delay - 1);
+  run(w, BARRAGE.delay - 2);
+  expect([lane.delay, pilot!.hp]).toEqual([1, hp]);
+  expect(cues()).toEqual([false]);
+  run(w, 1);
+  expect(lane.delay).toBe(0);
+  expect(cues()).toEqual([false, true]);
+  run(w, BARRAGE.life);
+  expect(pilot!.hp).toBeLessThan(hp);
+  expect(cues()).toEqual([false, true]);
+  expect(w.hazards).not.toContain(lane);
+});
+
+test.each([-850, 0, 850])('Saturn escape has a continuous course at y=%i under fire, even with pursuers alive', (y) => {
+  const { w, ps } = party('saturn', ['kaito']);
+  const p = ps[0]!;
+  w.done = 3;
+  Object.assign(p, { x: 2100, y, iframes: 5000 });
+  let pursuit = false;
+  for (let t = 0; t < 2700 && w.active !== 3; t++) {
+    const x = p.x;
+    run(w, 1, () => ({ mx: -1 }));
+    expect(p.x).toBeLessThan(x);
+    expect(w.active).not.toBe(2);
+    if (p.x < -4500 && w.enemies.some(e => e.kind === 'fighter' && e.room === -1)) pursuit = true;
+  }
+  expect(pursuit).toBe(true);
+  expect(w.active).toBe(3);
+  expect(w.done).toBe(7);
+  expect(w.complete).toBe(false);
+});
+
+test('loadout and field training open after extraction from Mars, training requires a quiet beacon', () => {
+  const { w, ps } = party('mars', ['kaito'], { done: [] });
+  const p = ps[0]!;
+  const train = () => act(w, p.id, { a: 'level', stat: 'grit' });
+  p.scrap = 5000;
+  Object.assign(p, STAGES.mars.lamps[0]);
+  expect(train()).toMatch(/Mars/);
+  w.campaign.done.push('saturn');
+  expect(train()).toMatch(/Mars/);
+  expect(act(w, p.id, { a: 'equip', uid: 1, slot: 'weapon' })).toMatch(/Mars/);
+  expect(act(w, p.id, { a: 'unequip', slot: 'suit' })).toMatch(/Mars/);
+  expect(act(w, p.id, { a: 'salvage', uid: 1 })).toMatch(/Mars/);
+  w.campaign.done.push('mars');
+  w.active = 0;
+  expect(train()).toMatch(/fight/);
+  w.active = -1;
+  p.x += 500;
+  expect(train()).toMatch(/beacon/);
+  Object.assign(p, STAGES.mars.lamps[0]);
+  expect(train()).toBeNull();
+  expect(p.stats.grit).toBe(1);
+});
+
 test('gear changes your numbers, and the bench and scrap pay for upgrades', () => {
-  const { w, ps } = party('orihime', ['kaito'], { told: { maro1: 0, mira1: 0 } });
+  const { w, ps } = party('orihime', ['kaito'], { done:['saturn','mars','harbor'], told: { maro1: 0, mira1: 0 } });
   const p = ps[0]!;
   const bag = w.bags.get(p.id)!;
   bag.items.push({ uid: 50, base: 'anvil', rarity: 3, level: 9, plus: 0, affixes: [['melee', 1], ['hp', 1], ['crit', 1]] });
@@ -105,14 +347,24 @@ test('gear changes your numbers, and the bench and scrap pay for upgrades', () =
   expect(p.d.weapon).toBe('maul');
   expect(p.d.melee).toBeGreaterThan(before + 0.4);
   expect(act(w, p.id, { a: 'salvage', uid: 50 })).toBeTruthy();
+  expect(act(w, p.id, { a: 'upgrade', uid: 50 })).toMatch(/bench/);
+  expect(act(w, p.id, { a: 'part', part: 'hull' })).toMatch(/bench/);
+  const moveTo = (kind: 'bench'|'training') => {
+    const spot = STAGES.orihime.spots!.find(s => s.kind === kind)!;
+    p.x=spot.x; p.y=spot.y+80;
+  };
+  moveTo('bench');
   expect(act(w, p.id, { a: 'upgrade', uid: 50 })).toMatch(/scrap/);
   p.scrap = 5000;
   expect(act(w, p.id, { a: 'upgrade', uid: 50 })).toBeNull();
   expect(bag.items.find((i) => i.uid === 50)!.plus).toBe(1);
   const hp = p.d.maxHp;
+  expect(act(w, p.id, { a: 'level', stat: 'vigor' })).toMatch(/Training Deck/);
+  moveTo('training');
   expect(act(w, p.id, { a: 'level', stat: 'vigor' })).toBeNull();
   expect(p.d.maxHp).toBeGreaterThan(hp);
   p.cores = 5;
+  moveTo('bench');
   expect(act(w, p.id, { a: 'part', part: 'hull' })).toBeNull();
   expect(derive('kaito', p.stats, bag, 'ship', w.campaign).maxHp).toBeGreaterThan(derive('kaito', p.stats, bag, 'ship', newCampaign()).maxHp);
 });
@@ -205,6 +457,26 @@ test('in space the captain flies the ship, fighters relaunch, and the helm passe
   fell(w, b);
   run(w, 3);
   expect(w.wipe).toBeGreaterThan(0);
+});
+
+test('shells strike the near side of a long hull at the point of approach', () => {
+  const { w, ps } = party('moon', ['kaito']);
+  const p = ps[0]!;
+  p.iframes = 0;
+  const x = p.x + SHIP.half - 15;
+  const y = p.y - SHIP.radius;
+  expect(stepShot(w, {
+    kind: 'shell', id: 9, owner: 0, x, y: y - 14, vx: 0, vy: 950,
+    r: 4, damage: 12, poise: 2, life: 30, pierce: false, homing: 0, pink: false, hit: [],
+  })).toBe(false);
+  expect(w.events.find(e => e.e === 'ouch')).toMatchObject({ x, y, who: p.id });
+
+  const foe = spawnEnemy(w, 'picket', p.x + 560, p.y, 0);
+  for (const sign of [-1, 1]) {
+    const edge = foe.x + sign * (ENEMIES.picket.half! + foe.radius);
+    damageEnemy(w, foe, 33, 0, p, { x: edge + sign * 18, y: foe.y });
+    expect(w.events.findLast(e => e.e === 'hit')).toMatchObject({ x: edge, y: foe.y, id: foe.id });
+  }
 });
 
 test('the Dawn Cannon needs a full charge, then melts a line of ships', () => {

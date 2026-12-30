@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import { video } from '../video.ts';
 import { glowTexture } from './toon.ts';
 
-const KIND = { fan: 0, ring: 1, pool: 2, lane: 3, marker: 4, slash: 5, dial: 6, bracket: 7, corners: 8 } as const;
+const KIND = { fan: 0, ring: 1, pool: 2, lane: 3, marker: 4, slash: 5, dial: 6, bracket: 7, corners: 8, ram: 9 } as const;
 export type DecalKind = keyof typeof KIND;
 export interface DecalOpts {
   x: number;
@@ -32,6 +33,11 @@ const FRAG = /* glsl */ `
     vec3 col = uColor;
     if (uKind == 0) {
       float side = uHalf > 3.0 ? 1e4 : r * sin(clamp(uHalf - abs(a), -1.5, 1.5));
+      // A piercing strike sweeps the blade forward as its wielder steps.
+      if (uLen > 0.0) {
+        side = min(side, uR * sin(uHalf) - abs(vP.y));
+        r = length(vec2(max(0.0, vP.x - uLen), vP.y));
+      }
       float in1 = step(r, uR) * step(0.0, side);
       float stripe = step(0.55, fract((vP.x + vP.y) / 26.0 - uT * 0.8));
       alpha = in1 * (0.13 + 0.10 * stripe + 0.30 * step(r, uR * uK));
@@ -47,7 +53,7 @@ const FRAG = /* glsl */ `
       alpha = max(alpha, 0.85 * band(r - e + 3.0, 3.0));
     } else if (uKind == 3) {
       float in1 = step(0.0, vP.x) * step(vP.x, uLen) * step(abs(vP.y), uR);
-      float chev = step(0.5, fract((vP.x - abs(vP.y)) / 90.0 - uT * 2.2));
+      float chev = step(0.5, fract((vP.x + abs(vP.y)) / 90.0 - uT * 2.2));
       alpha = in1 * (0.14 + 0.16 * chev + 0.25 * step(abs(vP.y), uR * uK));
       alpha = max(alpha, in1 * 0.9 * band(abs(vP.y) - uR + 2.0, 2.5));
     } else if (uKind == 4) {
@@ -70,6 +76,13 @@ const FRAG = /* glsl */ `
     } else if (uKind == 8) {
       vec2 q = abs(vP);
       alpha = band(max(q.x, q.y) - uR, 1.6) * step(uR * 0.52, min(q.x, q.y));
+    } else if (uKind == 9) {
+      // The round striking edge of a charge swept along its actual route.
+      float d = length(vP - vec2(clamp(vP.x, 0.0, uLen), 0.0));
+      float chevron = step(0.65, fract((vP.x + abs(vP.y) * 0.58) / 94.0 - uT * 2.0));
+      float front = vP.x - (uLen + 2.0 * uR) * uK + uR;
+      alpha = step(d, uR) * (0.1 + 0.13 * chevron + 0.12 * step(front, 0.0));
+      alpha = max(alpha, 0.92 * max(band(d - uR + 2.0, 3.0), step(d, uR) * band(front, 3.5)));
     } else {
       float turn = fract(0.25 - a / 6.2831853);
       alpha = max(0.25, step(turn, uK)) * band(r - uR, 6.0);
@@ -166,27 +179,35 @@ export class Effects {
   private readonly texts = new Map<string, THREE.CanvasTexture>();
   private readonly sparks: Spark[] = [];
   private readonly idle = new Map<string, THREE.Sprite[]>();
-  private readonly numbers: { text: string; color: string; x: number; y: number; z: number; t: number; size: number; vx: number }[] = [];
+  private readonly numbers: { value: number | string; target?: number; color: string; x: number; y: number; z: number; t: number; size: number; vx: number }[] = [];
+  private readonly camera: THREE.PerspectiveCamera;
+  private readonly captions: { left: number; right: number; top: number; bottom: number }[] = [];
   private readonly slashes: (DecalOpts & { t: number; life: number; tilt: number })[] = [];
   private readonly shocks: { x: number; y: number; z: number; r: number; t: number; life: number; color: string }[] = [];
   readonly flash = new THREE.PointLight('#ffd8a0', 0, 1400, 1.1);
   private time = 0;
 
-  constructor() {
+  constructor(camera: THREE.PerspectiveCamera) {
+    this.camera = camera;
     this.root.add(this.decals.root, this.rods.root, this.beams.root, this.bars.root, this.labels.root, this.flash);
+    // Include the first shot, targeting mark and damage indicators in the
+    // scene's asynchronous shader compilation, before the first encounter.
+    for (const pool of [this.decals, this.rods, this.beams, this.bars, this.labels]) pool.next().visible = false;
   }
 
   begin(t: number): void {
     this.time = t;
+    this.captions.length = 0;
     for (const p of [this.decals, this.rods, this.beams, this.bars, this.labels]) p.begin();
   }
 
   decal(kind: DecalKind, o: DecalOpts): THREE.Mesh {
     const m = this.decals.next();
-    const size = kind === 'lane' ? (o.len ?? 0) * 2 : (o.r + (kind === 'marker' || kind === 'bracket' ? 30 : kind === 'ring' || kind === 'dial' ? 12 : o.r * 0.12)) * 2;
+    const travel = kind === 'ram' || kind === 'fan' ? o.len ?? 0 : 0;
+    const size = kind === 'lane' ? (o.len ?? 0) * 2 : (travel + o.r + (kind === 'marker' || kind === 'bracket' ? 30 : kind === 'ring' || kind === 'dial' ? 12 : o.r * 0.12)) * 2;
     m.position.set(o.x, o.y ?? 1.5, o.z);
     m.rotation.set(0, -(o.a ?? 0), 0);
-    m.scale.set(size, 1, kind === 'lane' ? o.r * 2.1 : size);
+    m.scale.set(size, 1, kind === 'lane' || kind === 'ram' ? o.r * 2.1 : size);
     const mat = m.material as THREE.ShaderMaterial;
     const u = mat.uniforms;
     u.uKind!.value = KIND[kind];
@@ -214,7 +235,8 @@ export class Effects {
     mat.opacity = alpha;
   }
 
-  beam(x: number, y: number, z: number, a: number, len: number, wide: number, color: string, k = 1): void {
+  beam(x: number, y: number, z: number, a: number, len: number, wide: number, color: string, k = 1, glow = 1): void {
+    const intensity = video.flash === 'low' ? Math.min(glow, .32) : glow;
     for (const [turn, w, c, g] of [[0, 2.6, color, 0.9], [Math.PI / 2, 2.2, color, 0.8], [0, 1.1, '#ffffff', 1.9], [Math.PI / 2, 0.9, '#ffffff', 1.6]] as const) {
       const m = this.beams.next();
       m.position.set(x + (Math.cos(a) * len) / 2, y, z + (Math.sin(a) * len) / 2);
@@ -222,7 +244,7 @@ export class Effects {
       m.rotateX(turn);
       m.scale.set(len, 1, wide * w * k * (1 + Math.sin(this.time * 60 + turn) * 0.07));
       const mat = m.material as THREE.MeshBasicMaterial;
-      mat.color.set(c).multiplyScalar(g);
+      mat.color.set(c).multiplyScalar(g * intensity);
       mat.opacity = Math.min(1, k);
     }
   }
@@ -267,6 +289,7 @@ export class Effects {
     if (!text) return;
     const map = this.text(text, color);
     const s = this.labels.next();
+    s.name = text;
     const mat = s.material as THREE.SpriteMaterial;
     if (mat.map !== map) {
       mat.map = map;
@@ -278,11 +301,65 @@ export class Effects {
     s.scale.set((size * img.width) / img.height, size, 1);
   }
 
+  // Captions face the camera. Compare their extents on the camera plane so
+  // they stay separate even when two Striders approach at different depths.
+  protect(at: THREE.Vector3, width: number, height: number): void {
+    this.reserve(at, width, height / 2, height / 2, true);
+  }
+
+  private reserve(at: THREE.Vector3, w: number, above: number, below: number, fixed = false): THREE.Vector3 {
+    at.applyMatrix4(this.camera.matrixWorldInverse);
+    const d = -at.z;
+    if (d > this.camera.near) {
+      const left = (at.x - w / 2) / d, right = (at.x + w / 2) / d;
+      const h = (above + below) / d;
+      let bottom = (at.y - below) / d;
+      if (!fixed) for (const r of this.captions) {
+        if (r.bottom >= bottom + h) break;
+        if (r.top > bottom && r.right > left && r.left < right) bottom = r.top;
+      }
+      const row = { left, right, bottom, top: bottom + h };
+      let i = this.captions.length;
+      while (i && this.captions[i - 1]!.bottom > bottom) i--;
+      this.captions.splice(i, 0, row);
+      at.y = bottom * d + below;
+    }
+    return at.applyMatrix4(this.camera.matrixWorld);
+  }
+
+  /** Name, remote health and rescue status move as one. */
+  nameplate(at: THREE.Vector3, name: string, size: number, color: string, hp: number | null, rescue: string, alpha: number): void {
+    const width = (text: string) => {
+      const img = this.text(text, color).image as HTMLCanvasElement;
+      return size * img.width / img.height;
+    };
+    const span = Math.max(width(name), hp === null ? 0 : size * 3, rescue ? width(rescue) * 1.3 : 0);
+    this.reserve(at, span + size * .12, size * (rescue ? 1.8 : .49), size * (hp === null ? .49 : .96));
+    this.label(name, at.x, at.y, at.z, size, color, .94);
+    const up = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1);
+    if (hp !== null) {
+      const q = at.clone().addScaledVector(up, -size * .72);
+      this.bar(q.x, q.y, q.z, size * 3, hp, color, size * .2);
+    }
+    if (rescue) {
+      at.addScaledVector(up, size * 1.06);
+      this.label(rescue, at.x, at.y, at.z, size * 1.3, rescue === 'DOWN' ? '#ff7a6a' : '#8affc0', alpha);
+    }
+  }
+
   // ---- things that live for a moment
 
-  number(text: string, x: number, y: number, z: number, color: string, size: number): void {
-    if (this.numbers.length > 60) this.numbers.shift();
-    this.numbers.push({ text, color, x: x + (Math.random() - 0.5) * 34, y, z, t: 0, size, vx: (Math.random() - 0.5) * 60 });
+  number(value: number | string, x: number, y: number, z: number, color: string, size: number, target?: number): void {
+    // Group one burst per target, keeping critical hits and incoming damage distinct.
+    if (target !== undefined && typeof value === 'number') {
+      const burst = this.numbers.findLast(n => n.target === target && n.color === color && n.t < .18);
+      if (burst && typeof burst.value === 'number') {
+        burst.value += value;
+        return;
+      }
+    }
+    if (this.numbers.length >= 60) this.numbers.shift();
+    this.numbers.push({ value, target, color, x: x + (Math.random() - 0.5) * 34, y, z, t: 0, size, vx: (Math.random() - 0.5) * 60 });
   }
   slash(o: DecalOpts, life: number, tilt: number): void {
     this.slashes.push({ ...o, t: 0, life, tilt });
@@ -306,7 +383,9 @@ export class Effects {
       }));
       sprite.userData.kind = kind;
       const m = sprite.material as THREE.SpriteMaterial;
-      m.color.set(o.color ?? '#ffffff').multiplyScalar(o.glow ?? 1);
+      const gain=o.glow??1;
+      const low=video.flash==='low' && (kind==='star'||kind==='streak'||kind==='lens');
+      m.color.set(o.color ?? '#ffffff').multiplyScalar(low ? Math.min(.55,gain*.48) : gain);
       m.rotation = kind === 'smoke' || kind === 'star' ? Math.random() * 6.28 : 0;
       const a = o.dir === undefined ? Math.random() * Math.PI * 2 : o.dir + (Math.random() - 0.5) * (o.cone ?? 1);
       const lift = o.flat ? 0 : Math.random() * 1.7 - 0.5;
@@ -386,7 +465,12 @@ export class Effects {
         continue;
       }
       const pop = n.t < 0.08 ? 0.6 + (n.t / 0.08) * 0.75 : 1 + Math.max(0, 0.35 - (n.t - 0.08) * 3);
-      this.label(n.text, n.x + n.vx * n.t, n.y + 70 * (1 - (1 - Math.min(1, n.t * 2)) ** 2), n.z, n.size * pop, n.color, Math.min(1, (0.75 - n.t) * 5));
+      const text = typeof n.value === 'number' ? String(Math.round(n.value)) : n.value;
+      const img = this.text(text, n.color).image as HTMLCanvasElement;
+      const size = n.size * pop;
+      const at = new THREE.Vector3(n.x + n.vx * n.t, n.y + 70 * (1 - (1 - Math.min(1, n.t * 2)) ** 2), n.z);
+      this.reserve(at, size * img.width / img.height, size * .43, size * .43);
+      this.label(text, at.x, at.y, at.z, size, n.color, Math.min(1, (0.75 - n.t) * 5));
     }
     this.flash.intensity *= Math.exp(-dt * 13);
     if (this.flash.intensity < 1) this.flash.intensity = 0;
@@ -398,8 +482,7 @@ export class Effects {
   }
 }
 
-/** Shimmering curtain round an encounter: nobody leaves until it is over. */
-export function curtain(outline: [number, number][], h: number, color: string): THREE.Mesh {
+export function curtainWall(outline: [number, number][], h: number, spacing: number): THREE.BufferGeometry {
   const pos: number[] = [];
   const uv: number[] = [];
   let run = 0;
@@ -413,20 +496,98 @@ export function curtain(outline: [number, number][], h: number, color: string): 
     }
     run += d;
   });
+  // Whole rows of lamps around the loop, including across the seam.
+  const repeats = Math.max(8, 8 * Math.round(run / (spacing * 8)));
+  for (let i = 0; i < uv.length; i += 2) uv[i] = uv[i]! * repeats / run;
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    uniforms: { uT: { value: 0 }, uColor: { value: new THREE.Color(color).multiplyScalar(1.5) }, uA: { value: 0 } },
-    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: /* glsl */ `uniform float uT, uA; uniform vec3 uColor; varying vec2 vUv;
+  return g;
+}
+
+/** A thin lock line at a distance, rising into a shield near any crew member.
+ * The same material stays resident between encounters. */
+export function curtain() {
+  const m = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({
+    uniforms: {
+      uT: { value: 0 }, uA: { value: 0 }, uPattern: { value: 0 },
+      uColor: { value: new THREE.Color() }, uCrew: { value: Array.from({ length: 4 }, () => new THREE.Vector2()) },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv, vDeck;
       void main() {
-        float threads = smoothstep(0.86, 1.0, abs(sin(vUv.x * 0.09 + sin(vUv.y * 5.0 + uT * 2.0) * 0.35)));
-        float a = (1.0 - vUv.y) * (1.0 - vUv.y) * (0.22 + 0.7 * threads) + smoothstep(0.05, 0.0, vUv.y) * 0.8;
-        gl_FragColor = vec4(uColor, a * uA);
+        vUv = uv;
+        vDeck = position.xz;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
       }`,
-    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    fragmentShader: /* glsl */ `
+      uniform float uT, uA;
+      uniform int uPattern;
+      uniform vec3 uColor;
+      uniform vec2 uCrew[4];
+      varying vec2 vUv, vDeck;
+
+      float stroke(float d, float w) {
+        float aa = max(.008, fwidth(d) * .65);
+        return 1. - smoothstep(w - aa, w + aa, abs(d));
+      }
+      void main() {
+        float d2 = 1.e9;
+        for (int i=0; i<4; i++) {
+          vec2 delta = vDeck - uCrew[i];
+          d2 = min(d2, dot(delta, delta));
+        }
+        float reach = uPattern == 0 ? 460. : 240.;
+        float close = 1. - smoothstep(.14, 1., sqrt(d2) / reach);
+        float x = vUv.x, y = vUv.y;
+        float cell = abs(fract(x) - .5);
+        float travel = fract(x * .125 - uT * .16);
+        float sweep = smoothstep(.68, 1., travel) * (1. - smoothstep(.98, 1., travel));
+        float base = stroke(y - .035, .016);
+        float glow = exp(-10. * y);
+        float mark, light = .0;
+        if (uPattern == 0) {
+          // Fleet range ticks and running lights.
+          mark = stroke(cell, .019) * step(y, .27) + stroke(y - .12, .009) * step(.22, cell);
+          light = sweep;
+        } else if (uPattern == 1) {
+          // Mars relay. A scanning pulse passes the dishes.
+          float tick = abs(fract(x * 4.) - .5);
+          mark = stroke(cell, .019) * step(y, .34) + stroke(tick, .045) * step(y, .14);
+          mark += stroke(y - .175, .01) * step(cell, .14);
+          light = sweep;
+        } else if (uPattern == 2) {
+          // The drydock's blue landing beacons.
+          float chevron = cell * 1.75 + y;
+          mark = stroke(chevron - .36, .036) + .6 * stroke(chevron - .19, .026);
+          light = .5 + .5 * cos(x * 1.5707963 + uT * 1.6);
+        } else if (uPattern == 3) {
+          // Kharis crystal facets refract a second colour.
+          float face = cell * 1.45;
+          mark = stroke(y - face, .019) + stroke(y + face - .72, .012);
+          light = smoothstep(.05, .52, cell);
+        } else if (uPattern == 4) {
+          // Stitches on the edge of the sewing box.
+          float stitch = y - .115 - .058 * sin(x * 6.2831853);
+          mark = stroke(stitch, .02) * step(.18, cell);
+          light = .6;
+        } else {
+          // Hazard tape on the forge and emergency lamps on the wreck.
+          float slash = abs(fract(x * 4. + y * 1.9) - .5);
+          mark = uPattern == 5 ? step(slash, .19) * step(y, .18) : stroke(cell, .095) * step(y, .095);
+          light = .6 + .4 * sin(uT * 2.6);
+        }
+        float lift = mix(.4, 1., close);
+        float tail = 1. - smoothstep(.16 * lift, lift, y);
+        float energy = close * tail;
+        float ink = .55 * base + .29 * glow + mark * (.5 + .65 * energy) + energy * (.16 + .17 * light);
+        vec3 color = uColor + vec3(.38, .27, .14) * (base + light * .55);
+        if (uPattern == 3) color = mix(color, vec3(.2, 1., .96), light * .85);
+        gl_FragColor = vec4(color * (1.1 + .55 * energy + .42 * light), min(1., ink) * uA * (.72 + .28 * close));
+      }`,
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
   }));
   m.frustumCulled = false;
+  m.visible = false;
   return m;
 }

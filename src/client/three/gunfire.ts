@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Projectile } from '../../sim/types.ts';
 import { clamp, lerp } from '../../sim/math.ts';
 import { marks } from './toon.ts';
+import type { Effects } from './fx.ts';
 
 /** Seconds a shot takes to settle from the muzzle it left into the plane everything is fought in. */
 const SETTLE = 0.3;
@@ -50,6 +51,36 @@ export class Flight {
     this.last.copy(this.at);
     this.yaw = Math.atan2(way.z, way.x);
     this.pitch = Math.atan2(way.y, Math.hypot(way.x, way.z));
+  }
+}
+
+/** Follow the trajectory out of the tube and around each real turn.
+ * Sample by distance so a slow device and a 144 Hz monitor show the same
+ * length of foam. The buffer belongs to this particular projectile. */
+export class TorpedoWake {
+  private readonly points=Array.from({length:14},()=>new THREE.Vector3());
+  private count=0;
+  private head=0;
+  draw(fx:Pick<Effects,'rod'>,tip:THREE.Vector3):void {
+    const {points}=this;
+    const advance=tip.distanceTo(points[this.head]!);
+    if(advance>120)this.count=0;
+    if(!this.count || advance>=17){
+      this.head=(this.head+1)%points.length;
+      points[this.head]!.copy(tip);
+      this.count=Math.min(points.length,this.count+1);
+    }
+    let front=tip, run=0;
+    for(let i=0;i<this.count;i++){
+      const back=points[(this.head+points.length-i)%points.length]!;
+      const length=front.distanceTo(back);
+      if(length<.12)continue;
+      const strength=1-(run+.5*length)/218;
+      if(strength<=0)break;
+      fx.rod(front,back,1.2+1.3*strength,'#88f4ff',1.21,.71*strength);
+      front=back;
+      run+=length;
+    }
   }
 }
 

@@ -11,6 +11,8 @@ One Node process serves the page, the audio and the live games from one port. It
 
 A deploy or restart ends every game in progress. Progress is saved in each player's browser.
 
+The game server sets `Content-Disposition: inline` for audio. If you serve the assets separately, keep that header on the Ogg tracks and the phone build’s MP3 packs. Some desktop download managers intercept music requests and return an empty response. Preserve the `?v=` query in your cache key so a replacement score stays in sync with its film.
+
 ## Settings
 
 | Variable | Default | |

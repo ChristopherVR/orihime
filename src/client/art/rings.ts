@@ -1,4 +1,5 @@
 import { alpha, type Ctx } from './ink.ts';
+import { panorama } from './panorama.ts';
 import { stars, wash, WORLDS } from './sky.ts';
 import { world } from './worlds.ts';
 
@@ -95,6 +96,14 @@ export function saturn(c: Ctx, o: Ringed): void {
 
 /** The whole sky over the battle: cold stars, a warm haze of ice along the ring plane, and the planet. */
 export function saturnSky(c: Ctx, w: number, h: number, o: Ringed): void {
+  const mirror = o.x < w / 2;
+  const scale = Math.max(1.02, o.r / h / .335);
+  const crop = (v: number) => Math.max(0, Math.min(1, v / (scale - 1)));
+  if (panorama(c, w, h, 'saturn', {
+    scale, mirror, exposure: o.dim,
+    x: crop(.694 * scale - (mirror ? 1 - o.x / w : o.x / w)),
+    y: crop(.383 * scale - o.y / h),
+  })) return;
   wash(c, w, h, ['#04050f', '#0a0f26', '#0c0b1c', '#05050f']);
   stars(c, w, h, 620, 17, 0.9);
   for (const [k, a] of [[2.6, 0.2], [1.5, 0.28]] as const) {

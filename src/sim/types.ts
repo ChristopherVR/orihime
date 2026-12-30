@@ -1,4 +1,6 @@
+import type { Passage } from './passage.ts';
 import type { Stitch } from './jump.ts';
+import type { RecordBook, Sortie, Order } from './rescue.ts';
 import type { RadioId } from '../story/radio.ts';
 import type { SceneId } from '../story/scenes.ts';
 import type { Bag, Derived } from './items.ts';
@@ -46,17 +48,29 @@ export interface Profile {
 export type ShipPart = 'hull' | 'guns' | 'missiles' | 'engine' | 'cannon';
 /** Shared progress. Belongs to the room; everyone aboard saves a copy. */
 export interface Campaign {
+  records: RecordBook;
+  /** The crew's standing order, replaced at the next debrief. */
+  order?: Order;
+  /** Most recently completed stop, including a revisit. The completion log
+   * keeps its original order for the journal. */
+  berth?: StageId;
   done: StageId[];
   /** Secret stages whose entrance has been found. */
   found: StageId[];
   seen: SceneId[];
+  /** Kaito put the list on the wire at the ice docks. */
+  tug?: boolean;
+  /** Best shipment brought across Jupiter. One battery per intact crossing. */
+  convoy?: number;
+  /** Most districts heated on a visit to the forge. */
+  districts?: number;
   ship: Record<ShipPart, number>;
   difficulty: number;
   /** Conversations had aboard, and which answer was given. */
   told: Partial<Record<TalkId, number>>;
   /** Errands taken on, and how far along each is. */
   errands: Partial<Record<ErrandId, number>>;
-  /** Times Act 1 has been finished. */
+  /** Times the full voyage has been finished. */
   loop: number;
 }
 
@@ -97,6 +111,8 @@ export interface Player {
   state: PlayerState;
   t: number;
   combo: number;
+  /** While rolling, the first avoided impact earns credit for this dodge. */
+  evaded?: boolean;
   /** Increments per swing so one swing hits each enemy once. */
   swing: number;
   hp: number;
@@ -110,6 +126,8 @@ export interface Player {
   /** Ticks until the primary and secondary weapons can fire again. */
   cool: number;
   cool2: number;
+  /** Strider jump jet recharge, in simulation ticks from takeoff. */
+  jumpCool: number;
   iframes: number;
   moving: boolean;
   /** Shot requested by this step: 1 sidearm/main battery, 2 missiles. The world turns it into projectiles. */
@@ -208,10 +226,10 @@ export interface Projectile {
 /** Telegraphed area attacks. `delay` counts down first and is the warning. */
 export interface Hazard {
   id: number;
-  kind: 'ring' | 'blast' | 'beam' | 'pool';
+  kind: 'ring' | 'blast' | 'beam' | 'pool' | 'lightning';
   x: number;
   y: number;
-  /** Radius (ring, blast, pool) or half-width (beam). */
+  /** Radius, or half-width for a beam. */
   r: number;
   a: number;
   len: number;
@@ -240,13 +258,20 @@ export interface Pickup {
   amount: number;
 }
 
+export type Technique = 'dawn' | 'strike' | 'stomp' | 'ram' | 'torpedo';
+
 export type GameEvent =
+  | { e: 'cover'; x:number; y:number; who:number }
+  | { e: 'incoming'; x:number; y:number; who:number; name:string }
+  | { e: 'flyby'; x:number; y:number; who:number; r:number; rank:number }
+  | { e: 'mayday' | 'winch' | 'rescued' | 'lostSignal'; x: number; y: number; i: number }
   | { e: 'swing'; x: number; y: number; a: number; range: number; half: number; big: boolean; who: number }
-  | { e: 'hit'; x: number; y: number; n: number; big: boolean; id: number }
+  | { e: 'hit'; x: number; y: number; n: number; big: boolean; id: number; technique?: Technique }
   | { e: 'ouch'; x: number; y: number; n: number; who: number }
   | { e: 'parry' | 'evade' | 'dodge' | 'heal' | 'special' | 'down' | 'revived' | 'levelup' | 'held' | 'freed' | 'charge' | 'cannon' | 'jam'; x: number; y: number; who: number }
   | { e: 'shoot'; x: number; y: number; a: number; kind: ShotKind; who: number }
-  | { e: 'boom'; x: number; y: number; r: number }
+  | { e: 'boom' | 'thunder'; x: number; y: number; r: number }
+  | { e: 'barrage'; x: number; y: number; firing: boolean }
   /** Asteroid number `i` of the mission took a knock at (x, y), or came apart. */
   | { e: 'chip'; x: number; y: number; i: number; n: number }
   | { e: 'shatter'; x: number; y: number; r: number; i: number }
@@ -254,11 +279,13 @@ export type GameEvent =
   | { e: 'errand'; id: ErrandId; n: number }
   /** Automatic deck guns, from the ship to what they shot at. */
   | { e: 'flak'; x: number; y: number; tx: number; ty: number }
-  | { e: 'alarm' | 'mount' | 'poof' | 'slam' | 'bonk' | 'roar' | 'pins' | 'snare' | 'pickup' | 'break' | 'whoosh' | 'open' | 'chest' | 'ping' | 'block' | 'warp'; x: number; y: number }
+  | { e: 'alarm' | 'mount' | 'bladeFall' | 'poof' | 'slam' | 'bonk' | 'roar' | 'pins' | 'snare' | 'pickup' | 'break' | 'whoosh' | 'open' | 'chest' | 'ping' | 'block' | 'warp' | 'echo'; x: number; y: number }
   | { e: 'loot'; x: number; y: number; who: number; name: string; rarity: number }
   | { e: 'radio'; id: RadioId }
   | { e: 'note'; text: string; who: number }
   | { e: 'boss'; kind: BossKind }
+  | { e: 'tell'; parry: boolean; x: number; y: number }
+  | { e: 'song'; moment: 'call' | 'reply' | 'broken'; x: number; y: number }
   | { e: 'rest' | 'wipe' | 'victory' | 'cleared' };
 
 /** The part of the world both sides need to know what floor exists and who is locked in where. */
@@ -275,6 +302,7 @@ export interface StageState {
 }
 
 export interface World extends StageState {
+  sortie: Sortie;
   tick: number;
   rng: number;
   nextId: number;
@@ -298,10 +326,12 @@ export interface World extends StageState {
   alarm: boolean;
   /** Ticks still to hold out in a fight that cannot be won, or 0. */
   siege: number;
+  /** -1 until the site opens, then ticks holding the capsule followed by the shuttle's approach. */
+  recovery: number;
   /** Player at the wheel in space. */
   helm: number;
   /** Cinematic everyone is watching. The world stands still behind it. */
-  scene: { id: SceneId; t: number; ready: number[]; queue: SceneId[]; next: StageId | null; stitch?: Stitch } | null;
+  scene: { id: SceneId; t: number; ready: number[]; queue: SceneId[]; next: StageId | null; stitch?: Stitch; passage?: Passage } | null;
   /** How well the last jump was sewn, until the ship arrives and spends it. */
   sewn: number;
   /** The stage's goal is met; the exit is live. */
@@ -309,6 +339,8 @@ export interface World extends StageState {
   wipe: number;
   /** One-off radio lines already played this mission. */
   said: RadioId[];
+  /** Encounter introductions already shown on this visit, retained across a wipe. */
+  introduced: number;
   bags: Map<number, Bag>;
   /** Players whose bag changed since it was last sent. */
   dirty: Set<number>;

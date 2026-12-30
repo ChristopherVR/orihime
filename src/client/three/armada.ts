@@ -225,6 +225,8 @@ export class Armada {
   }
   dispose(): void {
     this.skin.dispose();
+    this.bolts?.geometry.dispose();
+    this.hits.geometry.dispose();
     this.root.traverse((m) => { if (m instanceof THREE.InstancedMesh) { m.dispose(); if (m.material instanceof THREE.MeshBasicMaterial && m.material !== this.skin.light) m.material.dispose(); } });
   }
 }

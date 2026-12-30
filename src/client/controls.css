@@ -1,0 +1,329 @@
+/* The action and the diagram stay in view while the player works down
+   the bindings. The starfield and the officer use the game's own canvas. */
+.menu.controls .key-art,.menu.controls::before {display:none}
+.menu.controls,.panel:has(.body.controls) {
+  background:linear-gradient(90deg,#030b18 0%,#050f20f7 33%,#07152ad1 46%,#06132933 68%,transparent 84%,#060e1d73),
+    linear-gradient(#030b19ea,transparent 23%,transparent 50%,#050b1ae6 82%,#020915);
+}
+.menu.controls {place-items:stretch;grid-template:minmax(0,1fr)/minmax(0,1fr);overflow:hidden}
+.menu.controls .sheet {
+  display:grid;
+  min-width:0;
+  min-height:0;
+  grid-template-rows:auto minmax(0,1fr);
+  width:min(100%,208vh);
+  justify-self:center;
+  align-self:stretch;
+  padding:3.4vh 5.3vw;
+  gap:1.8vh;
+  border:0;
+  margin:0;
+  box-shadow:none;
+  background:none;
+}
+.menu.controls .sheet>header h2 {font-size:clamp(22px,min(2.9vw,4.6vh),52px)}
+.panel .body.controls {
+  padding:2vh 5.3vw 2.4vh;
+  grid-template: minmax(0,1fr) / minmax(0,1fr);
+  justify-content:stretch;
+  align-content:stretch;
+  overflow:hidden;
+}
+.body.controls > .bindings,.menu.controls .bindings {
+  width:100%;
+  height:100%;
+  min-height:0;
+}
+.bindings {
+  --device-gold:#ffdb9e;
+  --device-ice:#9fe6ff;
+  --type-size:clamp(16px,min(1.49vw,2.5vh),32px);
+  --label-size:clamp(13px,min(1.1vw,1.86vh),22px);
+  display:grid;
+  gap:1.5vh 5.6vw;
+  grid-template:"devices devices" auto "keys stage" minmax(0,1fr) "bottom stage" auto / minmax(0,1.1fr) minmax(0,1fr);
+  font-size:var(--type-size);
+  min-width:0;
+}
+.control-devices {
+  grid-area:devices;
+  display:flex;
+  align-items:stretch;
+  overflow-x:auto;
+  padding:3px;
+  gap:.65em;
+  border-bottom:1px solid #bcd7ff36;
+  scrollbar-width:thin;
+}
+.bindings .device.btn {
+  font:600 .89em/1.1 var(--type);
+  display:flex;
+  flex:none;
+  padding:.62em 1.24em;
+  align-items:center;
+  justify-content:center;
+  gap:.7em;
+  background:transparent;
+  color:#bad1e5;
+  border:0;
+  letter-spacing:.065em;
+  text-transform:uppercase;
+}
+.bindings .device.btn .glyph {width:1.23em;height:1.23em}
+.bindings .device.btn:hover {color:white;background:#37567b8c}
+.bindings .device.btn[aria-pressed=true] {
+  color:var(--device-gold);
+  box-shadow:inset 0 -2px var(--brass);
+  background:linear-gradient(0deg,#ffd69233,transparent);
+}
+.bindings .binds {
+  grid-area:keys;
+  min-height:0;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  grid-auto-rows:minmax(min-content,1fr);
+  overflow:auto;
+  gap:0;
+  padding:3px .42em 3px 3px;
+  scrollbar-width:thin;
+  scrollbar-color:#6a87ad #06102180;
+}
+.bindings .bind,.bindings .btn.touch-action {
+  min-height:1.93em;
+  min-width:0;
+  display:flex;
+  align-items:center;
+  gap:.52em;
+  padding:.19em .41em .19em .8em;
+  border:0;
+  border-left:2px solid transparent;
+  border-bottom:1px solid #99bdd427;
+  font:500 var(--type-size)/1.1 var(--type);
+  color:#ddecfa;
+  cursor:pointer;
+  background:transparent;
+  text-align:left;
+}
+.bindings .bind span {font:inherit;flex:1}
+.bindings .bind .glyph,.bindings .touch-action .glyph {width:1.01em;height:1.01em;flex:none;color:#96b6d6}
+.bindings .selected .glyph,.bindings .selected span {color:var(--device-gold)}
+.bindings .bind.selected,.bindings .touch-action.selected {
+  background:linear-gradient(90deg,#324e73b8,#1a31527a);
+  border-left-color:var(--device-gold);
+  color:var(--device-gold);
+}
+.bindings [data-move=attack],.bindings [data-move=heal] {border-top:1px solid #afc7e244}
+.bindings .btn.key {
+  font:600 .86em/1.1 var(--type);
+  min-width:2.15em;
+  min-height:1.59em;
+  border:1px solid #a6c3df75;
+  border-bottom:2px solid #a6c3df70;
+  padding:.18em .65em;
+  border-radius:.2em;
+  background:linear-gradient(#233a57d6,#13233fda);
+  color:#e3f2ff;
+  white-space:nowrap;
+}
+.bindings .selected .btn.key {border-color:#ffda929e;color:var(--device-gold)}
+.bindings .btn.key:is(:hover,:focus-visible,.waiting) {color:#121d36;background:var(--device-gold)}
+.bindings .btn.key:focus-visible,.bindings .device.btn:focus-visible {outline:1px solid #ffe4ad;outline-offset:2px}
+.control-footer {
+  grid-area:bottom;
+  display:flex;
+  align-items:center;
+  gap:1.2em;
+  min-height:3.26em;
+}
+.control-info {flex:1;color:#adc4db;font:500 var(--label-size)/1.35 Barlow,'Segoe UI',sans-serif}
+.control-note:not(:empty) {color:var(--device-ice)}
+.control-note:not(:empty)+p {display:none}
+.asking .control-note {color:var(--device-gold)}
+.bindings .btn.reset-controls {
+  font:600 .88em/1.1 var(--type);
+  padding:.61em 1.16em;
+  color:#d8e5f9;
+  border-color:#91aed453;
+  background:#11233b;
+}
+.bindings .btn.reset-controls:hover {border-color:var(--device-gold);color:var(--device-gold)}
+.control-view {
+  grid-area:stage;
+  display:grid;
+  grid-template-rows:minmax(0,1fr) auto minmax(0,22%) auto;
+  align-items:stretch;
+  gap:1.4vh;
+  min-height:0;
+  min-width:0;
+}
+.control-actor {min-height:0}
+.control-guide {
+  position:relative;
+  display:grid;
+  justify-items:center;
+  text-align:center;
+  gap:.4em;
+  font:500 var(--label-size)/1.35 Barlow,'Segoe UI',sans-serif;
+  color:#deebfc;
+  text-wrap:balance;
+  text-shadow:0 1px 6px #03081a,0 2px 3px #0005;
+  min-height:6.6em;
+  align-content:center;
+}
+.control-guide h3 {
+  width:100%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:1em;
+  font:500 1.88em/1.1 var(--title);
+  color:var(--device-gold);
+  font-variant-caps:small-caps;
+}
+.control-guide h3::before,.control-guide h3::after {
+  content:'';
+  display:block;
+  width:22%;
+  height:1px;
+  background:linear-gradient(90deg,transparent,#f5d38bba);
+}
+.control-guide h3::after {rotate:180deg}
+.control-guide p {max-width:39em}
+.control-caption {
+  text-align:center;
+  font:500 var(--label-size)/1.25 var(--type);
+  color:#aec6dc;
+  text-wrap:balance;
+}
+.control-print {
+  min-height:0;
+  min-width:0;
+  display:grid;
+  grid-template:minmax(0,1fr) / minmax(0,1fr);
+  place-items:center;
+  background:linear-gradient(120deg,#28497414,#28497432,transparent);
+  border-block:1px solid #8ab6e328;
+}
+.control-drawing {
+  width:100%;height:100%;
+  padding:.15em;
+  font-family:var(--type);
+  fill:#1e3754;
+  stroke:#95b7d0;
+  stroke-width:1;
+}
+.control-drawing .case {fill:#0e2038;stroke:#5e88b0;stroke-width:1.2}
+.control-drawing .glass {fill:#061228;stroke:#446387}
+.control-drawing .direction {fill:none;stroke:#78a7cd;stroke-width:1.4}
+.control-drawing g {color:#d6e7fa}
+.control-drawing text {text-anchor:middle;dominant-baseline:central;stroke:none;fill:currentColor;font-weight:600}
+.control-drawing .control-symbol {stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.control-drawing .primary {fill:var(--device-gold);stroke:#fff0ca;stroke-width:1.5;color:#102033;filter:drop-shadow(0 0 3px #ffcf866b)}
+.control-drawing .alternate {fill:#2c5d77;stroke:#a5ecff;stroke-width:1.3;color:#fff}
+.control-drawing .primary .direction {stroke:#0e213a}
+
+@media (max-width:1040px),(max-height:620px) {
+  .menu.controls .sheet {gap:1vh;padding:2.2vh 3vw}
+  .panel .body.controls {padding:1vh 3vw 1.4vh}
+  .bindings {gap:.95vh 2.6vw;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);--type-size:16px;--label-size:13px}
+  .bindings .device.btn {font-size:15px;padding:.55em .8em}
+  .bindings .bind,.bindings .btn.touch-action {padding-left:.45em;gap:.4em}
+  .bindings .btn.key {padding:.28em .57em}
+  .control-view {gap:.76vh}
+  .control-guide {gap:.23em;min-height:5.6em}
+  .control-guide h3 {font-size:1.47em;gap:.6em}
+  .control-actor {margin:0}
+  .control-footer {gap:.5em}
+  .bindings .btn.reset-controls {font-size:15px;padding:.49em .7em}
+}
+@media (max-height:500px) and (orientation:landscape) {
+  .menu.controls,.panel:has(.body.controls) {
+    background:linear-gradient(90deg,#050d1dee, #050d1deb 34%,transparent 52%,#070f2088 75%,#060e1de0),
+      linear-gradient(#040f21cc,transparent 49%,#080f2133);
+  }
+  .menu.controls .sheet {padding:1.2vh 2.4vw}
+  .menu.controls .sheet>header h2 {font-size:21px}
+  .menu.controls .btn.return {font-size:14px}
+  .bindings .device.btn {padding:.48em .72em;font-size:14px}
+  .bindings .bind,.bindings .btn.touch-action {min-height:38px;padding-inline:.4em}
+  .bindings[data-device=touch] {grid-template-columns:35% 1fr}
+  .bindings[data-device=touch] .binds {grid-template-columns:repeat(2,minmax(0,1fr));gap:0 .49em}
+  .bindings[data-device=touch] .btn.touch-action {font-size:min(15px,1.9vw);padding:.26em;min-height:36px}
+  .bindings[data-device=touch] .control-footer {min-height:1.45em}
+  .control-view {
+    grid-template: 'model guide' 1fr 'model input' minmax(0,47%) / minmax(0,42%) minmax(0,1fr);
+    gap:1vh 1vw;
+  }
+  .control-actor {grid-area:model}
+  .control-guide {grid-area:guide;min-height:0;line-height:1.15}
+  .control-guide h3::before,.control-guide h3::after {display:none}
+  .control-print {grid-area:input}
+  .control-caption {display:none}
+  .control-info {font-size:12px;line-height:1.16}
+  .bindings {--type-size:15px}
+  .control-footer {min-height:2.3em}
+  .bindings .btn.key {font-size:14px;min-height:2.1em;padding:.25em .46em}
+}
+@media (max-width:720px) and (orientation:portrait),(max-width:540px) {
+  .menu.controls,.panel:has(.body.controls) {
+    background:linear-gradient(#020819e6 10%,#0208197d 19%,transparent 37%,#040b1c90 50%,#030a19 64%);
+  }
+  .menu.controls .sheet {padding:1.75vh 4vw}
+  .menu.controls .sheet>header h2 {font-size:24px}
+  .menu.controls .btn.return {font-size:16px}
+  .bindings,.bindings[data-device=touch] {
+    grid-template:'devices' auto 'stage' minmax(0,.83fr) 'keys' minmax(0,1fr) 'bottom' auto / minmax(0,1fr);
+    --type-size:17px;
+    --label-size:14px;
+    gap:1.12vh;
+  }
+  .bindings .binds {padding-right:4px;grid-auto-rows:minmax(48px,1fr);border-block:1px solid #85a3dd36}
+  .bindings .device.btn {font-size:14px;letter-spacing:.04em;padding:.62em .72em}
+  .bindings .bind {gap:5px;padding-inline:5px}
+  .bindings .btn.key {padding:.38em .52em;min-height:2.35em}
+  .bindings .bind .glyph {width:.97em}
+  .control-devices {gap:.3em;scrollbar-width:none}
+  .control-view {
+    grid-template:'model guide' minmax(0,1fr) 'model input' minmax(0,.86fr) / minmax(0,.8fr) minmax(0,1fr);
+    gap:.47vh 1vw;
+  }
+  .control-guide {grid-area:guide;align-self:center;min-height:0;font-size:clamp(12px,min(1.84vh,3.58vw),16px);line-height:1.18}
+  .control-guide h3 {font-size:1.4em}
+  .control-guide h3::before,.control-guide h3::after {display:none}
+  .control-print {grid-area:input}
+  .control-actor {grid-area:model}
+  .control-caption {display:none}
+  .control-footer {min-height:2.69em}
+  .control-info {line-height:1.2}
+  .bindings .btn.reset-controls {font-size:15px;min-height:42px}
+  .bindings[data-device=touch] .binds {grid-template-columns:repeat(2,minmax(0,1fr));gap:0 3vw}
+  .bindings .btn.touch-action {min-height:46px;padding:.47em;gap:.55em;font-size:17px}
+  .bindings[data-device=touch] .control-footer {min-height:1.6em;text-align:center}
+}
+@media (max-height:650px) and (orientation:portrait) {
+  .bindings {--type-size:16px;--label-size:13px}
+  .control-guide {font-size:12px}
+  .control-guide h3 {font-size:15px}
+  .control-view {grid-template-rows:minmax(0,1.4fr) minmax(0,1fr)}
+  .bindings .bind .glyph {display:none}
+}
+
+@media (max-width:720px) {
+  .bindings .control-devices {gap:3px;padding:2px}
+  .bindings .control-devices .device.btn {
+    flex:1 0 auto;
+    display:grid;
+    justify-items:center;
+    grid-template-columns:1fr;
+    min-width:54px;
+    font-size:0;
+    padding:5px 7px;
+    letter-spacing:0;
+    gap:1px;
+  }
+  .bindings .control-devices .device.btn .glyph {width:18px;height:18px}
+  .bindings .control-devices .device.btn::after {content:attr(data-short);font:600 14px/1.1 var(--type);letter-spacing:.075em}
+}
+@media (max-width:720px) and (orientation:landscape) {
+  .bindings .control-devices .device.btn {display:flex;gap:7px;justify-content:center}
+}

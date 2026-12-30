@@ -1,7 +1,7 @@
 import type { ErrandId } from '../sim/errands.ts';
 import type { StageId } from '../sim/stages.ts';
 import type { CastId } from './cast.ts';
-import type { Line } from './scenes.ts';
+import type { Line, SceneId } from './scenes.ts';
 
 /** Things aboard worth stopping to look at. */
 export type LookId = 'wall' | 'window' | 'wings' | 'board';
@@ -13,6 +13,10 @@ export interface Talk {
   look?: LookId;
   /** Missions that must be behind you. */
   needs?: StageId[];
+  /** A current event expires as soon as this mission is behind you. */
+  before?: StageId;
+  /** A mission clear from an older save may predate this encounter. */
+  saw?: SceneId;
   /** Conversations that must have happened. */
   after?: string[];
   /** Only if this answer was given back then. */
@@ -261,6 +265,22 @@ export const TALKS = {
   },
 
   // ---------------------------------------------------------------- Kaito: sixty one times
+  passengerCopy: {
+    who: 'kaito', needs: ['harbor'], saw: 'passengerList', before: 'jupiter',
+    lines: [kaito('warm', 'Thirteen of them. There’s a little girl on here who’s got the same birthday as me.')],
+    ask: [
+      { say: 'Did the tug make it?', lines: [kaito('warm', 'The last one’s on board. I’m keeping the list till I can cross them off myself.')] },
+      { say: 'Did you think of leaving Vane?', lines: [kaito('sad', 'I thought about it. How easy it would have been to leave her up on that roof.')] },
+    ],
+  },
+  manifests: {
+    who: 'kaito', needs: ['jupiter'], saw: 'inTow', before: 'nightforge',
+    lines: [kaito('sad', 'A million seats. I’ve been through the manifest three times.')],
+    ask: [
+      { say: 'What if we left the guns behind?', lines: [kaito('stern', 'Even if we stripped every ship in the fleet, we’d still be short.')] },
+      { say: 'Does Vane know?', lines: [kaito('sad', 'I’d tell her myself. I don’t think I can.')] },
+    ],
+  },
   kaito1: {
     who: 'kaito',
     lines: [
@@ -293,12 +313,12 @@ export const TALKS = {
   kaito4: {
     who: 'kaito', needs: ['nightforge'], after: ['kaito1'],
     lines: [
-      kaito('sad', 'She told me to run. Vane. The roof was coming down on her, and she told me to run.'),
-      kaito('stern', 'I have been trained my whole life to know who the enemy is. It was a great deal simpler from a distance.'),
+      kaito('sad', 'Two knocks meant I was clear. I sat there with my fist against the hull. I couldn’t do it.'),
+      kaito('stern', 'Then I saw the lights go out in the school. So I knocked.'),
     ],
     ask: [
-      { say: 'You offered her your hand.', lines: [kaito('calm', 'She did not take it. I keep thinking I should have been quicker.')] },
-      { say: 'She made her choice.', lines: [kaito('stern', 'Yes. So did I. I am still deciding what it was.')] },
+      { say: 'You offered to take her place.', lines: [kaito('calm', 'She lifted my hand off the wheel. So gently. I keep thinking about that.')] },
+      { say: 'And the school?', lines: [kaito('stern', 'It’s warm. I check every watch.')] },
     ],
   },
   kaito5: {

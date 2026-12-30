@@ -11,12 +11,18 @@ importers:
       '@fontsource/barlow':
         specifier: ^5.3.1
         version: 5.3.1
-      '@fontsource/krona-one':
-        specifier: ^5.3.1
-        version: 5.3.1
+      '@fontsource/barlow-condensed':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@fontsource/cinzel':
+        specifier: ^6.0.0
+        version: 6.0.0
       '@fontsource/saira-extra-condensed':
         specifier: ^5.3.1
         version: 5.3.1
+      meshoptimizer:
+        specifier: 1.1.1
+        version: 1.1.1
       three:
         specifier: ^0.188.0
         version: 0.188.0
@@ -54,11 +60,14 @@ packages:
   '@dimforge/rapier3d-compat@0.21.0':
     resolution: {integrity: sha512-tCl1HPGwOhn5aCQbgqWbOH+Nx/5fnr3IPAnzQuR7zIhC/raqi2yxC6LhvZqjdI2El5hQgY5RDAwDrAjAi2FdPA==}
 
+  '@fontsource/barlow-condensed@6.0.0':
+    resolution: {integrity: sha512-NucIFqcGv/PlTiar2nwvhGGPMdoNPsucsU51uOLLDkGQlDgm1phvKq7x0HXb36MOOIxbSL6mh1HVppSk4vCvaA==}
+
   '@fontsource/barlow@5.3.1':
     resolution: {integrity: sha512-DCT5hgbBgsoRyDKOyUfEppybRNfS8VNpyUSt6VhHmkqR1ZcFu4Iq+XJmXY+tnBnnRSDuACs0makE/TT04WMoaA==}
 
-  '@fontsource/krona-one@5.3.1':
-    resolution: {integrity: sha512-naRZLv8kZ0e7kEKG9puFkUIv0wg6XvYapL6XpAUP8RdgXLG2EmFmqF99zgWnn70lENeJ/LduuQxfK7ewPg9tFA==}
+  '@fontsource/cinzel@6.0.0':
+    resolution: {integrity: sha512-YiiMP0y+paE2QgqhYfGMp9GYe9k1r4tk8IUnrlHURlxZkTNb2p55YbbwgpM2tTqAHMepcXtybSLISQK5MlJy4w==}
 
   '@fontsource/saira-extra-condensed@5.3.1':
     resolution: {integrity: sha512-nm7tB5yCpHmZWGFEUWURfbeF1uW/cG8pIthktA3qxAzvqOYbSRWP3c3y/A7WZH+PnPItcdUQPW3QlaGYcp/zCg==}
@@ -709,9 +718,11 @@ snapshots:
 
   '@dimforge/rapier3d-compat@0.21.0': {}
 
+  '@fontsource/barlow-condensed@6.0.0': {}
+
   '@fontsource/barlow@5.3.1': {}
 
-  '@fontsource/krona-one@5.3.1': {}
+  '@fontsource/cinzel@6.0.0': {}
 
   '@fontsource/saira-extra-condensed@5.3.1': {}
 

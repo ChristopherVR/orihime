@@ -744,7 +744,12 @@ if __name__ == '__main__':
         sys.exit(proof() > 0)
     OUT.mkdir(parents=True, exist_ok=True)
     lock = json.loads(LOCK.read_text()) if LOCK.exists() else {}
-    prints = {f.__name__: fingerprint(f()) for f in PIECES}
+    # Retain the original written parts for study and the harmony check.
+    # The release uses the orchestral sessions in inside.py and wardroom.py.
+    live = {'forge', 'forge_fight', 'duel', 'home', 'reef', 'reef_fight'}
+    if live.intersection(sys.argv[2:]):
+        sys.exit('Use tools/audio/inside.py or wardroom.py for these recordings')
+    prints = {f.__name__: fingerprint(f()) for f in PIECES if f.__name__ not in live}
     want = sys.argv[2:] or [n for n, h in prints.items() if lock.get(n) != h or not (OUT / f'{n}.ogg').exists()]
     with ProcessPoolExecutor(min(6, len(want) or 1)) as pool:
         for name, said in pool.map(work, [(n, sys.argv[1]) for n in want]):

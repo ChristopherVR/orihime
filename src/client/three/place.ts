@@ -2,12 +2,17 @@ import * as THREE from 'three';
 import { STONE, iceField, type Stone } from './stone.ts';
 import { ground, hasLand, landmarks, landscape } from './land.ts';
 import { STAGES, type StageId, type Theme } from '../../sim/stages.ts';
-import type { StageState } from '../../sim/types.ts';
+import type { Campaign, Player, StageState } from '../../sim/types.ts';
 import { envOf, inside, type Shape } from '../../sim/zone.ts';
+import { loomCourt, mills } from './foundry.ts';
+import { courtSeal } from '../art/inlay.ts';
 import { floorTexture, styleOf } from '../art/floors.ts';
-import { drawSky } from '../art/sky.ts';
+import { Surroundings } from './universe.ts';
+import { floorMaterial, groundTime, sea, skirting } from './ground.ts';
+import { chipped, striate } from './mineral.ts';
 import { prop, type Piece } from './props.ts';
-import { quarters } from './quarters.ts';
+import { ObstacleSkin } from './obstacles.ts';
+import { placeLamp, quarters } from './quarters.ts';
 import type { Lights } from './screen.ts';
 import { Kit, Skin, dice, glowSprite, glowTexture, part, rimLight, shade } from './toon.ts';
 
@@ -51,27 +56,6 @@ export const stoneOf = (stage: StageId): { stone: Stone; sun: [number, number, n
 const ROCKS: Partial<Record<Theme, Stone>> = { rings: STONE.ice, storm: STONE.storm, rim: STONE.rim, reef: STONE.reef };
 export const moodOf = (t: Theme) => MOODS[t];
 
-const skies = new Map<Theme, THREE.CanvasTexture>();
-export function skyTexture(theme: Theme): THREE.CanvasTexture {
-  let t = skies.get(theme);
-  if (!t) {
-    const c = document.createElement('canvas');
-    c.width = 2560;
-    c.height = 1440;
-    drawSky(c.getContext('2d')!, 2560, 1440, theme);
-    t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    skies.set(theme, t);
-  }
-  return t;
-}
-/** Fill the screen with the painting, a little oversize so it can drift. */
-export function fitSky(t: THREE.Texture, aspect: number, dx: number, dy: number): void {
-  const [w, h] = aspect > 16 / 9 ? [0.9, (0.9 * (16 / 9)) / aspect] : [(0.9 * aspect) / (16 / 9), 0.9];
-  t.repeat.set(w, h);
-  t.offset.set(Math.min(1 - w, Math.max(0, (1 - w) / 2 + dx)), Math.min(1 - h, Math.max(0, (1 - h) / 2 + dy)));
-}
-
 /** Points along the outside of the union of shapes, with outward normals. */
 function boundary(shapes: Shape[], step: number): { x: number; y: number; nx: number; ny: number }[] {
   const out: { x: number; y: number; nx: number; ny: number }[] = [];
@@ -93,16 +77,19 @@ function boundary(shapes: Shape[], step: number): { x: number; y: number; nx: nu
 
 /** The scenery of one stage, rebuilt whenever doors open. */
 export class Place {
+  /** Fraction of the double door travel, including co-op approaches. */
+  opening=0;
   readonly root = new THREE.Group();
   private fixed = new THREE.Group();
   private pieces: Piece[] = [];
+  private readonly obstacles = new ObstacleSkin();
   /** Asteroids that can be shot to pieces, by their number in the mission. */
   readonly rocks = new Map<number, Piece>();
   private key = '';
   private land: { stage: StageId; mesh: THREE.Mesh; marks: THREE.Group; at: (x: number, y: number) => number } | null = null;
   private readonly stars: THREE.Points[] = [];
   private readonly motes: THREE.Points;
-  private sky: THREE.CanvasTexture | null = null;
+  private sky?: Surroundings;
 
   constructor() {
     this.root.add(this.fixed);
@@ -121,7 +108,9 @@ export class Place {
     this.root.add(...this.stars, this.motes);
   }
 
-  update(s: StageState, scene: THREE.Scene, lights: Lights, t: number, cx: number, cz: number, aspect: number): void {
+  update(s: StageState & { players: Player[]; campaign: Campaign }, scene: THREE.Scene, lights: Lights, t: number, cx: number, cz: number, camera: THREE.PerspectiveCamera): void {
+    groundTime.value = t;
+    if (STAGES[s.stage].mode === 'ground') this.obstacles.track(s.players, camera);
     const key = `${s.stage}:${s.done}:${s.open}`;
     if (key !== this.key) {
       const fresh = !this.key.startsWith(`${s.stage}:`);
@@ -129,8 +118,12 @@ export class Place {
       this.build({ ...s, active: -1 }, scene, lights, fresh);
     }
     for (const [i, p] of this.rocks) p.root.visible = !(s.broken & (1 << i));
+    if (s.stage === 'orihime') {
+      placeLamp(s.campaign.done.includes('penelope'));
+      this.opening=quarters(STAGES.orihime).approach(s.players);
+    }
     for (const p of this.pieces) p.tick?.(t);
-    if (this.sky) fitSky(this.sky, aspect, cx * 0.000012, -cz * 0.00002);
+    this.sky?.update(t,camera,cx,cz);
     // Star fields travel with the camera and wrap, each layer at its own pace.
     this.stars.forEach((q, i) => q.position.set(cx - ((cx * (i ? 0.55 : 0.2)) % 3000), 0, cz - ((cz * (i ? 0.55 : 0.2)) % 3000)));
     this.motes.position.set(cx + sin(t * 0.13) * 90, sin(t * 0.4) * 20, cz + ((t * 22) % 400) - 200);
@@ -141,6 +134,7 @@ export class Place {
     this.fixed.traverse((o) => {
       if (o instanceof THREE.InstancedMesh) o.dispose();
       if (o.userData.own) (o as THREE.Mesh).geometry.dispose();
+      if (o.userData.ownMaterial) (o as THREE.Mesh<THREE.BufferGeometry, THREE.Material>).material.dispose();
     });
     this.fixed = new THREE.Group();
     this.root.add(this.fixed);
@@ -153,9 +147,10 @@ export class Place {
       lights.set(m.sun[0], m.sun[1], m.sky, m.ground, m.fill, m.dir);
       scene.fog = new THREE.Fog(m.fog[0], m.fog[1], m.fog[2]);
       rimLight.value.set(m.rim).multiplyScalar(0.5);
-      this.sky = space || !m.base ? skyTexture(space ? stage.theme : 'ship') : null;
-      scene.background = this.sky ?? new THREE.Color(m.fog[0]);
-      this.stars.forEach((q) => (q.visible = !!this.sky && stage.theme !== 'storm'));
+      this.sky?.dispose();
+      this.sky = new Surroundings(this.root, stage.theme);
+      scene.background = new THREE.Color(m.fog[0]);
+      this.stars.forEach((q) => (q.visible = (space || stage.theme === 'ship') && stage.theme !== 'storm'));
       this.motes.visible = !space;
       (this.motes.material as THREE.PointsMaterial).color.set(stage.theme === 'forge' ? '#ff8a3a' : stage.theme === 'ice' ? '#ffffff' : m.warm);
     }
@@ -169,7 +164,8 @@ export class Place {
     stage.props.forEach((p, i) => {
       // Furniture waits for its floor.
       if (!space && !env.floor.some((f) => inside(f, p.x, p.y, 0))) return;
-      const q = prop(p.kind, p.r || 26, i, ROCKS[stage.theme]);
+      const shut = p.kind === 'orbitalGun' && stage.rooms.some(({ area }, j) => (s.done & (1 << j)) && inside(area, p.x, p.y, 0));
+      const q = prop(shut ? 'silentGun' : p.kind, p.r || 26, i, ROCKS[stage.theme], space ? undefined : this.obstacles);
       q.root.position.set(p.x, 0, p.y);
       this.fixed.add(q.root);
       this.pieces.push(q);
@@ -177,6 +173,15 @@ export class Place {
     });
     if (stage.theme === 'rings') this.ice(stage.floor.map((f) => f.shape));
     if (space) return this.buoys(env.floor);
+    if (s.stage==='nightforge') {
+      const room=env.floor.find(f=>f.kind==='circle');
+      if(room?.kind==='circle') {
+        const loom=loomCourt(!!(s.done & (1 << stage.rooms.findIndex(r=>r.goal))));
+        loom.root.position.set(room.x,0,room.y);
+        this.fixed.add(loom.root);
+        this.pieces.push(loom);
+      }
+    }
     this.floor(stage.theme, env.floor);
     this.walls(stage.theme, env.floor, m);
     this.outskirts(stage.theme, stage.floor.map((f) => f.shape), m, s.stage);
@@ -185,8 +190,8 @@ export class Place {
   /** The ring itself: a drift of ice under the whole mission, crowding in past the marker lights. */
   private ice(all: Shape[]): void {
     const over = (x: number, z: number, gap: number) => all.some((s) => inside(s, x, z, -gap));
-    const deep = iceField(3400, [15600, 700, 5200], [-2100, -1050, -300], 11, { seed: 4, big: 0.03, far: [1300, 2500] });
-    const banks = iceField(560, [15600, 260, 4200], [-2100, -260, -100], 20, { seed: 9, big: 0.05, far: [1400, 2500], keep: (x, _y, z, r) => !over(x, z, 150 + r) });
+    const deep = iceField(840, [15600, 700, 5200], [-2100, -1050, -300], 8, { seed: 4, big: 0.005, far: [1300, 2500] });
+    const banks = iceField(96, [15600, 260, 4200], [-2100, -395, -100], 10, { seed: 9, big: 0.01, far: [1400, 2500], keep: (x, _y, z, r) => !over(x, z, 230 + r) });
     for (const f of [deep, banks]) {
       this.fixed.add(f.root);
       this.pieces.push({ root: f.root, tick: f.tick });
@@ -203,8 +208,19 @@ export class Place {
   }
 
   private floor(theme: Theme, shapes: Shape[]): void {
-    const mat = new THREE.MeshToonMaterial({ map: floorTexture(theme) });
+    const mat = floorMaterial(theme, floorTexture(theme), shapes);
+    if (hasLand(theme)) striate(mat, 670, theme === 'mars' ? .93 : .63);
     for (const s of shapes) {
+      if (theme==='forge' && s.kind==='circle') {
+        const map=courtSeal();
+        const seal=new THREE.Mesh(new THREE.CircleGeometry(s.r,144).rotateX(-PI/2),
+          new THREE.MeshToonMaterial({map,emissive:'#825860',emissiveMap:map}));
+        seal.position.set(s.x,.15,s.y);
+        seal.receiveShadow=true;
+        seal.userData.own=seal.userData.ownMaterial=true;
+        this.fixed.add(seal);
+        continue;
+      }
       const g = s.kind === 'rect' ? new THREE.PlaneGeometry(s.x1 - s.x0, s.y1 - s.y0) : new THREE.CircleGeometry(s.r, 72);
       g.rotateX(-PI / 2);
       if (s.kind === 'rect') g.translate((s.x0 + s.x1) / 2, 0, (s.y0 + s.y1) / 2);
@@ -214,11 +230,12 @@ export class Place {
       const q = new THREE.Mesh(g, mat);
       q.receiveShadow = true;
       q.userData.own = true;
+      q.userData.ownMaterial = s === shapes[0];
       this.fixed.add(q);
       // Circles get an inlaid border: it tells you this is an arena.
       if (s.kind === 'circle') {
         const ring = new THREE.Mesh(new THREE.RingGeometry(s.r - 46, s.r - 38, 96).rotateX(-PI / 2).translate(s.x, 0.6, s.y), new THREE.MeshBasicMaterial({ color: styleOf(theme).light, transparent: true, opacity: 0.35, depthWrite: false }));
-        ring.userData.own = true;
+        ring.userData.own = ring.userData.ownMaterial = true;
         this.fixed.add(ring);
       }
     }
@@ -229,12 +246,18 @@ export class Place {
     const st = styleOf(theme);
     const step = 46;
     const edge = boundary(shapes, step);
+    const shadow = skirting(edge, step, 68, '#141327', .45);
+    shadow.userData.own = shadow.userData.ownMaterial = true;
+    this.fixed.add(shadow);
     const skin = new Skin();
     const kit = new Kit();
     const rough = m.ragged > 0.5;
+    if (rough && hasLand(theme)) striate(skin.solid, 263, .98);
     const d = dice(3);
+    const court=theme==='forge' && shapes.find(s=>s.kind==='circle');
     const lamps: THREE.Matrix4[] = [];
     edge.forEach((e, i) => {
+      if (court && court.kind==='circle' && abs(hypot(e.x-court.x,e.y-court.y)-court.r)<2) return;
       const back = e.ny < -0.45;
       const front = e.ny > 0.3;
       const wall = back ? m.wall : front ? 9 : m.wall * 0.34;
@@ -244,11 +267,26 @@ export class Place {
       const turn = -Math.atan2(e.ny, e.nx) + PI / 2 + (rough ? (d() - 0.5) * 0.5 : 0);
       const at: [number, number, number] = [e.x + e.nx * thick * 0.42, (h - deep) / 2, e.y + e.ny * thick * 0.42];
       if (rough && hasLand(theme)) {
-        // The land does the enclosing here; boulders have only come to rest along its foot
-        if (d() < (front ? 0.7 : 0.42)) return;
+        // Low rubble on the camera side, larger overhangs against the cliffs.
+        if (d() < (front ? .77 : .41)) return;
         const big = d() ** 2;
-        const [w, up] = [34 + big * 120, front ? 18 + big * 34 : 30 + big * m.wall * 2.2];
-        kit.add(chipped(Math.floor(d() * 6)), shade(st.wall, (d() - 0.4) * 0.2), { at: [e.x + e.nx * (w * 0.4 + d() * 20), up * 0.3, e.y + e.ny * (w * 0.4 + d() * 20)], rot: [(d() - 0.5) * 0.5, d() * 6, (d() - 0.5) * 0.5], s: [w, up * 1.5, w * (0.6 + d() * 0.4)] });
+        const w = 32 + big * 126;
+        const up = front ? 11 + big * 22 : 19 + big * m.wall * 1.4;
+        const x = e.x + e.nx * (w * .48 + d() * 20);
+        const z = e.y + e.ny * (w * .48 + d() * 20);
+        if (theme === 'glass' && !front && big > .27) {
+          crystals(kit, x, z, 36 + up * 1.42, turn + .3);
+          return;
+        }
+        const ice = theme === 'ice';
+        kit.add(chipped(Math.floor(d() * 12)), shade(theme === 'glass' ? '#b78290' : st.wall, (d() - .21) * .25), {
+          at: [x, up * .33, z], rot: [(d() - .5) * .29, d() * 6, (d() - .5) * .44], s: [w, up * 1.5, w * (.61 + d() * .36)],
+          paint: (c, p) => {
+            const t = Math.min(1, Math.max(0, p.y / up));
+            c.multiplyScalar(.58 + t * .79);
+            if (ice && t > .61) c.lerp(frost, Math.min(.95, (t - .61) * 4));
+          },
+        });
       } else if (rough) kit.add(chipped(Math.floor(d() * 6)), shade(st.wall, (d() - 0.5) * 0.16), { at, rot: [0, turn, 0], s: [step * 1.34, h + deep, thick] });
       else {
         kit.box(step * 1.02, h + deep, thick, i % 2 ? st.wall : shade(st.wall, -0.1), { at, rot: [0, turn, 0], r: 0 });
@@ -283,6 +321,7 @@ export class Place {
     if (!kinds) return;
     const d = dice(31);
     const put = (x: number, y: number, size: number) => {
+      if (theme==='forge' && shapes.some(s=>s.kind==='circle' && inside(s,x,y,-15))) return;
       if (!shapes.some((s) => inside(s, x, y, 8))) return;
       const i = Math.floor(d() * kinds.length);
       const g = part(skin, `litter:${theme}:${i}`, kinds[i]!);
@@ -317,7 +356,11 @@ export class Place {
       Object.assign(box, { x0: Math.min(box.x0, x0), y0: Math.min(box.y0, y0), x1: Math.max(box.x1, x1), y1: Math.max(box.y1, y1) });
     }
     const land = hasLand(theme) ? this.land : null;
-    if (m.base && !land) {
+    if (theme === 'forge' || theme === 'box') {
+      this.fixed.add(theme === 'forge'
+        ? sea('lava', ['#240e28', '#961f22', '#ff551c', '#ffca59'], '#e46a41', box, -260)
+        : sea('weave', ['#44192c', '#773742', '#a25553', '#f0b06c'], '#de693d', box, -200));
+    } else if (m.base && !land) {
       const g = new THREE.PlaneGeometry(box.x1 - box.x0 + 7000, box.y1 - box.y0 + 7000, 60, 60).rotateX(-PI / 2);
       const p = g.getAttribute('position');
       const d = dice(6);
@@ -336,7 +379,7 @@ export class Place {
     const skin = new Skin();
     const kinds = BEYOND[theme] ?? [];
     let made = 0;
-    for (let tries = 0; tries < 900 && made < 110; tries++) {
+    for (let tries = 0; tries < 900 && made < (land ? 37 : 110); tries++) {
       const [x, y] = [box.x0 - 900 + d() * (box.x1 - box.x0 + 1800), box.y0 - 900 + d() * (box.y1 - box.y0 + 1500)];
       let near = Infinity;
       let south = false;
@@ -344,13 +387,15 @@ export class Place {
         const [px, py] = s.kind === 'rect' ? [Math.min(s.x1, Math.max(s.x0, x)), Math.min(s.y1, Math.max(s.y0, y))] : (() => { const l = hypot(x - s.x, y - s.y) || 1; const q = Math.min(1, s.r / l); return [s.x + (x - s.x) * q, s.y + (y - s.y) * q]; })();
         const gap = hypot(x - px, y - py);
         // Anything between the floor and the camera has to stay low.
-        if (gap < 760 && y > py && abs(x - px) < 200) south = true;
+        if (gap < 1320 && y > py && abs(x - px) < 300) south = true;
         near = Math.min(near, gap);
       }
       if (near < (land ? 420 : 130) || (land && south)) continue;
+      // Keep a strip of open water around the court for the camera.
+      if (theme==='forge' && all.some(s=>s.kind==='circle' && inside(s,x,y,-438))) continue;
       const i = Math.floor(d() * kinds.length);
       const g = part(skin, `beyond:${theme}:${i}`, kinds[i]!);
-      const size = 0.7 + d() * 0.9;
+      const size = land ? .48 + d() * .75 : .7 + d() * .9;
       g.position.set(x, land ? land.at(x, y) - 24 : south ? -190 - 130 * size : (m.base?.y ?? -200) + 10, y);
       g.scale.setScalar(size);
       g.rotation.y = d() * PI * 2;
@@ -360,25 +405,17 @@ export class Place {
   }
 }
 
-const chips = new Map<number, THREE.BufferGeometry>();
-/** A unit block with its corners knocked about. */
-function chipped(seed: number): THREE.BufferGeometry {
-  const had = chips.get(seed);
-  if (had) return had;
-  const g = new THREE.BoxGeometry(1, 1, 1, 2, 3, 2);
-  const p = g.getAttribute('position');
-  const seen = new Map<string, [number, number, number]>();
-  const d = dice(seed + 11);
-  for (let i = 0; i < p.count; i++) {
-    const key = `${p.getX(i)},${p.getY(i)},${p.getZ(i)}`;
-    const o = seen.get(key) ?? [(d() - 0.5) * 0.3, (d() - 0.5) * 0.12, (d() - 0.5) * 0.34];
-    seen.set(key, o);
-    p.setXYZ(i, p.getX(i) + o[0], p.getY(i) + o[1], p.getZ(i) + o[2]);
+const frost = new THREE.Color('#ecfaff');
+const quartz = new THREE.Color('#fff6e5');
+/** Prismatic outcrops along the edges of Kharis, with a pointed termination. */
+function crystals(kit: Kit, x: number, z: number, h: number, angle: number): void {
+  for (const [lean, size, color] of [[.13, 1, '#54adb3'], [-.29, .62, '#bf79a8'], [.56, .46, '#9186bb']] as const) {
+    const l = h * size;
+    kit.lathe([[.155 * l, -.1 * l], [.145 * l, .79 * l], [0, l]], color, {
+      at: [x, -4, z], rot: [0, angle, lean], n: 6, gloss: .93,
+      paint: (c, p) => c.lerp(quartz, Math.max(0, p.y / l - .35) ** 2 * 1.6),
+    });
   }
-  const flat = g.toNonIndexed();
-  flat.computeVertexNormals();
-  chips.set(seed, flat);
-  return flat;
 }
 
 const pebbles = (a: string, b: string) => (k: Kit) => { for (const [x, z, r] of [[0, 0, 13], [17, 7, 8], [-13, 10, 6], [6, -15, 5]] as const) k.add(new THREE.DodecahedronGeometry(r, 0).scale(1, 0.7, 1), r > 9 ? a : b, { at: [x, r * 0.35, z], rot: [r, r * 2, 0] }); };
@@ -389,7 +426,7 @@ const LITTER: Partial<Record<Theme, ((k: Kit) => void)[]>> = {
     pebbles('#7f94b8', '#93a8c8'),
     (k) => k.box(54, 6, 9, '#6a5a58', { at: [0, 4, 0], rot: [0, 0, 0.1] }).box(9, 6, 34, '#7a6866', { at: [12, 7, 6], rot: [0.1, 0.5, 0] }),
   ],
-  mars: [pebbles('#9a4a36', '#b45c40'), pebbles('#b8603e', '#8a3f34'), (k) => k.ball(34, 7, 20, '#dc8450'), (k) => k.box(26, 4, 16, '#8a90a8', { at: [0, 3, 0], rot: [0.12, 0, 0.16], gloss: 0.4 }).tube(2, 2, 34, '#5a6078', { at: [8, 4, 10], rot: [0, 0.5, PI / 2] })],
+  mars: [pebbles('#9a4a36', '#b45c40'), pebbles('#b8603e', '#8a3f34'), (k) => k.add(chipped(3), '#dc8450', { s: [49, 13, 33] }), (k) => k.box(26, 4, 16, '#8a90a8', { at: [0, 3, 0], rot: [0.12, 0, 0.16], gloss: 0.4 }).tube(2, 2, 34, '#5a6078', { at: [8, 4, 10], rot: [0, 0.5, PI / 2] })],
   forge: [
     (k) => k.lock([[-40, 3, 0], [-10, 4, 16], [16, 3, -12], [44, 3, 6]], 4, '#241a3a', { tip: 1 }),
     (k) => { for (let i = 0; i < 4; i++) k.tube(5, 5, 5, '#e0a53c', { at: [i * 11 - 16, 3, (i % 2) * 9], n: 6, gloss: 0.8 }); },
@@ -397,7 +434,7 @@ const LITTER: Partial<Record<Theme, ((k: Kit) => void)[]>> = {
   ],
   glass: [
     (k) => { for (const [x, z, h, a, c] of [[0, 0, 32, 0.15, '#ffb8ec'], [10, 5, 20, -0.5, '#a0f0e4'], [-9, 6, 16, 0.6, '#ccb0ff']] as const) k.tube(6, 0, h, c, { at: [x, h * 0.42, z], rot: [0, 0, a], n: 6, gloss: 1 }); },
-    (k) => k.ball(36, 7, 20, '#f4e2c6'),
+    (k) => k.add(chipped(5), '#e4bea5', { s: [45, 10, 30] }),
     pebbles('#c8a8b8', '#e0c8d0'),
     (k) => k.lock([[-24, 2, 0], [0, 16, 3], [22, 2, 6]], 4.5, '#f6ead4', { tip: 0.5 }),
   ],
@@ -422,13 +459,13 @@ const BEYOND: Partial<Record<Theme, ((k: Kit) => void)[]>> = {
   mars: [
     (k) => k.lathe([[150, 0], [120, 60], [96, 80], [90, 210], [110, 226], [104, 262], [0, 266]], '#b8563e', { n: 9 }),
     (k) => { k.lathe([[70, 0], [40, 110], [54, 180], [30, 300], [0, 306]], '#a04a3a', { n: 7 }); k.lathe([[60, 0], [36, 90], [0, 130]], '#8a3a38', { at: [80, 0, 30], n: 7 }); },
-    (k) => k.ball(170, 70, 130, '#a8503c', { n: 12 }),
+    (k) => {
+      k.add(chipped(8), '#993f34', { s: [294, 124, 218], bare: true });
+      k.add(chipped(5), '#a94d34', { s: [173, 77, 181], at: [119, 3, -29], bare: true });
+      k.add(chipped(9), '#803242', { s: [227, 84, 133], at: [-35, 0, 77], bare: true });
+    },
   ],
-  forge: [
-    (k) => { k.tube(74, 60, 520, '#3a2c5c', { at: [0, 200, 0], n: 10 }); for (const y of [120, 260, 400]) k.torus(70, 9, '#ff8a3a', { at: [0, y, 0], rot: [PI / 2, 0, 0], glow: 1.3, n: 30 }); },
-    (k) => { k.box(190, 380, 160, '#2c2148', { at: [0, 120, 0], r: 10 }); for (let i = 0; i < 4; i++) k.box(194, 10, 40, '#ff6a2a', { at: [0, 20 + i * 80, 0], glow: 1.2, r: 0 }); k.tube(24, 20, 160, '#4a3a70', { at: [50, 380, 0] }); },
-    (k) => { k.torus(150, 28, '#4a3a70', { at: [0, 150, 0], n: 24 }); for (let i = 0; i < 8; i++) { const a = (i / 8) * PI * 2; k.box(56, 40, 60, '#5a4a84', { at: [cos(a) * 178, 150 + sin(a) * 178, 0], rot: [0, 0, a] }); } },
-  ],
+  forge: mills,
   glass: [
     (k) => { for (const [x, z, h, a, c] of [[0, 0, 380, 0.08, '#ffc0ee'], [70, 10, 240, -0.34, '#a8f4ea'], [-64, 30, 200, 0.4, '#ceb0ff'], [20, 60, 150, -0.1, '#a8f4ea']] as const) k.add(new THREE.CylinderGeometry(0, 50, h, 6), c, { at: [x, h * 0.45, z], rot: [0, 0, a], gloss: 1 }); },
     (k) => k.ball(220, 74, 160, '#e8c8b0'),

@@ -179,6 +179,10 @@ export interface RibbonCut {
   /** Depth of the folds, and how many. */
   fold?: number;
   folds?: number;
+  /** Double stripe on the fleet command mantle. */
+  command?: boolean;
+  /** Crimson pleats and paired gilt piping on the Warden's mantle. */
+  regency?: boolean;
   /** Wraps round the body this much, as a radius. */
   wrap?: number;
   thick?: number;
@@ -189,6 +193,34 @@ export interface RibbonCut {
   hem?: number;
 }
 
+/** Follow the edges of the braid with continuous rows of vertices. Moving
+ * the trim across a regular grid would leave a sawtooth as the cape shifts. */
+function mantle(rows: number, cols: number): Float32Array {
+  const grid = new Float32Array(rows * (cols + 1));
+  for (let i = 0; i < rows; i++) {
+    const t = i / (rows - 1);
+    const path = .872 - .488 * t * t + .034 * sin(7.1 * t);
+    const width = 1 + .39 * t;
+    const knots = [
+      [0, 0], [1, .012], [2, .016], [3, .026],
+      [43, path - .069 * width], [44, path - .066 * width],
+      [45, path - .057 * width], [46, path - .054 * width],
+      [47, path - .041 * width], [48, path - .038 * width],
+      [53, path + .038 * width], [54, path + .041 * width],
+      [55, path + .054 * width], [56, path + .057 * width],
+      [57, path + .066 * width], [58, path + .069 * width],
+      [cols - 3, .974], [cols - 2, .984], [cols - 1, .988], [cols, 1],
+    ] as const;
+    for (let j = 1; j < knots.length; j++) {
+      const [a, left] = knots[j - 1]!, [b, right] = knots[j]!;
+      for (let k = a; k <= b; k++) grid[i * (cols + 1) + k] = left + (right - left) * ((k - a) / (b - a));
+    }
+  }
+  return grid;
+}
+
+const silk=(t:number,u:number)=>.86*sin(4.73*t+u*2.6+1.4)+.68*t;
+
 /** Cloth or hair as one smooth sheet, bent every frame by a chain of angles. */
 export class Ribbon {
   readonly root = new THREE.Group();
@@ -198,20 +230,52 @@ export class Ribbon {
   private readonly pos: THREE.BufferAttribute;
   private readonly geo = new THREE.BufferGeometry();
   private readonly cols: number;
+  private readonly braid?: Float32Array;
+  get command(): boolean { return !!this.cut.command; }
+  get regency(): boolean { return !!this.cut.regency; }
 
   constructor(skin: Skin, cut: RibbonCut) {
     this.cut = cut;
     this.bend = new Float32Array(cut.n);
     this.sway = new Float32Array(cut.n);
-    const cols = (this.cols = cut.folds ? cut.folds * 3 + 1 : 4);
+    const cols = (this.cols = cut.command ? 86 : cut.regency ? 64 : cut.folds ? cut.folds * 3 + 1 : 4);
     const [ring, rows] = [(cols + 1) * 2, cut.n * 2 + 1];
+    if (cut.command) this.braid = mantle(rows, cols);
     const count = ring * rows;
     this.pos = new THREE.BufferAttribute(new Float32Array(count * 3), 3);
     const col = new Float32Array(count * 3);
     const [a, b, c] = [new THREE.Color(cut.color), new THREE.Color(cut.tip ?? cut.color), new THREE.Color()];
     const idx: number[] = [];
     for (let i = 0; i < rows; i++) for (let k = 0; k < ring; k++) {
-      c.copy(a).lerp(b, (i / (rows - 1)) ** 1.5).toArray(col, (i * ring + k) * 3);
+      const t=i/(rows-1);
+      c.copy(a).lerp(b,t**1.5);
+      if (this.braid) {
+        // Inked shadow and highlight ribbons follow the warp of the cloth
+        // and its four large pleats on both sides, all the way to the hem.
+        const seam = Math.min(k, ring - 1 - k);
+        const u = this.braid[i * (cols + 1) + seam]!;
+        const p=2*PI*(u*4+.143*sin(t*5.4+2*u)+.12*t);
+        const fold=sin(p)+.24*sin(p*2.04)+.16*sin(p*3.24);
+        c.multiplyScalar(fold<-.81?.137:fold<-.22?.31:fold<.21?.63:fold<.94?1.052:1.61);
+        const edge = min(seam, cols - seam);
+        if ((seam >= 48 && seam <= 53) || edge <= 1 || t > .976) {
+          c.set(fold < -.72 ? '#9d5d36' : fold < .04 ? '#d79753' : '#ffd581');
+        } else if ((seam >= 46 && seam <= 55) || edge <= 2) c.set('#151734');
+        else if (seam >= 44 && seam <= 57) c.set('#c19761');
+      } else if(cut.regency) {
+        const across=min(k,ring-1-k);
+        const u=across/cols*2-1;
+        const edge=min(across,cols-across);
+        // Keep highlights and ink on the actual pleats as they move.
+        const phase=PI*4*u+silk(t,u);
+        const crest=cos(phase)+.28*sin(phase);
+        c.multiplyScalar(crest<-.82?.24:crest<-.27?.47:crest<.34?.86:crest<.83?1.21:1.77);
+        const sigil=abs(u)*.91+abs(t-.365)*1.85;
+        if (edge===0||edge===3||sigil>.148&&sigil<.192||sigil<.056 || i===rows-2) {
+          c.set(crest<-.65?'#8e473b':crest<.25?'#d88a4b':'#ffd48b');
+        } else if (edge===1||i===rows-1||sigil<.146)c.set('#41102c');
+      }
+      c.toArray(col,(i*ring+k)*3);
       if (i === rows - 1) continue;
       const [q, e] = [i * ring + k, i * ring + ((k + 1) % ring)];
       idx.push(q, e, q + ring, e, e + ring, q + ring);
@@ -253,10 +317,12 @@ export class Ribbon {
       const t = i / (rows - 1);
       const w = wide(t);
       for (let k = 0; k <= cols; k++) {
-        const u = (k / cols) * 2 - 1;
-        const wave = cos(u * PI * folds) * fold * (0.35 + t * 0.65);
+        const u = (this.braid?.[i * (cols + 1) + k] ?? k / cols) * 2 - 1;
+        const phase = this.cut.command ? .89*sin(5.4*t+u+1)+.75*t : this.cut.regency ? silk(t,u) : 0;
+        const wave = cos(u * PI * folds+phase) * fold * (0.35 + t * 0.65);
         const round = wrap ? wrap * (1 - cos((u * w) / wrap)) : 0;
-        const zz = wrap ? wrap * sin((u * w) / wrap) : u * w;
+        const trail = this.cut.command ? -12*t*t+1.73*sin(t*4.1)*t : 0;
+        const zz = (wrap ? wrap * sin((u * w) / wrap) : u * w)+trail;
         const low = i === rows - 1 ? hem * (1 - abs(u)) : 0;
         const edge = thick * (1 - abs(u) ** 4 * 0.7) * 0.5;
         // Forward of the sheet is (c, s) turned a quarter from the way it hangs, (s, -c).
@@ -271,6 +337,10 @@ export class Ribbon {
     }
     pos.needsUpdate = true;
     this.geo.computeVertexNormals();
+  }
+  hemPoints(): THREE.Vector3[] {
+    const edge = this.pos.count - 2 * (this.cols + 1);
+    return [0, this.cols >> 1, this.cols].map((i) => this.root.localToWorld(new THREE.Vector3().fromBufferAttribute(this.pos, edge + i)));
   }
   dispose(): void {
     this.geo.dispose();

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="night" x2=".25" y2="1">
+      <stop stop-color="#193760"/><stop offset=".6" stop-color="#09162e"/><stop offset="1" stop-color="#04091b"/>
+    </linearGradient>
+    <linearGradient id="gilt" x2=".35" y2="1">
+      <stop stop-color="#fffbee"/><stop offset=".47" stop-color="#ffe3ae"/><stop offset="1" stop-color="#e58647"/>
+    </linearGradient>
+    <radialGradient id="sun"><stop stop-color="#ffa354"/><stop offset="1" stop-color="#ed5727" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect x="1" y="1" width="126" height="126" rx="27" fill="url(#night)" stroke="#304569" stroke-width="2"/>
+  <circle cx="98" cy="37" r="27" fill="url(#sun)" opacity=".72"/>
+  <circle cx="64" cy="64" r="43.5" stroke="url(#gilt)" stroke-width="8.4" fill="none"/>
+  <path d="M22 71C-26 128 89 72 115 33C127 15 108 23 102 26C141 13 111 57 63 83Q-19 130 22 71Z" stroke="#0a152d" stroke-width="4" stroke-linejoin="round" fill="#eb9949"/>
+  <path d="M20 71C-25 122 89 72 115 33C124 18 108 23 102 26C139 9 112 53 63 82Q-24 130 20 71Z" fill="url(#gilt)"/>
+  <path d="M64 12L71 55L94 63L71 69L64 116L56 70L34 63L56 56Z" stroke="#0b1c34" stroke-width="2.8" fill="url(#gilt)"/>
+  <path d="M64 12L64 63L34 63L56 56ZM64 116V63H94L71 69Z" fill="#fffdf2"/>
+  <path d="M99 19L102 33L115 36L102 39L99 53L96 39L83 36L96 33Z" fill="#fff1d7"/>
+  <circle cx="25" cy="95" r="6.5" fill="#ff7748" stroke="#fff5d2" stroke-width="1.8"/>
+</svg>

@@ -1,3 +1,6 @@
+import { ephemeris, mapPosition, navigation } from './navigation.ts';
+import { orbitalGun, freight, landingPad, LAUNCH_YAW } from './outpost.ts';
+import { relayDish, trackSky } from './antenna.ts';
 import { STONE, type Stone } from './stone.ts';
 import * as THREE from 'three';
 import type { ShotKind } from '../../sim/types.ts';
@@ -5,7 +8,7 @@ import { tracer } from './blasts.ts';
 import { rock, wreck } from './ships.ts';
 import { Plume, Skin, dice, glowSprite, glowTexture, part, shade, type Kit } from './toon.ts';
 
-const { PI, sin, cos, abs, max, min } = Math;
+const { PI, sin, cos, max, min } = Math;
 const shared = new Skin();
 const still = (key: string, build: (k: Kit) => void) => part(shared, key, build);
 
@@ -16,26 +19,48 @@ export interface Piece {
 }
 
 /** Furniture. `r` is its solid radius, so what you see is what you bump into. */
-export function prop(kind: string, r: number, seed: number, stone: Stone = STONE.luna): Piece {
+export function prop(kind: string, r: number, seed: number, stone: Stone = STONE.luna, skin = shared): Piece {
   const root = new THREE.Group();
   const key = `${kind}:${r}:${seed % 3}`;
-  const make = (b: (k: Kit) => void) => root.add(still(key, b));
+  const make = (b: (k: Kit) => void) => root.add(part(skin, key, b));
   root.rotation.y = kind === 'chairCommand' ? PI / 2 : ['crate', 'container'].includes(kind) ? (seed % 5) * 0.16 - 0.3 : 0;
   switch (kind) {
     case 'crate':
       make((k) => { k.box(r * 1.5, r * 1.3, r * 1.5, '#8a7a5e', { at: [0, r * 0.65, 0], r: 4 }); for (const y of [0.16, 1.14]) k.box(r * 1.6, r * 0.2, r * 1.6, '#5f6a94', { at: [0, r * y, 0], r: 2, gloss: 0.4 }); k.box(r * 0.5, r * 0.3, r * 1.62, '#e0a53c', { at: [0, r * 0.65, 0], r: 1 }); });
       break;
-    case 'container': {
-      const col = ['#b04a42', '#3f7f92', '#c08a3a'][seed % 3]!;
-      make((k) => { k.box(r * 1.9, r * 1.2, r * 1.15, col, { at: [0, r * 0.62, 0], r: 3 }); for (let i = 0; i < 8; i++) k.box(r * 0.08, r * 1.04, r * 1.22, shade(col, -0.2), { at: [(i - 3.5) * r * 0.22, r * 0.62, 0], bare: true, r: 0 }); for (const x of [-0.93, 0.93]) k.box(r * 0.1, r * 1.28, r * 1.24, shade(col, -0.4), { at: [x * r, r * 0.62, 0] }); });
+    case 'launchPad':
+    case 'landingPad':
+      if (kind === 'launchPad') root.rotation.y = LAUNCH_YAW - PI/2;
+      make(k => landingPad(k, r));
       break;
-    }
+    case 'orbitalGun':
+    case 'silentGun':
+      return orbitalGun(skin, r, kind === 'silentGun');
+    case 'container':
+      make((k) => freight(k, r, ['#b04a42', '#3f7f92', '#c08a3a'][seed % 3]!));
+      break;
     case 'crane':
       make((k) => { k.lathe([[r, 0], [r * 0.9, 16], [r * 0.5, 26], [0, 26]], '#5a6486'); k.tube(r * 0.24, r * 0.2, 210, '#e0a53c', { at: [0, 125, 0] }); k.box(r * 0.9, 34, r * 0.8, '#5a6486', { at: [0, 220, 0], r: 5 }); k.box(250, 15, 15, '#e0a53c', { at: [78, 246, 0], rot: [0, 0, 0.16] }); k.box(44, 34, 34, '#4a4a64', { at: [-52, 226, 0] }); k.tube(1.2, 1.2, 120, '#2a2438', { at: [190, 205, 0], n: 5 }); k.lock([[190, 146, 0], [202, 130, 0], [188, 120, 0]], 5, '#c8cce0'); k.ball(5, 5, 5, '#ff5a4a', { at: [202, 278, 0], glow: 2.4 }); });
       break;
-    case 'dish':
-      make((k) => { k.lathe([[r, 0], [r * 0.86, 18], [r * 0.34, 30], [0, 30]], '#6a5a70'); k.tube(r * 0.2, r * 0.16, r * 1.1, '#aab2cc', { at: [0, r * 0.8, 0] }); k.add(new THREE.SphereGeometry(r * 1.25, 30, 12, 0, PI * 2, 0, PI * 0.36).scale(1, -1, 1).translate(0, r * 1.25, 0).rotateZ(-0.7).translate(0, r * 1.3, 0).toNonIndexed(), '#e8e2d4', { bare: true }); k.torus(r * 1.13, 4, '#e0a53c', { at: [r * 0.36, r * 1.72, 0], rot: [PI / 2, 0.7, 0], n: 40 }); k.limb([0, r * 1.3, 0], [r * 0.9, r * 2.3, 0], 3, 2, '#aab2cc'); k.ball(7, 7, 7, '#ff7a5a', { at: [r * 0.95, r * 2.36, 0], glow: 2.2 }); });
-      break;
+    case 'dish': {
+      // Keep the antenna, feed and rim on a single pivot. Both surfaces of
+      // the reflector are modelled so it still reads when it sweeps past us.
+      make(k => {
+        k.lathe([[r, 0], [r * .95, 14], [r * .67, 23], [r * .47, 26], [0, 26]], '#665866', { n: 12 });
+        k.tube(r * .42, r * .29, r * .81, '#8e8ca0', { at: [0, r * .63, 0], n: 12 });
+        for (let i = 0; i < 6; i++) {
+          const a = i * PI / 3;
+          k.limb([cos(a) * r * .82, 13, sin(a) * r * .82], [cos(a) * r * .30, r * .91, sin(a) * r * .30], 4, 3, '#473949', { n: 6 });
+        }
+        k.tube(r * .46, r * .46, 9, '#e29b48', { at: [0, r, 0], n: 16 });
+        k.ball(r * .31, r * .31, r * .31, '#39314b', { at: [0, r * 1.15, 0] });
+        k.box(30, 28, 19, '#b55637', { at: [1, 34, r * .52], r: 3 });
+        k.box(19, 4, 3, '#9ee8ff', { at: [1, 39, r * .52 + 10], glow: 1.4, r: 0 });
+      });
+      const head = relayDish(skin, r, r * 1.32);
+      root.add(head);
+      return { root, tick: t => trackSky(head, t) };
+    }
     case 'tank':
       make((k) => { k.box(r * 1.6, 22, r * 1.6, '#4a4060', { at: [0, 11, 0], r: 4 }); k.ball(r * 0.95, r * 0.95, r * 0.95, '#e09a5a', { at: [0, r * 1.05, 0], gloss: 0.6 }); k.torus(r * 0.97, 5, '#8a3a34', { at: [0, r * 1.05, 0], rot: [PI / 2, 0, 0] }); k.tube(12, 10, 24, '#aab2cc', { at: [0, r * 2.05, 0] }); });
       break;
@@ -44,13 +69,13 @@ export function prop(kind: string, r: number, seed: number, stone: Stone = STONE
       break;
     case 'loom': {
       make((k) => { k.lathe([[r, 0], [r * 0.95, 14], [0, 16]], '#2c2348'); for (const z of [-1, 1]) k.limb([0, 12, z * r * 0.8], [0, 200, z * r * 0.62], 11, 9, '#6a54a8', { gloss: 0.5 }); k.limb([0, 200, -r * 0.8], [0, 200, r * 0.8], 12, 12, '#e0a53c', { gloss: 0.8 }); });
-      const strings = part(new Skin(), `loomstrings${r}`, (k) => { for (let i = 0; i < 13; i++) k.limb([0, 194, (i - 6) * r * 0.1], [sin(i) * 7, 16, (i - 6) * r * 0.028], 1.1, 1.1, i % 3 ? '#b88aff' : '#ff9ae8', { glow: 1.7 }); });
+      const strings = part(skin, `loomstrings${r}`, (k) => { for (let i = 0; i < 13; i++) k.limb([0, 194, (i - 6) * r * 0.1], [sin(i) * 7, 16, (i - 6) * r * 0.028], 1.1, 1.1, i % 3 ? '#b88aff' : '#ff9ae8', { glow: 1.7 }); });
       root.add(strings, glowSprite('#a05aff', r * 4.4, 0.55).translateY(110));
       return { root, tick: (t) => void strings.scale.set(1 + sin(t * 9 + seed) * 0.25, 1, 1 + sin(t * 7) * 0.05) };
     }
     case 'reactor': {
       make((k) => { k.lathe([[r, 0], [r * 0.95, 26], [r * 0.6, 40], [0, 40]], '#3a2f58'); for (let i = 0; i < 6; i++) { const a = (i / 6) * PI * 2; k.lock([[cos(a) * r * 0.8, 20, sin(a) * r * 0.8], [cos(a) * r * 1.05, 90, sin(a) * r * 1.05], [cos(a) * r * 0.4, 168, sin(a) * r * 0.4]], 10, '#6a5f90', { gloss: 0.5 }); } });
-      const core = part(new Skin(), `core${r}`, (k) => k.ball(r * 0.52, r * 0.52, r * 0.52, '#ffb04a', { glow: 1.8 }).torus(r * 0.74, 5, '#ffe0a0', { rot: [1.2, 0, 0], glow: 1.4 }));
+      const core = part(skin, `core${r}`, (k) => k.ball(r * 0.52, r * 0.52, r * 0.52, '#ffb04a', { glow: 1.8 }).torus(r * 0.74, 5, '#ffe0a0', { rot: [1.2, 0, 0], glow: 1.4 }));
       core.position.y = 100;
       const halo = glowSprite('#ff7a2e', r * 6, 0.8).translateY(100);
       root.add(core, halo);
@@ -112,7 +137,7 @@ export function prop(kind: string, r: number, seed: number, stone: Stone = STONE
   return { root };
 }
 
-export type Thing = 'beacon' | 'chest' | 'chestOpen' | 'grave' | 'heal' | 'exit' | 'secretExit' | 'crackWall' | 'bench' | 'helm' | 'dj' | 'signal' | 'trials' | 'look' | 'buoy';
+export type Thing = 'tug' | 'mains' | 'beacon' | 'chest' | 'chestOpen' | 'grave' | 'heal' | 'exit' | 'secretExit' | 'crackWall' | 'bench' | 'helm' | 'signal' | 'training' | 'look' | 'buoy';
 /** Things you use. All of them move or glow, so they read as useful from across the room. */
 export function thing(kind: Thing, tier = 0): Piece {
   const root = new THREE.Group();
@@ -123,6 +148,44 @@ export function thing(kind: Thing, tier = 0): Piece {
     return g;
   };
   switch (kind) {
+    case 'tug':
+    case 'mains': {
+      const lit=tier>0?'#76ffdf':'#ffcf7c';
+      const gold='#ba834e', ink='#221c37', trim=kind==='tug'?'#2c5e81':'#7b2640';
+      add('transfer:'+kind+':'+tier,k=>{
+        k.tube(39,34,12,ink,{at:[0,6,0],n:8});
+        k.tube(33,31,6,gold,{at:[0,15,0],n:8});
+        k.box(47,36,31,trim,{at:[0,32,0],r:4});
+        k.box(71,9,46,ink,{at:[0,54,0],r:2});
+        k.box(68,3,37,gold,{at:[0,58,0],r:1});
+        k.box(58,3,32,ink,{at:[0,60,0],r:1});
+        for(const i of [-1,0,1])k.box(12,3,17,lit,{at:[i*17,62,0],glow:1.45});
+        for(const d of [-1,1])k.limb([19*d,16,-9],[24*d,78,-17],3.3,3,gold);
+        if(kind==='tug'){
+          k.limb([20,74,-16],[32,128,-16],1.92,.48,ink);
+          k.ball(2.8,3.1,2.8,lit,{at:[32,128,-16],glow:2});
+        }else{
+          for(const y of [22,33,44])k.torus(26,1.82,lit,{at:[0,y,0],rot:[PI/2,0,0],glow:1.22});
+        }
+      });
+      const disc=add('transfer light:'+kind+':'+tier,k=>{
+        k.torus(22,2,gold);
+        if(kind==='tug'){
+          k.slab([[-13,-7],[0,16],[13,-7],[0,-2]],2,lit,{glow:1.67});
+        }else{
+          k.ball(8,8,8,lit,{glow:1.7});
+          for(let i=0;i<8;i++){
+            const a=i*PI/4;
+            k.box(7,2,2,lit,{at:[14*cos(a),14*sin(a),0],rot:[0,0,a],glow:1.44});
+          }
+        }
+      });
+      disc.position.set(0,99,-14);
+      disc.rotation.x=-.71;
+      const halo=glowSprite(lit,151,.42).translateY(104);
+      root.add(halo);
+      return {root,tick:t=>{disc.position.y=99+3.9*sin(2.43*t);halo.scale.setScalar(141+21*sin(t*2.43));}};
+    }
     case 'beacon': {
       add('beacon', (k) => { k.lathe([[34, 0], [32, 8], [14, 16], [7, 26], [6, 96], [15, 104], [0, 104]], '#4a5890', { gloss: 0.5 }); for (const a of [0, 1, 2, 3]) k.limb([cos(a * PI / 2) * 14, 104, sin(a * PI / 2) * 14], [cos(a * PI / 2) * 11, 138, sin(a * PI / 2) * 11], 1.8, 1.8, '#e8b84a'); k.lathe([[22, 138], [16, 146], [3, 160], [0, 170]], '#e8b84a', { gloss: 0.9 }); });
       const flame = add('beaconflame', (k) => k.lock([[0, 106, 0], [2, 120, 0], [0, 142, 0]], 11, '#ffd880', { glow: 2.4 }));
@@ -197,22 +260,15 @@ export function thing(kind: Thing, tier = 0): Piece {
       return { root, tick: (t) => void (s.visible = sin(t * 23) + sin(t * 7) > 0.4) };
     }
     case 'helm': {
-      add('helm', (k) => { k.lathe([[46, 0], [40, 12], [18, 18], [14, 52], [0, 54]], '#4a5890', { gloss: 0.4 }); k.box(20, 16, 90, '#3a4578', { at: [-16, 50, 0], r: 4 }); for (let i = 0; i < 7; i++) k.box(4, 3, 7, ['#ff5a4a', '#ffd23a', '#7dffae', '#8fdcff'][i % 4]!, { at: [-14, 60, (i - 3) * 12], glow: 1.8, r: 0 }); });
-      const wheel = add('wheel', (k) => { k.torus(32, 5, '#e8b84a', { gloss: 0.9, n: 40 }); k.ball(8, 8, 8, '#e8b84a', { gloss: 0.9 }); for (let i = 0; i < 8; i++) { const a = (i / 8) * PI * 2; k.limb([0, 0, 0], [cos(a) * 45, sin(a) * 45, 0], 2.6, 2.4, '#8a5a34'); } });
-      wheel.position.set(6, 80, 0);
-      wheel.rotation.y = 0;
-      // A star map hangs over it
-      const map = add('map', (k) => { const d = dice(8); for (let i = 0; i < 90; i++) { const a = i * 0.21; const q = 12 + i * 0.72; k.ball(1 + d() * 1.4, 1 + d() * 1.4, 1 + d() * 1.4, i % 3 ? '#8fdcff' : '#ffd98a', { at: [cos(a + (i % 2) * PI) * q, (d() - 0.5) * 9, sin(a + (i % 2) * PI) * q], glow: 1.6, n: 5 }); } });
-      map.position.y = 156;
-      root.add(glowSprite('#5ab4ff', 260, 0.35).translateY(156));
-      return { root, tick: (t) => { map.rotation.y = t * 0.3; wheel.rotation.z = sin(t * 0.6) * 0.3; } };
-    }
-    case 'dj': {
-      add('dj', (k) => { k.slab([[-88, 0], [-76, 62], [76, 62], [88, 0]], 54, '#2c2050', { bevel: 4, gloss: 0.4 }); for (const x of [-40, 40]) { k.tube(28, 28, 5, '#141020', { at: [x, 66, 0], n: 32, gloss: 0.8 }); k.tube(8, 8, 6, x < 0 ? '#ff7ae0' : '#5fd8ff', { at: [x, 67, 0], glow: 1.5 }); } });
-      const bars = Array.from({ length: 9 }, (_, i) => { const b = add(`eq${i % 2}`, (k) => k.box(10, 40, 4, i % 2 ? '#5fd8ff' : '#ff7ae0', { at: [0, 20, 0], glow: 1.7, r: 0 })); b.position.set((i - 4) * 15, 8, 30); return b; });
-      const halo = glowSprite('#c05aff', 420, 0.6).translateY(90);
-      root.add(halo);
-      return { root, tick: (t) => { bars.forEach((b, i) => (b.scale.y = 0.2 + abs(sin(t * (5 + (i % 4)) + i * 1.7)))); (halo.material as THREE.SpriteMaterial).color.setHSL((t * 0.09) % 1, 0.9, 0.55); } };
+      add('navigation',navigation).name='Navigation';
+      const map=add('course plot',ephemeris);
+      map.name='Course plot';
+      root.add(glowSprite('#5ab4ff',198,.3).translateY(109));
+      return { root, tick: (t) => {
+        const {yaw,height}=mapPosition(t);
+        map.rotation.y=yaw;
+        map.position.y=height;
+      } };
     }
     case 'look': {
       // Set into the deck: an eye, stitched in brass, that opens and shuts. Flat, because you stand on it
@@ -223,8 +279,8 @@ export function thing(kind: Thing, tier = 0): Piece {
       root.add(halo);
       return { root, tick: (t) => { eye.scale.z = max(0.12, min(1, 1.5 + sin(t * 0.9) * 3)); halo.scale.setScalar(0.85 + sin(t * 2.2) * 0.18); } };
     }
-    case 'trials':
-      add('trials', (k) => { k.slab([[-30, 0], [-26, 74], [14, 84], [30, 60], [30, 0]], 66, '#4a5890', { bevel: 4, gloss: 0.4 }); k.box(3, 44, 50, '#1a3a5a', { at: [21, 70, 0], rot: [0, 0, 0.7], glow: 0.8, r: 0 }); k.slab([[-14, -10], [0, 14], [14, -10], [0, -3]], 3, '#ff9a5a', { at: [25, 73, 0], rot: [0, PI / 2, 0.7], glow: 2, bevel: 0 }); });
+    case 'training':
+      add('training', (k) => { k.slab([[-30, 0], [-26, 74], [14, 84], [30, 60], [30, 0]], 66, '#4a5890', { bevel: 4, gloss: 0.4 }); k.box(3, 44, 50, '#1a3a5a', { at: [21, 70, 0], rot: [0, 0, 0.7], glow: 0.8, r: 0 }); k.slab([[-14, -10], [0, 14], [14, -10], [0, -3]], 3, '#ff9a5a', { at: [25, 73, 0], rot: [0, PI / 2, 0.7], glow: 2, bevel: 0 }); });
       root.rotation.y = -PI / 2;
       root.add(glowSprite('#ff8a5a', 130, 0.4).translateY(80));
       return { root };

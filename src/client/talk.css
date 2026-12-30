@@ -1,0 +1,167 @@
+/* The shared-screen lower third leaves the other officers on the deck. */
+.talk {
+  --panel: #08152afa;
+  --margin: clamp(18px, 4vw, 92px);
+  position: absolute;
+  inset: auto 0 max(var(--edge), env(safe-area-inset-bottom));
+  margin: auto;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: min(18vw, 27vh) 1fr;
+  align-items: end;
+  width: min(1120px, 94vw);
+  pointer-events: auto;
+  cursor: pointer;
+  animation: dialogue-in .28s both;
+  isolation: isolate;
+}
+@keyframes dialogue-in { from { opacity: 0; } }
+.talk.asking { cursor: default; }
+.talk .seat,.talk .location { display: none; }
+.talk canvas { width: 100%; height: auto; mask-image: linear-gradient(0deg,#000 83%,#000a); }
+.talk .lines {
+  padding: clamp(15px, 2.4vh, 34px);
+  border-top: 1px solid #e3c38892;
+  background: linear-gradient(120deg,var(--panel),#081227ef);
+  min-width: 0;
+  overflow: auto;
+  max-height: 65vh;
+}
+.talk header { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 12px; padding-right: 130px; }
+.talk header small { font: 500 17px/1.1 var(--type); color: var(--cyan); order: 1; }
+.talk h2 { font-size: clamp(20px, 1.92vw, 31px); color: var(--gold); line-height: 1.12; }
+.talk .cue { display: flex; align-items: center; gap: .8em; margin: 4px 0; }
+.talk .cue span { display: block; height: 1px; flex: 1; background: #acc8ff50; position: relative; }
+.talk .cue span::before { content: ''; position: absolute; height: 7px; width: 7px; background: var(--gold); rotate: 45deg; top: -3px; }
+.talk .cue i { background: linear-gradient(90deg,#f1c47c,#fff6cd); position: absolute; inset: 0; transform-origin: left; }
+.talk .cue i::after { content:''; position:absolute; right:0; width:2px; height:7px; top:-3px; background:var(--cream); }
+.talk .cue strong { font: 500 15px/1.2 var(--type); color: #c3daee; letter-spacing: .15em; font-variant-numeric: tabular-nums; }
+.talk p { color: #f7f7ff; text-wrap: pretty; font-size: clamp(17px, 1.36vw, 23px); line-height: 1.38; }
+.talk nav { position: absolute; display: flex; align-items: center; top: 7px; right: 8px; gap: 3px; }
+.talk .talk-tool {
+  display: flex; align-items: center; justify-content: center; gap: .46em;
+  font: 500 18px/1 var(--type); padding: 0 .53em; min-height: 40px; min-width: 40px;
+  border: 1px solid transparent; color: #d3e0f4; background: #08152a;
+}
+.talk-tool span { display: none; }
+.talk-tool .glyph { width: 19px; height: 19px; }
+.talk .talk-tool[aria-pressed=true] { color: var(--gold); background: #302c2b; border-color: #f8bf68a1; }
+.talk footer { display: flex; align-items: stretch; flex-wrap: wrap; justify-content: end; gap: 7px; margin-top: 12px; }
+.talk footer .btn {
+  display: flex; align-items: center; gap: .7em; padding: .53em 1.05em;
+  font: 500 clamp(16px, 1.12vw, 21px)/1.28 Barlow,'Segoe UI',sans-serif;
+  text-align: left;
+}
+.talk footer .on {
+  color: var(--gold);
+  background: linear-gradient(100deg, #19294391, #3d4d6396);
+  border-color: #f5c38077;
+  font: 600 clamp(18px, 1.36vw, 24px)/1.16 var(--type);
+}
+.talk .on .glyph { margin-left: .48em; }
+.talk .reply .glyph { width: 20px; }
+.talk.look { grid-template-columns: 1fr; width: min(850px,94vw); }
+.talk.look canvas,.talk.look small { display: none; }
+.talk.look p { font-style: italic; }
+.talk.look.solo p { font-family: Georgia,serif; color: #fff4de; }
+.talk.look.solo h2 { font-size: clamp(28px,2.95vw,68px); }
+.talk.look.solo .seat { width: 54%; }
+
+/* One person on this screen. The camera uses .seat as its exact film gate. */
+#hud:has(.talk.solo:not([hidden])) > :not(.talk) { visibility: hidden; }
+.talk.solo {
+  width: auto; margin: 0; inset: 0;
+  display: block;
+  background:
+    linear-gradient(90deg,#060e1f14,transparent 25%,#07183326 35%,#071329ed 59%,#050c1dfc),
+    linear-gradient(0deg,#02071699, transparent 26% 72%, #0207159e);
+}
+.talk.solo .seat { display: block; position: absolute; inset: 0 auto 0 0; width: 51%; pointer-events: none; }
+.talk.solo canvas { display: none; }
+.talk.solo .location {
+  position: absolute; top: max(4vh,env(safe-area-inset-top)); left: max(var(--margin),env(safe-area-inset-left));
+  display: flex; gap: .65em; align-items: center; font: 600 clamp(16px,1.25vw,26px)/1 var(--type);
+  color: #fff6de; text-transform: uppercase; letter-spacing: .195em; min-height: 44px;
+}
+.talk .location .glyph { color: var(--gold); width: 1.5em; height: 1.5em; }
+.talk.solo nav { top: max(4vh,env(safe-area-inset-top)); right: max(var(--margin),env(safe-area-inset-right)); gap: 9px; }
+.talk.solo .talk-tool {
+  font-size: clamp(17px,1.26vw,24px); min-height: 44px;
+  padding: 0 .86em; background-color: #192b4980; border-color: #789cc047;
+}
+.talk.solo .talk-tool[aria-pressed=true] { background: #3b3126; border-color: var(--gold); }
+.talk.solo .talk-tool span { display: inline; }
+.talk.solo .lines {
+  padding: 1.2em 7px 1.5em;
+  position: absolute;
+  top: 53%; right: max(7.3vw, calc(25vw - 445px));
+  width: min(40vw, 925px); max-height: min(79vh, calc(94vh - 100px));
+  translate: 0 -50%;
+  border: 0; background: none;
+  font-size: clamp(19px,1.62vw,34px);
+}
+.talk.solo header { display: block; padding: 0; }
+.talk.solo header small { display: block; font: 600 .73em/1.1 var(--type); letter-spacing: .19em; text-transform: uppercase; margin-bottom:.75em; }
+.talk.solo h2 { font-size: clamp(32px, 3.43vw, 80px); letter-spacing: -.018em; }
+.talk.solo .cue { margin: .7em 0 .85em; }
+.talk.solo .cue strong { font-size: max(.65em,16px); }
+.talk.solo p { font-size: 1em; line-height: 1.46; min-height: 4.38em; }
+.talk.solo footer { margin-top: 1.42em; gap: .49em; }
+.talk.solo footer .reply { width: 100%; font-size: .84em; padding: .79em 1.1em; clip-path: var(--rhomb); }
+.talk.solo footer .on { min-width: min(12em, 100%); justify-content: start; min-height: 2.6em; }
+.talk.solo .on .glyph { margin-left: auto; }
+.talk.solo .on kbd { font-size: .86em; }
+
+@media (max-width: 1060px) {
+  .talk.solo .lines { width: 45.5vw; right: 4vw; }
+  .talk.solo .talk-tool { padding: 0 .64em; }
+}
+@media (max-aspect-ratio: 1/1) {
+  .talk.solo {
+    background: linear-gradient(0deg,#050c1d 5%,#071329f7 37%,#070f2120 63%, transparent 80%,#040a19a1);
+  }
+  .talk.solo .seat, .talk.solo.look .seat { inset: 6% 0 auto; width: auto; height: 55%; }
+  .talk.solo .lines {
+    top: auto; bottom: max(4vh,env(safe-area-inset-bottom)); right: 6vw; width: 88vw;
+    max-height: 49vh; translate: none; font-size: clamp(18px, 2.9vmin, 26px);
+    padding: 6px 4px;
+  }
+  .talk.solo .lines p { min-height: 2.88em; }
+  .talk.solo h2 { font-size: clamp(28px, 5vmin, 46px); }
+  .talk.solo header small { margin-bottom: .34em; }
+  .talk.solo footer { margin-top: .9em; }
+  .talk.solo .cue { margin: .4em 0 .56em; }
+  .talk.solo .location,.talk.solo nav { top: max(2vh,env(safe-area-inset-top)); }
+}
+@media (max-width: 650px) {
+  .talk:not(.solo) { grid-template-columns: 1fr; }
+  .talk:not(.solo) canvas { display: none; }
+  .talk .lines { padding: 13px; }
+  .talk:not(.solo) header { padding-right: 114px; }
+  .talk:not(.solo) .talk-tool { min-width: 34px; min-height: 35px; padding: 0 6px; }
+  .talk.solo nav { gap: 4px; }
+  .talk.solo nav .talk-tool span { display: none; }
+  .talk.solo nav .talk-tool { padding: 0; min-width: 42px; }
+  .talk.solo .location { letter-spacing: .11em; font-size: 14px; gap: .4em; }
+  .talk.solo footer .reply { font-size: 16px; }
+}
+@media (max-aspect-ratio: 1/1) and (max-height: 690px) {
+  .talk.solo .lines { bottom: max(2.4vh,env(safe-area-inset-bottom)); max-height: 54vh; font-size: 16px; }
+  .talk.solo .lines p { line-height: 1.33; }
+  .talk.solo h2 { font-size: 25px; }
+  .talk.solo .cue { margin: 5px 0; }
+  .talk.solo footer { margin-top: 12px; gap: 6px; }
+  .talk.solo footer .reply { padding: 8px 12px; font-size: 16px; }
+}
+@media (min-aspect-ratio: 1/1) and (max-height: 535px) {
+  .talk.solo nav,.talk.solo .location { top: max(2vh,env(safe-area-inset-top)); min-height: 39px; }
+  .talk.solo .talk-tool { min-height: 39px; }
+  .talk.solo .lines { top: 55%; max-height: calc(87vh - 32px); padding: 4px; font-size: 16px; width: 49vw; right: 2.5vw; }
+  .talk.solo header small { margin-bottom: .3em; font-size: 14px; }
+  .talk.solo h2 { font-size: 26px; }
+  .talk.solo .lines p { min-height: 2.76em; line-height: 1.35; }
+  .talk .lines { max-height: 75vh; padding: 9px 14px; }
+  .talk.solo .cue { margin: 6px 0; }
+  .talk footer, .talk.solo footer { margin-top: 8px; gap: 6px; }
+  .talk .btn.reply, .talk.solo .btn.reply { font-size: 16px; padding: 6px 10px; min-height: 40px; }
+}

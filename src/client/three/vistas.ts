@@ -1,67 +1,38 @@
 import * as THREE from 'three';
-import type { Ctx } from '../art/ink.ts';
-import { WORLDS, clouds, stars, wash } from '../art/sky.ts';
-import { world } from '../art/worlds.ts';
-import { bulkhead, bystander, cable, deck, decking, dusk, dust, gleam, godrays, haze, lamp, many, paint, rail, seat, shaft, sheet } from './scenery.ts';
-import { VESSELS, earthship, orihime, rock, wing, wreck } from './ships.ts';
+import { ease, focus, pulse } from './lastWatch.ts';
+import { shoreRadio } from './fieldRadio.ts';
+import { cosmos } from './orbit.ts';
+import { sand, forest } from './kharis.ts';
+import { iceCoast, ridge, skyOver } from './horizon.ts';
+import { home, world } from './planets.ts';
+import { traceContinents } from './heavens.ts';
+import { bulkhead, bystander, deck, decking, dust, gleam, godrays, haze, lamp, many, paint, rail, seat, shaft, sheet } from './scenery.ts';
+import { VESSELS, magpie, orihime, rock, shuttle, wing, wreck } from './ships.ts';
 import type { FigureLook } from './people.ts';
 import type { FilmSet } from './stages.ts';
 import { dice, shade, type Kit, type V3 } from './toon.ts';
-import { screens } from './war.ts';
+
 import { chunk } from './stone.ts';
+import { wrapSun } from './weaving.ts';
+import { evacuation } from './winter.ts';
 
 /** The big pictures: the dying sun, the frozen world, the ship under the ice. Everything here is about size. */
-const { PI, sin, cos, min, max, abs, floor } = Math;
+const { PI, sin, cos, min, max, abs, floor, hypot } = Math;
 const FRONT = -PI / 2;
 
 // ---------------------------------------------------------------- the sun and the Pall
 
-const FIELD = 'float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); } float fbm(vec2 p) { return n(p) * 0.5 + n(p * 2.1 + 7.0) * 0.27 + n(p * 4.3 + 3.0) * 0.15 + n(p * 8.9) * 0.08; }';
-const ON = 'varying vec3 vP, vN, vE; void main() { vP = normalize(position); vec4 at = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vE = normalize(-at.xyz); gl_Position = projectionMatrix * at; }';
-/** A star's face, drawn in flat tones that crawl. */
-const starFace = () => new THREE.ShaderMaterial({
-  uniforms: { uT: { value: 0 } }, vertexShader: ON,
-  fragmentShader: `uniform float uT; varying vec3 vP, vN, vE; ${FIELD} void main() { vec2 q = vec2(atan(vP.z, vP.x) * 5.0, vP.y * 7.0); float w = fbm(q + fbm(q * 1.7 + uT * 0.05) * 1.8 + uT * 0.03); float e = dot(normalize(vN), normalize(vE)); vec3 c = mix(vec3(0.92, 0.3, 0.06), vec3(1.02, 0.52, 0.13), step(0.42, w)); c = mix(c, vec3(1.12, 0.78, 0.32), step(0.56, w)); c = mix(vec3(1.0, 0.26, 0.05), c, smoothstep(0.02, 0.36, e)); gl_FragColor = vec4(c, 1.0); }`,
-});
-/** The shroud: two families of thread, over and under, each strand reaching as far as it has been laid. */
-const pallFace = (grown: number) => new THREE.ShaderMaterial({
-  uniforms: { uT: { value: 0 }, uGrown: { value: grown } }, vertexShader: ON, transparent: true, depthWrite: false,
-  fragmentShader: `uniform float uT, uGrown; varying vec3 vP, vN, vE; ${FIELD}
-    // One family of strands across a, running along b: x cover, y how round it looks
-    vec2 strand(float a, float b, float count, float reach, float seed) { float i = floor(a * count); float f = fract(a * count) - 0.5; float w = fwidth(a * count); float end = reach + (h(vec2(i, seed)) - 0.5) * 0.34 + (h(vec2(floor(i / 7.0), seed + 3.0)) - 0.5) * 0.5; float wide = 0.34 + 0.13 * h(vec2(i, seed + 8.0)); float laid = 1.0 - smoothstep(end - 0.02, end, b); wide *= 1.0 - 0.75 * smoothstep(end - 0.4, end, b); return vec2((1.0 - smoothstep(wide - w, wide + w * 0.6, abs(f))) * laid, 1.0 - abs(f) * 2.0); }
-    void main() {
-      vec2 q = vec2(atan(vP.x, vP.z), asin(clamp(vP.y, -1.0, 1.0)));
-      float bow = 0.09 * sin(q.y * 3.0);
-      vec2 a = strand(q.y + 0.08 * sin(q.x * 2.0), q.x, 34.0, uGrown + 0.12, 1.0), b = strand(q.x + bow, -q.y * 0.6 + q.x * 1.0, 30.0, uGrown - 0.1, 5.0);
-      vec2 fa = strand(q.y + 0.08 * sin(q.x * 2.0), q.x, 170.0, uGrown - 0.25, 11.0);
-      float over = step(0.5, fract((floor((q.y + 0.08 * sin(q.x * 2.0)) * 34.0) + floor((q.x + bow) * 30.0)) * 0.5));
-      float cover = max(max(a.x, b.x), fa.x * 0.94);
-      float top = mix(a.x > 0.5 ? a.y : b.y, b.x > 0.5 ? b.y : a.y, over);
-      float e = dot(normalize(vN), normalize(vE));
-      float deep = smoothstep(uGrown - 0.2, uGrown - 1.1, q.x);
-      vec3 c = mix(vec3(0.03, 0.01, 0.03), vec3(0.095, 0.03, 0.05), step(0.42, top));
-      c = mix(c, vec3(0.34, 0.11, 0.05), step(0.78, top) * (1.0 - deep) * 0.7);
-      c += vec3(1.3, 0.5, 0.14) * pow(1.0 - max(e, 0.0), 5.0) * 0.6;
-      c *= 0.75 + 0.5 * n(q * 9.0);
-      if (cover < 0.02) discard;
-      gl_FragColor = vec4(c, cover);
-    }`,
-});
 /** The loom ships of the Pall: a dark shuttle with a burning eye and a thread behind it. */
-const shuttle = (k: Kit) => {
+const loomShuttle = (k: Kit) => {
   k.loft([[-26, 1.4, -1, 1], [-14, 6, -3.4, 3.6], [6, 7.4, -4, 4.6], [22, 3.4, -2, 2.4], [38, 0.5, -0.4, 0.5]], '#3a2434', { gloss: 0.6, n: 14 });
   k.tube(6.4, 6.4, 15, '#7a3a30', { at: [-3, 1, 0], rot: [PI / 2, 0, 0], n: 16, gloss: 0.5 }).tube(3, 3, 16.4, '#ffc070', { at: [-3, 1, 0], rot: [PI / 2, 0, 0], glow: 1.6, n: 12 });
   k.lock([[0, 4, 0], [-14, 13, 0], [-30, 15, 0]], 2, '#54303e', { flat: 0.4 }).ball(1.5, 1.2, 1.5, '#ffe0a0', { at: [25, 2.2, 0], glow: 2.6, n: 8 });
 };
 export function sunDim(s: FilmSet): void {
-  s.backdrop((c, w, h) => { wash(c, w, h, ['#07040f', '#1c0a1a', '#0a0512']); clouds(c, w, h, ['#5a1e24', '#2a1030'], 40, 5, 0.2, 0.3); stars(c, w, h, 520, 3); });
+  cosmos(s, 'fire');
   s.light('#ffb060', 2.2, '#7a3a5a', '#180818', 0.62, [0.75, 0.16, -0.62], { rim: '#ffa050', shade: '#2a0822', warm: '#ffc070', reach: 900 });
   const [R, X, Y, Z] = [1500, 1050, 250, -3300];
-  const sun = s.add(new THREE.Mesh(new THREE.SphereGeometry(R, 96, 64), starFace()), X, Y, Z);
-  const pall = s.add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.07, 128, 96), pallFace(0.5)), X, Y, Z);
-  // Tipped, so the hem of the cloth crosses the face on a slant
-  pall.rotation.set(0.12, -0.36, -0.34);
-  s.tick((b) => { sun.material.uniforms.uT!.value = b.t; sun.rotation.y = b.t * 0.006; pall.material.uniforms.uT!.value = b.t; pall.material.uniforms.uGrown!.value = 0.26 + b.t * 0.022; });
+  const pall = wrapSun(s, R, [X, Y, Z], false);
   s.glow('#ff6a24', R * 3.3, 0.5, X + 150, Y, Z - 300, 0.01);
   godrays(s, [X + 380, Y + 60, Z + 1700], R * 3.7, '#ff8030', 0.42, 4, 0.5);
   // Shuttles at work along the hem: hundreds of sparks, each drawing its own strand
@@ -74,6 +45,7 @@ export function sunDim(s: FilmSet): void {
   const heads = new Float32Array(N * 3);
   const dots = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(heads, 3)), new THREE.PointsMaterial({ size: 26, map: paintDot(), color: new THREE.Color('#ffe8b8').multiplyScalar(2), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   dots.frustumCulled = false;
+  s.own(lines.geometry, dots.geometry);
   s.scene.add(dots);
   const crew = Array.from({ length: N }, () => ({ lat: (d() - 0.5) * 2.1, lon: -0.2 + d() * 0.8, v: 0.02 + d() * 0.035, up: 1.075 + d() * 0.05, len: 0.05 + d() * 0.13 }));
   const v = new THREE.Vector3();
@@ -81,7 +53,7 @@ export function sunDim(s: FilmSet): void {
   s.tick((b) => { crew.forEach((q, i) => { const lon = -0.2 + ((q.lon + 0.2 + b.t * q.v) % 0.95); put(q.lat, lon, q.up, heads, i * 3); put(q.lat, lon, q.up, pos, i * 6); put(q.lat + 0.004, lon - q.len, q.up - 0.012, pos, i * 6 + 3); }); dots.geometry.getAttribute('position').needsUpdate = lines.geometry.getAttribute('position').needsUpdate = true; });
   // Three of them close by, hauling strands as thick as towers
   for (const [i, [x, y, z, k]] of ([[-150, -30, -60, 2.5], [-560, 170, -620, 2.1], [150, -190, -420, 1.7]] as const).entries()) {
-    const g = s.make('shuttle', shuttle, x, y, z, 0.14, k);
+    const g = s.make('shuttle', loomShuttle, x, y, z, 0.14, k);
     const cord = s.make('cord', (q) => { q.limb([0, 0, 0], [-2600, -170, 130], 1.3, 5, '#6a2c2c', { gloss: 0.6 }); }, x, y, z);
     s.tick((b) => { for (const o of [g, cord]) o.position.set(x + b.t * (15 - i * 3), y + sin(b.t * 0.5 + i) * 2 + b.t * 1.4, z); cord.position.x -= 22 * k; });
   }
@@ -93,32 +65,6 @@ const paintDot = () => paint('dot', 64, 64, (c) => { const g = c.createRadialGra
 
 // ---------------------------------------------------------------- the frozen world
 
-/** What is left of the sun from the ground: a sickle of light in a net. */
-function sickle(c: Ctx, x: number, y: number, r: number, open: number): void {
-  c.save();
-  const halo = c.createRadialGradient(x, y, r * 0.5, x, y, r * 7);
-  halo.addColorStop(0, 'rgba(255,176,96,.62)'); halo.addColorStop(0.25, 'rgba(255,130,80,.24)'); halo.addColorStop(1, 'rgba(255,110,90,0)');
-  c.fillStyle = halo;
-  c.fillRect(x - r * 7, y - r * 7, r * 14, r * 14);
-  c.beginPath(); c.arc(x, y, r, 0, PI * 2); c.clip();
-  c.fillStyle = '#ffe2a8'; c.fillRect(x - r, y - r, r * 2, r * 2);
-  c.fillStyle = '#5a2430'; c.beginPath(); c.arc(x - r * open, y - r * open * 0.35, r, 0, PI * 2); c.fill();
-  c.strokeStyle = 'rgba(255,170,100,.45)'; c.lineWidth = max(1, r * 0.02);
-  for (let i = -14; i < 15; i++) { c.beginPath(); c.moveTo(x - r, y + i * r * 0.075 - r * 0.2); c.lineTo(x + r, y + i * r * 0.075 + r * 0.2); c.moveTo(x + i * r * 0.075 - r * 0.2, y + r); c.lineTo(x + i * r * 0.075 + r * 0.2, y - r); c.stroke(); }
-  c.restore();
-}
-/** Far ranges of ice, one behind another, each a step paler. */
-function ranges(c: Ctx, w: number, y: number, rise: number, tones: string[], seed: number): void {
-  tones.forEach((t, j) => {
-    const d = dice(seed + j * 13);
-    const base = y + j * rise * 0.26;
-    c.fillStyle = t;
-    c.beginPath(); c.moveTo(0, base + rise * 2);
-    let up = d() * rise;
-    for (let x = 0; x <= w + 30; x += 12 + d() * 34) { up = max(0, min(rise, up + (d() - 0.5) * rise * 0.55)); c.lineTo(x, base - up * (1 - j * 0.2)); }
-    c.lineTo(w, base + rise * 2); c.fill();
-  });
-}
 /** Dead towers: floors of dark glass, snow on every ledge, ice climbing the walls. */
 const tower = (seed: number, lit = 0) => (k: Kit): void => {
   const d = dice(seed);
@@ -133,44 +79,43 @@ const tower = (seed: number, lit = 0) => (k: Kit): void => {
     for (let c = 0; c < lit * 9; c++) k.box(6 + d() * 9, 4.6, 1, '#ffcf7a', { at: [(d() - 0.5) * w * 0.86, y + 15 * (1 + floor(d() * (h / 15 - 2))), q / 2 + 1], glow: 1.4, r: 0 });
     k.box(w + 7, 6, q + 7, '#eaf3ff', { at: [0, y + h + 2, 0], r: 2.6, bare: true });
     // Ice in tongues from the ledge
-    for (let c = 0; c < 6; c++) k.tube(0, 3 + d() * 4, 18 + d() * 52, '#c4dcf6', { at: [(c - 2.5) * w * 0.17, y + h - 16 - d() * 16, q / 2 + 2.4], rot: [PI, 0, 0], n: 5, bare: true });
+    for (let c = 0; c < 6; c++) k.tube(0, 3 + d() * 4, 18 + d() * 52, '#c4dcf6', { at: [(c - 2.5) * w * 0.17, y + h - 16 - d() * 16, q / 2 + 2.4], n: 5, bare: true });
     y += h; w *= 0.55 + d() * 0.25; q *= 0.6 + d() * 0.25;
   }
   k.limb([0, y, 0], [2, y + 70 + d() * 60, 0], 2.4, 0.8, '#3a4766');
   // Drift banked against the foot
   for (let i = 0; i < 5; i++) { const a = d() * PI * 2; k.ball(60 + d() * 30, 26 + d() * 26, 50, '#d4e4f8', { at: [cos(a) * 58, 0, sin(a) * 50], n: 12, bare: true }); }
 };
-const icefield = () => paint('icefield', 1024, 1024, (c, w, h) => {
+export const icefield = () => paint('icefield', 1024, 1024, (c, w, h) => {
   const d = dice(5);
   c.fillStyle = '#c3d6ee'; c.fillRect(0, 0, w, h);
   for (let i = 0; i < 90; i++) { c.fillStyle = d() < 0.5 ? 'rgba(255,255,255,.17)' : 'rgba(90,130,190,.13)'; c.beginPath(); c.ellipse(d() * w, d() * h, 40 + d() * 150, 10 + d() * 26, 0, 0, PI * 2); c.fill(); }
   for (let i = 0; i < 26; i++) { let [x, y, a] = [d() * w, d() * h, d() * PI * 2]; for (const [col, t] of [['rgba(60,100,170,.5)', 5], ['rgba(255,255,255,.7)', 1.6]] as const) { const g = dice(i * 7 + 1); c.strokeStyle = col; c.lineWidth = t; c.beginPath(); let [px, py, pa] = [x, y, a]; c.moveTo(px, py); for (let j = 0; j < 9; j++) { pa += (g() - 0.5) * 1.1; px += cos(pa) * 44; py += sin(pa) * 44; c.lineTo(px, py); } c.stroke(); } a = x = y = 0; }
 }, true);
 /** Blocks of tower standing in rows with streets between them. `gap` keeps a lane clear down the middle. */
-function city(s: FilmSet, o: { x: [number, number]; z: [number, number]; n: number; seed: number; lit?: number; gap?: number; lean?: number; k?: number; y?: number }): void {
+export function city(s: FilmSet, o: { x: [number, number]; z: [number, number]; n: number; seed: number; lit?: number; gap?: number; channel?: boolean; lean?: number; k?: number; y?: number }): void {
   const d = dice(o.seed);
   const lots: { p: V3; r: V3; s: number }[][] = [[], [], [], []];
   for (let i = 0; i < o.n; i++) {
     let x = o.x[0] + d() * (o.x[1] - o.x[0]);
     const z = o.z[0] + d() * (o.z[1] - o.z[0]);
     if (abs(x) < (o.gap ?? 0)) x = (o.gap ?? 0) * (x < 0 ? -1 : 1) + x;
+    if(o.channel) {
+      // Leave a channel through the harbor along the sunrise bearing.
+      const center=-61+(410-z)*.26, half=(410-z)*.136+71;
+      if(abs(x-center)<half) x+=x<center?-half:half;
+    }
     lots[i % 4]!.push({ p: [x, (o.y ?? 0) - 6, z], r: [(d() - 0.5) * (o.lean ?? 0.05), floor(d() * 4) * (PI / 2) + (d() - 0.5) * 0.2, (d() - 0.5) * (o.lean ?? 0.05)], s: (0.7 + d() * 0.75) * (o.k ?? 1) });
   }
-  lots.forEach((at, i) => at.length && many(s, `tower${i}`, tower(i * 3 + 2, o.lit ?? 0), at));
+  lots.forEach((at, i) => at.length && many(s, `tower${i}:${o.lit ?? 0}`, tower(i * 3 + 2, o.lit ?? 0), at));
 }
 /** Snow in three depths: a haze of specks far off, flakes near the glass. */
 const snow = (s: FilmSet, k = 1, y = 160): void => { s.drift(420 * k, [2600, 1100, 1500], 7, '#dfeaff', [38, -62, 10], y).drift(150 * k, [900, 520, 420], 6, '#ffffff', [70, -88, 20], y * 0.7); };
 
 /** A harbor city, a year after the sea stopped. The last convoy goes down into the hill. */
 export function earthIce(s: FilmSet): void {
-  s.light('#ffb98a', 1.75, '#5f84c8', '#1c2a5c', 0.95, [0.8, 0.34, -0.3], { rim: '#ffb488', shade: '#0c1c58', warm: '#ffd0a0', reach: 1500 });
-  s.backdrop((c, w, h) => {
-    wash(c, w, h, ['#0c1434', '#26386e', '#7a5a86', '#d98a72', '#8a6a92']);
-    stars(c, w, h * 0.4, 160, 8);
-    clouds(c, w, h, ['#e89a7a', '#4a4a86', '#a86a7e'], 56, 6, 0.24, 0.14, 0.05, 0.6);
-    sickle(c, w * 0.69, h * 0.3, h * 0.074, 0.4);
-    ranges(c, w, h * 0.6, h * 0.12, ['#8f7a9e', '#6a6c9e', '#4f5f98'], 4);
-  });
+  s.light('#ffe4c2', 1.95, '#7595ce', '#353365', 1.31, [0.66, 0.34, -0.78], { rim: '#ffb488', shade: '#0c1c58', warm: '#ffd0a0', reach: 1500 });
+  iceCoast(s, 'blackout');
   s.scene.fog = new THREE.Fog('#7b78a8', 900, 5200);
   sheet(s, icefield(), 9000, 9000, [0, 0, -2500], [-PI / 2, 0, 0], { lit: true, repeat: [9, 9] });
   city(s, { x: [-2300, 2300], z: [-3300, -1150], n: 74, seed: 12, gap: 160, lean: 0.07, k: 1.25 });
@@ -182,33 +127,94 @@ export function earthIce(s: FilmSet): void {
     k.box(70, 96, 88, '#c8d2e0', { at: [-262, 130, 0], r: 3 }).box(58, 26, 96, '#1c2748', { at: [-254, 158, 0], r: 2 }).box(80, 8, 104, '#eef5ff', { at: [-262, 180, 0], r: 3 }).tube(14, 16, 52, '#b0483e', { at: [-292, 206, 0], n: 14 });
     for (let i = 0; i < 24; i++) k.box(56, 24, 27, ['#a8583e', '#3f6a86', '#b08a3e', '#5a6a80'][(i * 7) % 4]!, { at: [-180 + (i % 6) * 62, 98 + floor(i / 12) * 25, (floor(i / 6) % 2 ? 1 : -1) * 18], r: 1 });
     for (let i = 0; i < 3; i++) k.limb([-150 + i * 150, 84, 0], [-150 + i * 150, 230, 0], 4, 3, '#d8a03a').limb([-150 + i * 150, 226, 0], [-80 + i * 150, 176, 0], 2.4, 1.6, '#d8a03a');
-    for (let i = 0; i < 20; i++) k.tube(0, 6 + (i % 3) * 3, 40 + (i % 4) * 22, '#c4dcf6', { at: [-300 + i * 31, 60 - (i % 4) * 9, 56], rot: [PI, 0, 0], n: 5, bare: true });
-  }, 430, -14, -640, 0.34);
+    k.tube(17, 16, 12, '#2b3349', { at: [-292, 228, 0], n: 14 });
+    k.limb([-251, 183, 0], [-251, 242, 0], 2.2, 1, '#7c8496');
+    k.box(35, 3, 4, '#a0adc5', { at: [-251, 232, 0], r: 0 });
+    for (let i = 0; i < 5; i++) k.box(2, 26, 3, '#93a4c7', { at: [-282 + i * 13, 157, 49], r: 0 });
+    for (let i = 0; i < 3; i++) {
+      const x = -150 + i * 150;
+      k.limb([x + 62, 183, 0], [x + 62, 136, 0], .95, .88, '#393448', { n: 6 });
+      k.limb([x, 226, 0], [x - 55, 128, 0], .95, .88, '#393448', { n: 6 });
+    }
+    const frost = dice(308);
+    for (let i=0;i<67;i++) {
+      const x=-299+i*8.15, len=7+frost()**2*69;
+      k.tube(0,2+frost()*4,len,'#c4dcf6',{at:[x,73-len/2,55.5],n:5,bare:true});
+      if(i%2===0) k.box(2,16,2,'#c2d9de',{at:[x,93,53],r:0});
+    }
+    k.box(550,3,3,'#c2d9de',{at:[-27,101,53],r:0});
+    for (const x of [-271,-253,-235]) k.box(13,11,3,'#283455',{at:[x,126,43],r:0});
+    // The frozen stern is the wall beside the evacuation lane. Window
+    // mullions, gangways and iced-over fenders carry it through the close shot.
+    const rail = '#687da1', rust = '#86514a', steel='#37496a';
+    for (const y of [103,140,175]) {
+      k.box(96,4,104,rail,{at:[-262,y,0],r:.64});
+      k.box(97,1.86,105,'#d0e0ef',{at:[-262,y+2,0],r:.72});
+      for(let i=0;i<10;i++){
+        const x=-306+i*9.67;
+        k.limb([x,y+1,51],[x,y+11,51],.61,.56,steel,{n:5,bare:true});
+        const icicle=1.73+frost()**2*11.1;
+        k.limb([x,y,52],[x+.5,y-icicle,53],1.68,.01,'#b5d5ee',{n:5,bare:true});
+      }
+      for(const h of [7,11]) k.limb([-307,y+h,51],[-217,y+h,51],.47,.53,rail,{bare:true,n:6});
+    }
+    for(const x of [-289,-278,-266,-254,-242,-230]){
+      k.box(9,9,3,steel,{at:[x,125,44],r:1});
+      k.box(7,7,2,'#192334',{at:[x,125,46],r:.83});
+      k.box(6,1.38,2,'#849db2',{at:[x,127,47],r:0,bare:true});
+    }
+    for(const x of [-296,-293]){
+      k.limb([x,83,47],[x,174,47],.86,.89,rail,{n:6});
+    }
+    for(let i=0;i<15;i++) k.limb([-296,89+i*5.4,47],[-293,89+i*5.4,47],.71,.73,steel,{n:4});
+    for(let j=0;j<12;j++){
+      const x=-278+j*44, h=23+frost()*31;
+      k.box(42,18,2,rust,{at:[x,52,53],r:.52,bare:true});
+      k.box(43,1.56,2,steel,{at:[x,41,54],r:0,bare:true});
+      for (const dx of [-13,13]) k.limb([x+dx,82,54],[x,h,59],1.33,.98,steel,{n:5});
+      k.torus(9,2.62,'#26344b',{at:[x,h,58],n:12});
+      k.torus(9,2.71,'#a5bfdc',{at:[x,h+.53,58],n:10,arc:PI,bare:true});
+    }
+    for (let i=0;i<6;i++){
+      const x=-180+i*62;
+      for(const dx of [-22,-14,-6,2,10,18])k.box(3,44,2,'#33425d',{at:[x+dx,110,32],r:0});
+      k.box(54,3,28,'#dbe9fc',{at:[x,135,18],r:0});
+      k.box(15,7,2,'#d2c7a7',{at:[x+12,128,34],r:0});
+    }
+    for(const x of [-150,0,150]){
+      k.box(18,20,14,'#af6b39',{at:[x,202,0],r:1});
+      k.limb([x,202,0],[x+70,176,0],2.4,2,'#8a733d');
+      k.limb([x+28,192,0],[x+21,210,0],1,1,'#d9a34f');
+      k.limb([x+67,177,0],[x+67,133,0],1.1,.91,'#334260');
+    }
+    k.limb([150,222,0],[323,101,0],1.4,1.2,'#334260');
+    k.limb([-251,229,0],[-150,220,0],1.4,1.2,'#334260');
+  }, 430, -14, -640, -.15);
   ship.rotation.z = 0.075; ship.rotation.x = 0.15;
-  s.make('floes', (k) => { const d = dice(8); for (let i = 0; i < 46; i++) { const a = d() * PI * 2; const r = 0.86 + d() * 0.4; k.slab([[-34, 0], [-20, 30 + d() * 26], [14, 38 + d() * 20], [40, 0]], 34, d() < 0.4 ? '#8fb4e0' : '#dcebfb', { at: [430 + cos(a) * 400 * r, -8, -640 + sin(a) * 170 * r], rot: [(d() - 0.5) * 0.9, d() * 6, (d() - 0.5) * 0.8], bevel: 4 }); } });
-  // The convoy, lamps lit, nose to tail toward the one warm door in the picture
-  const crawler = (k: Kit) => { k.box(62, 20, 26, '#c87f3a', { at: [0, 24, 0], r: 3 }).box(20, 13, 24, '#2a3458', { at: [22, 38, 0], r: 3, gloss: 0.8 }).box(36, 17, 25, '#8a94a8', { at: [-10, 40, 0], r: 2 }).box(38, 3, 27, '#f0f6ff', { at: [-10, 50, 0], r: 1.4, bare: true }); for (const z of [-1, 1]) k.box(64, 14, 7, '#1c2036', { at: [0, 8, z * 13], r: 6 }).ball(3, 3, 3, '#fff0c0', { at: [33, 24, z * 8], glow: 2.6, n: 8 }); };
-  const road = (u: number): V3 => [-330 + u * 640 - sin(u * 3) * 60, 0, 130 - u * 860 + sin(u * 4) * 60];
-  for (let i = 0; i < 9; i++) {
-    const g = s.make('crawler', crawler, 0, 0, 0, 0, 0.92);
-    const beam = sheet(s, paint('headlamp', 128, 64, (c, w, h) => { const q = c.createLinearGradient(0, 0, w, 0); q.addColorStop(0, 'rgba(255,255,255,.8)'); q.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = q; c.beginPath(); c.moveTo(0, h * 0.4); c.lineTo(w, 0); c.lineTo(w, h); c.lineTo(0, h * 0.6); c.fill(); }), 190, 90, [0, 2, 0], [-PI / 2, 0, 0], { tint: '#ffd898', k: 0.8, add: true, fog: false });
-    const at = i / 9.6;
-    s.tick((b) => { const u = (at + b.t * 0.006) % 1; const [p, q] = [road(u), road(u + 0.01)]; const a = Math.atan2(-(q[2] - p[2]), q[0] - p[0]); g.position.set(...(p as [number, number, number])); g.rotation.y = a; beam.position.set(p[0] + cos(a) * 118, 1.4, p[2] - sin(a) * 118); beam.rotation.z = a; });
-  }
-  // Tracks behind them
-  s.make('ruts', (k) => { for (let i = -6; i < 30; i++) { const [a, c] = [road(i / 30), road((i + 1) / 30)]; for (const z of [-11, 11]) { const [mx, mz] = [c[0] - a[0], c[2] - a[2]]; k.box(Math.hypot(mx, mz) + 3, 0.6, 6, '#7f93c4', { at: [(a[0] + c[0]) / 2, 0.3, (a[2] + c[2]) / 2 + z], rot: [0, Math.atan2(-mz, mx), 0], r: 0, bare: true }); }; } });
-  for (const [c, o] of [['#8a3a3a', 0], ['#3a4a6a', 1], ['#a87a3a', 2]] as const) { const d = dice(3 + o); many(s, `walker${o}`, bystander(c, o === 1), Array.from({ length: 5 }, (_, i) => ({ p: [-300 + i * 70 + o * 24 + d() * 16, 0, 190 + d() * 46] as V3, r: [0, 0.9 + d() * 0.4, 0] as V3, s: 0.3 + d() * 0.05 }))); }
-  haze(s, '#e8b0a8', 0.3, [[-300, 110, -900, 2200, 340], [700, 90, -1300, 2400, 420], [0, 180, -2300, 4200, 620]]);
-  haze(s, '#a8c0f0', 0.2, [[-200, 30, -60, 1300, 150]]);
-  godrays(s, [1270, 1000, -4200], 5200, '#ff9a6a', 0.24, 2, 0.05);
-  snow(s);
-  s.cam([-560, 120, 640], [-480, 150, 610], [120, 138, -700], [140, 160, -700], 40);
+  s.make('floes', (k) => {
+    const d = dice(8);
+    const facet = new THREE.DodecahedronGeometry(1);
+    // The bow ploughed a ridge through the pack. Frost gathers in windrows
+    // on the leeward side of the hull while the higher plates stand on edge.
+    for (let i = 0; i < 124; i++) {
+      const a = d() * PI * 2, kx = 368 + d() * 64, kz = 91 + d() * 91;
+      const x = 430 + cos(a)*kx;
+      const z = -640 + sin(a)*kz + cos(a)*61;
+      const size = 15 + d()**2 * 53;
+      const broken = i%3 === 0;
+      k.add(facet,broken?'#8fb9e0':i%2?'#d1e4f7':'#a9c4e3',{
+        at:[x,-3,z],s:[size,broken?size*.56:size*.35,size*.72],
+        rot:[(d()-.5)*1.47,d()*PI,broken?1.1+d()*.5:.22+d()*.09],bare:true,gloss:.31,
+      });
+    }
+  });
+  evacuation(s);
 }
 
 /** The Regency comes down through the snow. */
 export function raid(s: FilmSet): void {
   s.light('#bcd2ff', 1.5, '#4a68b8', '#141a44', 0.85, [-0.55, 0.62, 0.5], { rim: '#9fc4ff', shade: '#060e3c', warm: '#ffc890', reach: 1500 });
-  s.backdrop((c, w, h) => { wash(c, w, h, ['#060a1e', '#142250', '#3a3a6c', '#6a4a62']); clouds(c, w, h, ['#4a5a9a', '#1c2650', '#8a5a6a'], 90, 11, 0.3, 0.22, 0, 0.75); ranges(c, w, h * 0.7, h * 0.1, ['#2c386c', '#222c5a'], 9); });
+  iceCoast(s, 'raid');
   s.scene.fog = new THREE.Fog('#2c3868', 700, 4600);
   sheet(s, icefield(), 9000, 9000, [0, -260, -2500], [-PI / 2, 0, 0], { lit: true, repeat: [9, 9], tint: '#8fa4d0' });
   city(s, { x: [-2100, 2100], z: [-2900, -560], n: 64, seed: 31, lean: 0.06, k: 0.95, y: -260 });
@@ -257,76 +263,83 @@ export function raid(s: FilmSet): void {
 
 // ---------------------------------------------------------------- the long way home
 
-/** The old cruiser with one engine left: dark, scorched, bleeding air. */
-function lame(s: FilmSet, k: number, turn: number, at: (t: number) => V3): void {
-  const g = s.craft(earthship('cruiser'), 0, 0, 0, turn, k, { limp: true, thrust: 0 });
-  // The one that still burns
-  const flame = s.make('oneflame', (q) => { q.tube(0.2, 5, 62, '#8fe0ff', { at: [-31, 0, 0], rot: [0, 0, PI / 2], glow: 1.9, n: 12 }).tube(0.2, 2.8, 38, '#ffffff', { at: [-19, 0, 0], rot: [0, 0, PI / 2], glow: 2.4, n: 10 }); });
-  g.add(flame);
-  flame.position.set(-105, 0, 21);
-  const lit = s.glow('#7fd8ff', 46, 1, 0, 0, 0);
-  g.add(lit);
-  lit.position.set(-108, 0, 21);
-  s.tick((b) => { g.position.set(...(at(b.t) as [number, number, number])); g.rotation.z = -0.05 + sin(b.t * 0.6) * 0.012; const u = 0.86 + 0.14 * sin(b.t * 43) - (sin(b.t * 2.7) > 0.93 ? 0.6 : 0); flame.scale.set(u, 1, 1); lit.scale.setScalar(46 * u); });
-  // Wounds: glowing edges, and frozen air streaming off them
-  g.add(s.make('wounds', (q) => {
+/** Keep the long tail and yellow bow marking visible after Saturn. Only
+ * Magpie's lower starboard engine is still burning. Damage rides on the
+ * hull itself, including the small movement of the ship inside its rig. */
+function survivor(s: FilmSet, size: number, turn: number, at: (t: number) => V3) {
+  const hull = magpie();
+  const ship = s.craft(hull, 0, 0, 0, turn, size, ({ t }) => ({
+    loom: .25, thrust: .64 + .14 * sin(t * 33) - (sin(t * 2.7) > .93 ? .46 : 0),
+  }));
+  ship.name = 'Magpie in orbit';
+  const breaches = [[-49, 5.1, 16.53, 1], [7, 6, 17.27, .73], [51, 4.1, 13.23, .44]] as const;
+  hull.root.add(s.make('magpie:breaches', (q) => {
     const d = dice(9);
-    // Plates torn open: a ragged black hole with hot edges, soot dragged aft of it
-    for (const [x, y, z, k] of [[-34, 3, 26.4, 1], [24, 4, 26, 0.8], [66, 2, 12, 0.9], [2, 19, 12, 0.7]] as const) {
-      const hole = Array.from({ length: 15 }, (_, i) => { const a = (i / 15) * PI * 2; const r = (3.6 + d() * 3.2) * k; return [cos(a) * r * 1.5, sin(a) * r * 0.62] as [number, number]; });
-      q.slab(hole.map(([a, b]) => [a * 1.14, b * 1.16] as [number, number]), 1, '#c84a20', { at: [x, y, z], glow: 0.6, bevel: 0.1 }).slab(hole, 1.6, '#0c080e', { at: [x, y, z], bevel: 0.1, bare: true });
-      q.slab([[0, 3.4 * k], [0, -3.4 * k], [-42 * k, -1], [-46 * k, 2]], 0.7, '#2a2a34', { at: [x - 6, y, z - 0.2], bevel: 0.05, bare: true });
+    for (const [x, y, z, r] of breaches) {
+      const hole = Array.from({ length: 15 }, (_, i) => {
+        const a = i * PI * 2 / 15, radius = (2.1 + d() * 1.88) * r;
+        return [cos(a) * radius * 1.6, sin(a) * radius * .74] as [number, number];
+      });
+      q.slab(hole.map(([a, b]) => [a*1.17, b*1.16]), .9, '#c84a20', { at: [x, y, z], glow: .58, bevel: .1 });
+      q.slab(hole, 1.32, '#130d16', { at: [x, y, z], bevel: .1, bare: true });
+      q.slab([[0, 1.84*r], [0, -1.91*r], [-14*r, -.7], [-24*r, 1.33]], .43, '#2a232f', {
+        at: [x - 3*r, y, z - .28], rot: [0, x < -30 ? -.08 : .07, 0], bevel: .05, bare: true,
+      });
     }
   }));
-  const trail = Array.from({ length: 12 }, () => s.glow('#a8c0e8', 20, 0.16, 0, 0, 0));
-  s.tick((b) => trail.forEach((q, i) => { const u = ((b.t * 0.22 + i / 12) % 1); const p = at(b.t); const w = [-40, 18, 58][i % 3]!; const [c, z] = [cos(turn), -sin(turn)]; q.position.set(p[0] + c * (w - u * 260) * k, p[1] + (12 + u * 34) * k, p[2] + z * (w - u * 260) * k + 14 * k); q.scale.setScalar((10 + u * 80) * k); q.material.opacity = (1 - u) * min(1, u * 8); }));
-  const d = dice(6);
-  for (let i = 0; i < 7; i++) { const w = s.add(wreck(i + 2), 0, 0, 0, i, 0.05 * k); const o: V3 = [-120 - d() * 260, (d() - 0.5) * 90, (d() - 0.5) * 120]; s.tick((b) => { const p = at(b.t); w.position.set(p[0] + o[0] * k * 0.6 - b.t * 9, p[1] + o[1] * k * 0.6, p[2] + o[2] * k * 0.6); w.rotation.set(b.t * 0.4 + i, b.t * 0.3, 0); }); }
+  const plume = Array.from({ length: 9 }, () => s.glow('#bcc9da', 8, .18, 0, 0, 0));
+  hull.root.add(...plume);
+  s.tick(({t}) => {
+    ship.position.set(...at(t));
+    ship.rotation.z = -.05 + sin(t * .6) * .012;
+    plume.forEach((q, i) => {
+      const u = (t * .46 + i / plume.length) % 1;
+      q.position.set(-49 - u * u * 92, 5 + u * 17, 17 + u * 17);
+      q.scale.setScalar(3 + u * 29);
+      q.material.opacity = .21 * (1 - u) * min(1, u * 9);
+    });
+  });
 }
+
 export function marsOrbit(s: FilmSet): void {
   s.light('#ffe6c8', 2.5, '#c87a5a', '#3a1626', 0.72, [0.72, 0.6, 0.42], { rim: '#ffb890', shade: '#2a0a2c', warm: '#ffd8b0', reach: 900 });
-  s.backdrop((c, w, h) => {
-    wash(c, w, h, ['#04040d', '#0c0a1c', '#160c18']); stars(c, w, h, 620, 12);
-    clouds(c, w, h, ['#3a1c30', '#1a1a40'], 30, 7, 0.16, 0.3, 0, 0.5);
-    world(c, w * 0.42, h * 1.94, h * 1.62, { ...WORLDS.mars, light: -0.72, full: 0.62, detail: 3.2, seed: 8 });
-    // A rift the length of a continent, with its walls catching the sun
-    const d = dice(21);
-    c.save(); c.beginPath(); c.arc(w * 0.42, h * 1.94, h * 1.62, 0, PI * 2); c.clip();
-    const run = (off: number, wide: number) => { const e = dice(33); const up: [number, number][] = []; const lo: [number, number][] = []; for (let i = 0; i <= 60; i++) { const u = i / 60; const x = w * (0.1 + u * 0.72) + off * 1.5; const y = h * (0.69 - 0.13 * sin(u * PI * 0.92) + 0.03 * sin(u * 9)) + off; const q = wide * sin(u * PI) ** 0.6 * (0.55 + e() * 0.75); up.push([x, y - q * 0.5]); lo.push([x, y + q * 0.5]); } c.beginPath(); up.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); lo.reverse().forEach(([x, y]) => c.lineTo(x, y)); c.closePath(); };
-    // Main trench, then two shorter ones beside it, each a dark floor under a lit far wall
-    for (const [off, wide, a] of [[0, 0.058, 1]] as const) {
-      c.globalAlpha = a;
-      run(off * h, h * wide * 1.5); c.fillStyle = 'rgba(120,48,34,.55)'; c.fill();
-      run(off * h, h * wide); c.fillStyle = '#6e2a26'; c.fill();
-      run(off * h - h * wide * 0.16, h * wide * 0.62); c.fillStyle = '#3c1420'; c.fill();
-      run(off * h + h * wide * 0.36, h * wide * 0.16); c.fillStyle = '#dc8e60'; c.fill();
-    }
-    c.globalAlpha = 1;
-    // Side valleys cut back into the plateau, wedge shaped
-    for (let i = 0; i < 22; i++) { const u = 0.12 + d() * 0.76; const x = w * (0.1 + u * 0.72); const y = h * (0.69 - 0.13 * sin(u * PI * 0.92) + 0.03 * sin(u * 9)); const dir = d() < 0.5 ? -1 : 1; const [q, l, k] = [7 + d() * 12, h * (0.02 + d() * 0.022), (d() - 0.5) * 54]; c.fillStyle = d() < 0.5 ? '#6e2a26' : '#54201f'; c.beginPath(); c.moveTo(x - q, y); c.lineTo(x + k * 0.5 - 2, y + dir * l * 0.6); c.lineTo(x + k, y + dir * l); c.lineTo(x + k * 0.5 + 3, y + dir * l * 0.55); c.lineTo(x + q, y); c.fill(); }
-    c.restore();
-    // Air: a thin bright line along the limb
-    c.save(); c.strokeStyle = 'rgba(255,190,150,.8)'; c.lineWidth = 3; c.shadowColor = '#ff9a6a'; c.shadowBlur = 40; c.beginPath(); c.arc(w * 0.42, h * 1.94, h * 1.622, -PI * 0.94, -PI * 0.06); c.stroke(); c.stroke(); c.restore();
-  });
+  world(cosmos(s), 'mars', { x: .86, y: 2.26, r: 1.86, tilt: -.14, light: -1.61, full: -.27 });
   s.aboard('magpieAfter', ['reyes', 'mira', 'maro', 'kaito']);
-  lame(s, 1.75, 0.3, (t) => [-120 + t * 13, 34 - t * 2.6, 0]);
+  survivor(s, 1.75, 0.3, (t) => [-120 + t * 13, 34 - t * 2.6, 0]);
   s.add(rock(4, 60), 560, 250, -900);
   const sun = s.flare('#ffd0a0', 150, 1050, 400, -1300);
   s.tick((b) => sun(0.95 + sin(b.t * 2) * 0.03));
   s.drift(90, [1700, 800, 800], 4, '#ffd8c0', [-30, 6, 0]);
   s.cam([-250, 96, 640], [-150, 70, 600], [10, 6, 0], [30, -2, 0], 36);
 }
+
+/** Maro finishes her order over the departure. Blue One banks away from
+ * the starboard hangar and pitches down, following the tangent of the dive. */
+export function marsDrop(s: FilmSet): void {
+  s.light('#ffe6c8', 2.7, '#de8868', '#331631', .91, [.81,.58,.26],
+    { rim:'#ffb480', shade:'#270a30', warm:'#ffdeb6', reach:760 });
+  world(cosmos(s), 'mars', { x:.76, y:1.66, r:1.46, tilt:-.14, light:-1.61, full:-.27 });
+  survivor(s, 1.75, .23, t => [-123 + 18*t, 46 - t*2, -182]);
+  const launch = s.craft(shuttle(), 0, 0, 0, 0, 1.09, ({k}) => ({ thrust:.42 + 1.19 * min(1, k*3) }));
+  launch.name = 'Blue One departing';
+  s.tick(({k}) => {
+    const run = 42*k + 395*k*k;
+    const dx = 130 + 88*k, dz = 42 + 790*k;
+    const pitch = Math.atan2(-34 - .307*dz, hypot(dx, dz));
+    launch.position.set(-58 + 130*k + 44*k*k, -10 - 34*k - .307*run, 160 - run);
+    launch.rotation.set(-.46 + .57*k, Math.atan2(dz, dx), pitch, 'YZX');
+  });
+  s.drift(75, [1410,700,960], 2, '#ffe8cd', [-87, 31, 103]);
+  s.cam([0, 8, 300], [36,-22,235], [0,-20,-60], [50,-90,-160], 41);
+}
+
 export function homeward(s: FilmSet): void {
   s.light('#ffd8b0', 2.2, '#5f8ad8', '#141a44', 0.8, [0.75, 0.42, -0.2], { rim: '#a8d0ff', shade: '#06103c', warm: '#ffd8b0', reach: 900 });
-  s.backdrop((c, w, h) => {
-    wash(c, w, h, ['#03040d', '#0a1230', '#050818']); stars(c, w, h, 640, 29);
-    clouds(c, w, h, ['#1c2a66', '#3a2a5a'], 30, 9, 0.16, 0.3);
-    sickle(c, w * 0.14, h * 0.2, h * 0.05, 0.42);
-    world(c, w * 0.73, h * 0.78, h * 0.72, { ...WORLDS.earth, light: -2.5, full: 0.7, detail: 2.2 });
-    c.save(); c.strokeStyle = 'rgba(190,226,255,.85)'; c.lineWidth = 3; c.shadowColor = '#8fc8ff'; c.shadowBlur = 44; c.beginPath(); c.arc(w * 0.73, h * 0.78, h * 0.722, PI * 0.95, PI * 1.72); c.stroke(); c.stroke(); c.restore();
-  });
+  const sky = cosmos(s, 'blue');
+  home(sky, { x: .73, y: .78, r: .72 });
+  world(sky, 'moon', { x: .136, y: .21, r: .047, light: -.53 });
   s.aboard('magpieAfter', ['reyes', 'mira', 'maro', 'kaito']);
-  lame(s, 1.35, 0.42, (t) => [-210 + t * 17, -20 + t * 2.4, 60 - t * 9]);
+  survivor(s, 1.35, 0.42, (t) => [-210 + t * 17, -20 + t * 2.4, 60 - t * 9]);
   // What used to be the shipyards: a broken ring, two lamps still blinking
   s.make('yardring', (k) => { const d = dice(4); for (let i = 0; i < 30; i++) { const a = -0.5 + (i / 30) * 3.7; const at: V3 = [cos(a) * 330, sin(a) * 330, 0]; if (d() < 0.14) continue; k.box(66, 26, 44, i % 3 ? '#5a688c' : '#75839f', { at, rot: [0, 0, a + PI / 2], r: 3 }).box(40, 8, 60, '#2c3760', { at, rot: [0, 0, a + PI / 2], r: 1 }); if (i % 4 === 0) k.box(12, 90, 14, '#46547c', { at: [cos(a) * 376, sin(a) * 376, 0], rot: [0, 0, a - PI / 2], r: 2 }); } for (const a of [-0.5, 3.2]) k.limb([cos(a) * 330, sin(a) * 330, 0], [cos(a + 0.12) * 350, sin(a + 0.12) * 340, 20], 5, 1, '#38446c'); }, 560, 90, -900, -0.7, 1.05).rotation.x = 0.5;
   for (const [i, p] of ([[400, 330, -860], [800, -80, -1000]] as V3[]).entries()) { const g = s.glow('#ff5a4a', 46, 1.6, ...(p as [number, number, number])); s.tick((b) => void (g.visible = (b.t + i * 0.6) % 1.5 < 0.5)); }
@@ -338,69 +351,7 @@ export function homeward(s: FilmSet): void {
 // ---------------------------------------------------------------- under the ice
 
 /** The other half of a letter from another star, in the best room Earth still has. */
-export function capsule(s: FilmSet): void {
-  s.light('#d8ecff', 1.7, '#5f86d8', '#141a40', 0.85, [0.4, 0.95, 0.75], { rim: '#a8f0ff', shade: '#060f3a', warm: '#dff4ff', reach: 300 });
-  s.scene.background = new THREE.Color('#070b1c');
-  deck(s, decking('#3c4868', 12, false), -500, -420, 500, 420, 0, 110);
-  sheet(s, bulkhead('#3a4874', 41, { rows: 3, lamp: '#8fe0ff' }), 1100, 380, [0, 190, -330], [0, 0, 0], { lit: true, repeat: [2, 1] });
-  dusk(s, 1100, 110, [0, 55, -329], [0, 0, 0], 0.6);
-  s.make('labribs', (k) => { for (const x of [-420, -210, 210, 420]) k.slab([[0, 0], [0, 380], [70, 380], [34, 300], [22, 0]], 26, '#2c3860', { at: [x, 0, -318], rot: [0, -PI / 2, 0], bevel: 2 }).box(3, 210, 4, '#8fe0ff', { at: [x + 15, 150, -290], glow: 0.9, r: 0 }); });
-  // The cradle, and what lies in it: half a seed of some pale stuff, broken clean across
-  s.make('cradle', (k) => {
-    k.lathe([[96, 0], [92, 8], [60, 13], [48, 22], [44, 44], [60, 54], [62, 58], [0, 58]], '#2f3c68', { gloss: 0.5, n: 10 }).torus(61, 1.1, '#8fe6ff', { at: [0, 57, 0], rot: [PI / 2, 0, 0], glow: 1.4, n: 40 });
-    for (let i = 0; i < 6; i++) { const a = (i / 6) * PI * 2 + 0.3; k.lock([[cos(a) * 52, 56, sin(a) * 34], [cos(a) * 50, 74, sin(a) * 32], [cos(a) * 34, 84, sin(a) * 20]], 3, '#8a96b4', { gloss: 0.8, tip: 0.6 }); }
-  });
-  const pod = s.make('halfpod', (k) => {
-    k.add(new THREE.SphereGeometry(1, 40, 24, 0, PI).scale(1, 1, 1).rotateY(-PI / 2).scale(62, 19, 20), '#e6dcc6', { gloss: 1 });
-    // Inside the break: cells like a cut fruit, still lit
-    k.add(new THREE.CircleGeometry(1, 36).rotateY(PI / 2).scale(1, 18.4, 19.4), '#4a3a5c', { at: [0.4, 0, 0] });
-    for (let i = 0; i < 26; i++) { const [a, r] = [i * 2.4, Math.sqrt(i / 26) * 16]; k.ball(1.1, 2 + (i % 3) * 0.5, 2 + (i % 3) * 0.5, i % 4 ? '#4ac8e8' : '#ffc870', { at: [1.4, sin(a) * r, cos(a) * r], glow: i % 4 ? 0.7 : 1.1, n: 8 }); }
-    for (let i = 0; i < 9; i++) { const a = (i / 9) * PI * 2; k.lock([[0.6, sin(a) * 18.6, cos(a) * 19.6], [5 + (i % 3) * 3, sin(a) * 18, cos(a) * 19]], 2.4, '#d8ccb4', { tip: 0.1 }); }
-    for (let i = 0; i < 5; i++) { const a = -0.9 + i * 0.5; k.lock([[-3, sin(a) * 19.3, cos(a) * 20.3], [-34, sin(a) * 16.4, cos(a) * 17.2], [-59, sin(a) * 4.6, cos(a) * 4.6]], 1.1, '#e8a84a', { glow: 0.9, tip: 0.5 }); }
-  }, 18, 88, 0, -0.62);
-  pod.rotation.z = 0.05;
-  s.tick((b) => void (pod.position.y = 88 + sin(b.t * 1.2) * 0.8));
-  s.glow('#8fe8ff', 120, 0.24, 34, 90, 14, 0.1);
-  lamp(s, '#8fe8ff', 1.3, 260, 90, 120, 90);
-  // Half a drawing, thrown up in the air over it: the half they have, and the outline of the half they do not
-  const plan = sheet(s, paint('halfplan', 1024, 1024, (c, w) => {
-    const m = w / 2;
-    c.translate(m, m);
-    const half = (from: number, to: number, col: string, dash: number[]) => {
-      c.strokeStyle = col; c.setLineDash(dash);
-      for (const [r, t] of [[470, 5], [452, 2], [390, 3], [300, 6], [286, 2], [210, 3], [120, 5], [60, 3]] as const) { c.lineWidth = t; c.beginPath(); c.arc(0, 0, r, from, to); c.stroke(); }
-      for (let i = 0; i <= 18; i++) { const a = from + ((to - from) * i) / 18; c.lineWidth = i % 3 ? 1.4 : 4; c.beginPath(); c.moveTo(cos(a) * (i % 3 ? 300 : 120), sin(a) * (i % 3 ? 300 : 120)); c.lineTo(cos(a) * 452, sin(a) * 452); c.stroke(); }
-    };
-    half(PI * 0.5, PI * 1.5, '#ffffff', []);
-    half(-PI * 0.5, PI * 0.5, 'rgba(255,255,255,.2)', [5, 22]);
-    c.setLineDash([]); c.fillStyle = '#fff';
-    const d = dice(3);
-    for (let i = 0; i < 15; i++) { const a = PI * 0.55 + (i / 15) * PI * 0.9; c.save(); c.translate(cos(a) * 420, sin(a) * 420); c.rotate(a + PI / 2); for (let j = 0; j < 4; j++) c.fillRect(-20 + j * 10, -8, 3 + d() * 5, 4 + d() * 14); c.restore(); }
-    c.fillRect(-2, -500, 4, 1000);
-  }), 214, 214, [10, 208, -96], [0, 0, 0], { tint: '#8fe8ff', k: 1.15, add: true, double: true, fog: false });
-  s.tick((b) => void (plan.rotation.y = sin(b.t * 0.3) * 0.14));
-  shaft(s, [10, 62, -40], [10, 300, -110], 26, 124, '#6fd0ff', 0.2);
-  shaft(s, [0, 372, 10], [6, 60, 4], 26, 96, '#dff2ff', 0.32);
-  const coat = (i: number): FigureLook => ({ look: { skin: ['#c89a7a', '#7c4a34', '#eec3a4'][i % 3]!, hair: ['#2a2430', '#1f1a22', '#8a4a2e'][i % 3]!, style: (['crop', 'curls', 'bun'] as const)[i % 3]!, coat: '#dfe4ee', trim: '#5a86c8', eyes: '#3a2a2a', age: 0.4 }, outfit: 'coat', arm: 'none', soft: i % 3 > 0 }) as FigureLook;
-  // The surgeon who has listened to it for two years, and the people who cannot open it
-  s.actor('reyes', -112, 30, -0.1, 'idle', { outfit: 'coat' });
-  s.extra(coat(1), 136, 6, PI + 0.3, 'ease');
-  s.extra(coat(2), 60, -112, FRONT, 'idle');
-  s.extra({ ...coat(0), look: { ...coat(0).look, style: 'swept' } } as FigureLook, -250, -190, FRONT + 0.6, 'work');
-  s.make('chair:lab', (k) => seat(k, '#3c4a78', '#26304e', false, true), -250, 0, -190, FRONT + 0.6);
-  s.make('labdesk', (k) => { k.box(38, 4, 120, '#8a96b4', { at: [44, 47, 0], r: 1.4 }).box(3, 46, 110, '#4a5880', { at: [60, 23, 0] }).box(3, 30, 48, '#26304e', { at: [58, 72, 20], r: 2 }); }, -250, 0, -190, FRONT + 0.6);
-  s.make('labbits', (k) => {
-    for (const [x, z, t] of [[300, -210, -0.3], [-420, -120, 0.4]] as const) k.box(110, 130, 50, '#34416c', { at: [x, 65, z], rot: [0, t, 0], r: 4 }).box(96, 3, 52, '#8fe0ff', { at: [x, 120, z], rot: [0, t, 0], glow: 0.8, r: 0 });
-    // Probe arms bent over the cradle
-    for (const q of [-1, 1]) k.limb([q * 130, 0, -80], [q * 130, 170, -80], 6, 5, '#46547c').limb([q * 130, 170, -80], [q * 62, 156, -30], 4.4, 3, '#5a6a96').limb([q * 62, 156, -30], [q * 40, 122, -10], 2.4, 1, '#8a96b4').ball(6, 6, 6, '#8a96b4', { at: [q * 130, 170, -80] }).ball(2, 2, 2, '#ffb45a', { at: [q * 40, 121, -10], glow: 2 });
-    cable(k, [-130, 168, -80], [-300, 0, -140], 20, 2.2); cable(k, [130, 168, -80], [290, 100, -190], 26, 2.2);
-  });
-  screens(s, [{ at: [300, 90, -180], w: 80, h: 40, rot: [0, -0.3, 0] }, { at: [-60, 214, -327], w: 100, h: 60 }, { at: [-330, 200, -327], w: 100, h: 60, color: '#ffb45a' }, { at: [330, 230, -327], w: 100, h: 60, color: '#ffb45a' }], 0.8);
-  haze(s, '#6f98e8', 0.16, [[0, 60, -230, 1100, 220]]);
-  gleam(s, '#8fe8ff', 0.5, 20, 90, 170, 130);
-  dust(s, 70, '#c8f0ff', 140, [600, 260, 400], 1.8);
-  s.cam([128, 108, 392], [78, 112, 300], [2, 112, -20], [6, 122, -20], 33);
-}
+export { capsule } from './observatory.ts';
 
 /** The room where the count is kept. */
 export function council(s: FilmSet): void {
@@ -415,11 +366,23 @@ export function council(s: FilmSet): void {
     for (let i = 1; i < 16; i++) { c.beginPath(); c.moveTo((i * w) / 16, 0); c.lineTo((i * w) / 16, h); c.stroke(); }
     for (let i = 1; i < 8; i++) { c.beginPath(); c.moveTo(0, (i * h) / 8); c.lineTo(w, (i * h) / 8); c.stroke(); }
     // Land in dots, the frozen part pale
-    const land = (x: number, y: number) => sin(x * 7.1 + 1.3) * cos(y * 5.3 + 0.7) + 0.6 * sin(x * 13.7 + y * 6.1) + 0.42 * cos(x * 23 - y * 11) > 0.24;
-    for (let y = 6; y < h; y += 11) for (let x = 6; x < w; x += 11) if (land(x / w, y / h)) { const cold = abs(y / h - 0.5) > 0.1 + 0.06 * sin(x * 0.012); c.fillStyle = cold ? 'rgba(206,232,255,.62)' : 'rgba(255,170,90,.95)'; c.fillRect(x, y, 7, 7); }
+    c.save();
+    traceContinents(c,w,h);
+    c.clip('evenodd');
+    for (let y = 6; y < h; y += 9) for (let x = 6; x < w; x += 9) {
+      const cold = abs(y / h - 0.5) > 0.1 + 0.06 * sin(x * 0.012);
+      c.fillStyle = cold ? 'rgba(186,226,255,.59)' : 'rgba(255,170,90,.8)';
+      c.fillRect(x, y, 6, 6);
+    }
+    c.restore();
     c.fillStyle = 'rgba(255,170,90,.75)'; c.fillRect(0, h * 0.4, w, 2); c.fillRect(0, h * 0.6, w, 2);
+    c.fillStyle = 'rgba(5,12,30,.72)';
+    c.fillRect(w*.34,185,w*.32,329);
+    c.fillStyle = '#ffcd93';
+    c.textAlign = 'center'; c.font = '600 38px Barlow, sans-serif';
+    c.fillText('FOOD RESERVES  /  DAYS',w*.5,241);
   }), 940, 390, [0, 300, -640], [0, 0, 0], { k: 0.85 });
-  const digits = sheet(s, paint('412', 768, 384, (c, w, h) => { c.font = "700 360px 'Saira Extra Condensed', 'Arial Narrow', sans-serif"; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ffffff'; c.shadowColor = '#ff9a5a'; c.shadowBlur = 26; c.fillText('412', w / 2, h * 0.53); }), 420, 210, [120, 338, -616], [0, 0, 0], { tint: '#ffb060', k: 1.5, add: true, fog: false });
+  const digits = sheet(s, paint('412', 768, 384, (c, w, h) => { c.font = "700 360px 'Saira Extra Condensed', 'Arial Narrow', sans-serif"; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ffffff'; c.shadowColor = '#ff9a5a'; c.shadowBlur = 26; c.fillText('412', w / 2, h * 0.53); }), 351, 175, [13, 277, -616], [0, 0, 0], { tint: '#ffb060', k: 1.5, add: true, fog: false });
   s.tick((b) => void ((digits.material as THREE.MeshBasicMaterial).color.set('#ffb060').multiplyScalar(1.35 + 0.2 * sin(b.t * 3))));
   s.make('mapframe', (k) => { for (const y of [98, 502]) k.box(980, 14, 26, '#46547c', { at: [0, y, -634], r: 3 }); for (const x of [-484, 484]) k.box(16, 410, 26, '#46547c', { at: [x, 300, -634], r: 3 }); for (const x of [-590, 590]) k.box(60, 560, 60, '#26305a', { at: [x, 280, -610], r: 6 }).box(6, 360, 4, '#ffcf8a', { at: [x, 260, -578], glow: 0.9, r: 0 }); });
   // Side galleries, so that wherever a face is turned there is a room behind it
@@ -444,8 +407,13 @@ export function council(s: FilmSet): void {
   s.make('floorlamp', (k) => k.torus(150, 1.4, '#8fd0ff', { at: [0, 0.8, 60], rot: [PI / 2, 0, 0], glow: 1.1, n: 60 }).torus(138, 0.7, '#8fd0ff', { at: [0, 0.8, 60], rot: [PI / 2, 0, 0], glow: 0.8, n: 60 }));
   // He has a lectern to hold on to. She does not need one.
   s.make('lectern', (k) => { k.slab([[22, 0], [22, 44], [18, 47], [40, 54], [42, 50], [38, 0]], 46, '#6a4238', { bevel: 1.4, gloss: 0.4 }).box(3, 2, 40, '#ffcf8a', { at: [40, 50, 0], glow: 1, r: 0 }).torus(9, 1, '#d9a94e', { at: [41, 30, 0], rot: [0, PI / 2, 0], gloss: 1, n: 28 }).box(1.2, 2, 14, '#d9a94e', { at: [41, 30, 0], rot: [0.7, 0, 0], gloss: 1, r: 0.4 }); }, -78, 0, 66, -0.72);
-  s.actor('adeyemi', -78, 66, -0.72, 'idle');
-  s.actor('maro', 92, 92, PI + 1.12, 'idle');
+  const director = s.actor('adeyemi', -78, 66, -0.58, 'idle');
+  const captain = s.actor('maro', 92, 92, PI + .58, 'idle');
+  const point = new THREE.Vector3();
+  s.tick(({t})=>{
+    director.lookAtPoint(captain.eyes(point), .014*sin(t*2.65));
+    captain.lookAtPoint(director.eyes(point), .012*sin(t*2.32));
+  });
   lamp(s, '#ffd8a0', 2, 420, -40, 230, 120);
   lamp(s, '#7fb0ff', 2, 600, 0, 300, -330);
   shaft(s, [-60, 440, 40], [-60, 0, 66], 30, 130, '#ffe0b0', 0.26);
@@ -453,59 +421,7 @@ export function council(s: FilmSet): void {
   haze(s, '#7f9ce0', 0.14, [[0, 90, -330, 1300, 260]]);
   gleam(s, '#ffd8a0', 0.4, 0, 130, 230, 120);
   dust(s, 60, '#ffe8c8', 160, [700, 280, 400], 1.8);
-  s.cam([44, 104, 400], [14, 110, 344], [6, 108, -40], [4, 122, -40], 33);
-}
-
-/** The engine room, before anybody has dared to switch it on. */
-export function loomRoom(s: FilmSet): void {
-  s.light('#d8ecff', 1.7, '#5f7ed8', '#141040', 0.8, [0.35, 0.8, 0.85], { rim: '#9fe8ff', shade: '#060e40', warm: '#ffe8c0', reach: 320 });
-  s.scene.background = new THREE.Color('#060a1a');
-  s.scene.fog = new THREE.Fog('#141f4a', 500, 2200);
-  const [R, CY, CZ] = [330, 210, -860];
-  sheet(s, bulkhead('#2a3868', 61, { rows: 6, lamp: '#8fe0ff' }), 2400, 1300, [0, 260, -1250], [0, 0, 0], { lit: true, repeat: [2.4, 1.6] });
-  s.make('hallribs', (k) => { for (const x of [-1, 1]) for (let i = 0; i < 5; i++) k.box(46, 1300, 70, '#2a3666', { at: [x * (560 + i * 14), 260, -1180 + i * 230], r: 6 }); for (const x of [-1, 1]) for (let i = 0; i < 5; i++) for (let j = 0; j < 9; j++) k.box(5, 26, 5, (i + j) % 3 ? '#8fe0ff' : '#ffcf7a', { at: [x * (534 + i * 14), -140 + j * 100, -1140 + i * 230], glow: 1.1, r: 0 }); for (let i = 0; i < 5; i++) k.box(1240, 40, 56, '#26315c', { at: [0, 760, -1180 + i * 230], r: 6 }); });
-  const ring = (key: string, r: number, w: number, n: number, metal: string, eye: string) => s.make(key, (k) => {
-    k.torus(r, w, metal, { gloss: 0.9, n: 90 }).torus(r - w - 1.5, 1.6, eye, { glow: 1.7, n: 90 });
-    for (let i = 0; i < n; i++) { const a = (i / n) * PI * 2; const at: V3 = [cos(a) * r, sin(a) * r, 0]; k.box(w * 2.6, w * 2, w * 3, i % 3 ? '#cdd2de' : '#8a94b0', { at, rot: [0, 0, a], r: 2 }).box(w * 0.7, w * 0.7, w * 3.2, eye, { at: [cos(a) * (r - w * 0.7), sin(a) * (r - w * 0.7), 0], rot: [0, 0, a], glow: 1.4, r: 0 }); }
-  }, 0, CY, CZ);
-  const [a, b] = [ring('loomouter', R, 22, 24, '#c99448', '#ffd98a'), ring('loominner', R * 0.74, 12, 36, '#a8b4cc', '#8fe6ff')];
-  s.tick((q) => { a.rotation.z = q.t * 0.1; b.rotation.z = -q.t * 0.22; b.rotation.y = sin(q.t * 0.4) * 0.1; });
-  // Thread across the ring, gathered to a point that is not quite there
-  const n = 72; const m = 18;
-  const pos = new Float32Array(n * m * 6);
-  const col = new Float32Array(n * m * 6);
-  const [gold, ice] = [new THREE.Color('#ffce7a'), new THREE.Color('#8fe6ff')];
-  for (let i = 0; i < n; i++) for (let j = 0; j < m * 2; j++) (i % 2 ? gold : ice).clone().multiplyScalar(0.5 + 1.3 * ((floor((j + 1) / 2) / m) ** 2)).toArray(col, (i * m * 2 + j) * 3);
-  const web = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)).setAttribute('color', new THREE.BufferAttribute(col, 3)), new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-  web.frustumCulled = false;
-  s.scene.add(web);
-  s.tick((q) => {
-    const at = (i: number, u: number, o: number) => { const e = (i / n) * PI * 2 + q.t * 0.05; const r = R * 0.7 * (1 - u) + 4; const w = e + u * 1.5; pos[o] = cos(w) * r; pos[o + 1] = CY + sin(w) * r; pos[o + 2] = CZ - Math.exp(-r / 80) * 210 + sin(q.t * 2.4 + r * 0.05) * 4; };
-    for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { at(i, j / m, (i * m + j) * 6); at(i, (j + 1) / m, (i * m + j) * 6 + 3); }
-    web.geometry.getAttribute('position').needsUpdate = true;
-  });
-  const lit = s.flare('#a8f0ff', 170, 0, CY, CZ - 120);
-  s.tick((q) => lit(0.8 + sin(q.t * 3) * 0.08));
-  godrays(s, [0, CY, CZ + 60], 1300, '#7fd8ff', 0.42, 6, 0.1);
-  lamp(s, '#8fe0ff', 3, 1500, 0, CY, CZ + 170);
-  // Cradle and gantries, with people on them the size of rivets
-  s.make('loomcradle', (k) => {
-    for (const x of [-1, 1]) { k.slab([[0, -420], [0, 40], [60, 90], [90, 60], [120, -420]], 130, '#34426f', { at: [x * 390, CY, CZ], rot: [0, x > 0 ? 0 : PI, 0], bevel: 6, gloss: 0.3 }); for (let i = 0; i < 4; i++) { const y = -60 + i * 150; k.box(230, 7, 60, '#4a5a8a', { at: [x * 470, y, CZ + 130], r: 1 }); rail(k, [[x * 370, CZ + 158], [x * 580, CZ + 158]], 18, '#8a96b8', y + 3, 40); k.box(30, 3, 3, '#ffe0a8', { at: [x * 440, y + 40, CZ + 104], glow: 1.7, r: 0 }); } }
-    k.box(1300, 60, 240, '#26315c', { at: [0, -190, CZ], r: 6 });
-    for (let i = 0; i < 9; i++) k.tube(8, 8, 900, '#1c2650', { at: [-500 + i * 125, 660, CZ - 210], n: 8, rot: [0, 0, (i - 4) * 0.1] });
-  });
-  const d = dice(8);
-  many(s, 'fitter', bystander('#d8a03a', true), Array.from({ length: 13 }, (_, i) => ({ p: [(i % 2 ? 1 : -1) * (390 + d() * 170), -56.5 + (i % 4) * 150, CZ + 136 + d() * 10] as V3, r: [0, d() * 6, 0] as V3, s: 0.24 })));
-  // The gallery they are standing on: grating, a rail behind them, and a lamp that works
-  deck(s, decking('#4a5884', 7), -420, -46, 420, 420, 0, 90);
-  s.make('gallery', (k) => { rail(k, [[-420, -40], [420, -40]], 46, '#c99448', 0, 70); k.box(840, 14, 8, '#34426f', { at: [0, -7, -46], r: 1 }).box(840, 2, 2, '#ffcf7a', { at: [0, -3, -51], glow: 1.4, r: 0 }); k.box(60, 40, 30, '#3c4a7c', { at: [-190, 20, -14], r: 3 }).box(48, 26, 4, '#1a2448', { at: [-190, 54, -16], rot: [-0.4, 0, 0], r: 2 }); });
-  screens(s, [{ at: [-190, 54.6, -13], w: 42, h: 21, rot: [-0.4, 0, 0] }], 1);
-  s.actor('mira', -66, 26, -0.7, 'idle', { scarf: '#ffb02e' });
-  s.actor('maro', 74, 20, PI + 1.05, 'ease');
-  lamp(s, '#ffd8a0', 1.8, 300, 10, 170, 110);
-  haze(s, '#7fb0ff', 0.2, [[0, -20, -560, 1500, 300], [0, 380, -980, 1700, 360]]);
-  dust(s, 90, '#c8f0ff', 170, [900, 420, 700], 2.2);
-  s.cam([60, 96, 300], [26, 106, 236], [-8, 112, -60], [-6, 116, -60], 38);
+  s.cam([44, 110, 416], [14, 105, 381], [6, 130, -40], [4, 136, -40], 36);
 }
 
 /** Ice worn into columns and curtains, the way water leaves it. */
@@ -559,7 +475,7 @@ export function shipIce(s: FilmSet): void {
 /** Out of the ice: dawn behind her, the drowned city on both sides, and everybody who could climb a roof. */
 export function launch(s: FilmSet): void {
   s.light('#ffcf96', 2.1, '#5f86dc', '#1c2a66', 0.85, [-0.7, 0.42, 0.55], { rim: '#ffd8a8', shade: '#0c1c66', warm: '#ffdcb0', reach: 1900 });
-  s.backdrop((c, w, h) => { wash(c, w, h, ['#101a48', '#34489a', '#b0708e', '#ffb27a', '#ffd8a4']); stars(c, w, h * 0.4, 140, 3); clouds(c, w, h, ['#ffc48c', '#3c4a92', '#d8848a', '#5a5aa0'], 80, 6, 0.26, 0.16, 0.04, 0.72); sickle(c, w * 0.16, h * 0.56, h * 0.07, 0.5); ranges(c, w, h * 0.74, h * 0.1, ['#a07a9c', '#6a70a8'], 15); });
+  iceCoast(s, 'launch');
   s.scene.fog = new THREE.Fog('#a888ac', 1100, 6200);
   sheet(s, icefield(), 11000, 11000, [0, -122, -2800], [-PI / 2, 0, 0], { lit: true, repeat: [10, 10], tint: '#cfdcf2' });
   city(s, { x: [-3400, 3400], z: [-4300, -1900], n: 74, seed: 71, lean: 0.06, k: 1.35, y: -122 });
@@ -567,7 +483,7 @@ export function launch(s: FilmSet): void {
   city(s, { x: [-2500, -1500], z: [-1500, -600], n: 6, seed: 12, lean: 0.08, k: 1.5, y: -122 });
   const ship = s.craft(orihime(), 0, 0, 0, -0.62, 5, { thrust: 1.5 });
   const d = dice(8);
-  const shard = (n: number) => (k: Kit) => void k.add(chunk(n, 62), '#dfeaf8', { gloss: 0.3 });
+  const shard = (n: number) => (k: Kit) => void k.add(chunk(n, 62), '#9fc9ed', { gloss: 0.16, s: [1,.43+n*.072,.84] });
   const bits = Array.from({ length: 58 }, (_, i) => ({ g: s.make(`shard${i % 5}`, shard(i % 5), 0, 0, 0, d() * 6, 0.3 + d() ** 2 * 1.9), a: PI * (0.86 + d() * 1.28), v: 130 + d() * 520, up: 260 + d() * 720, r: 180 + d() * 360 }));
   s.tick((b) => {
     const u = b.t + 0.2;
@@ -591,38 +507,96 @@ export function launch(s: FilmSet): void {
 }
 
 /** The morning the net came off the sun. */
-export function sunrise(s: FilmSet): void {
+export function sunrise(s: FilmSet,answer=false): void {
   s.light('#ffd48a', 2.3, '#8fa8f0', '#4a3a7a', 0.9, [0.5, 0.34, -0.8], { rim: '#ffe0a0', shade: '#1c2a7c', warm: '#ffe4b0', reach: 420 });
-  s.backdrop((c, w, h) => {
-    wash(c, w, h, ['#24408c', '#7a78b8', '#f0a07c', '#ffd890', '#fff0c0']);
-    clouds(c, w, h, ['#ffe0a0', '#ff9a7a', '#5a5a9c', '#ffc48a'], 90, 3, 0.26, 0.14, 0.02, 0.66);
-    const [x, y, q] = [w * 0.6, h * 0.5, h * 0.17];
-    const g = c.createRadialGradient(x, y, 0, x, y, h * 0.95); g.addColorStop(0, 'rgba(255,248,214,.98)'); g.addColorStop(0.16, 'rgba(255,232,160,.8)'); g.addColorStop(0.5, 'rgba(255,190,110,.25)'); g.addColorStop(1, 'rgba(255,170,110,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h);
-    c.fillStyle = '#fffbe4'; c.beginPath(); c.arc(x, y, q, 0, PI * 2); c.fill();
-    // What is left of the shroud, streaming off in the wind of it
-    const d = dice(9);
-    for (let i = 0; i < 90; i++) { const a = PI * (0.55 + d() * 0.95); const [sx, sy] = [x + cos(a) * q * (0.98 + d() * 0.05), y + sin(a) * q]; const l = q * (0.6 + d() * 3.6); c.strokeStyle = `rgba(${d() < 0.5 ? '96,44,60' : '150,74,60'},${0.3 + d() * 0.5})`; c.lineWidth = 1 + d() * 3.4; c.beginPath(); c.moveTo(sx, sy); c.bezierCurveTo(sx - l * 0.3, sy - l * 0.12, sx - l * 0.7, sy + (d() - 0.6) * l * 0.3, sx - l, sy - l * (0.12 + d() * 0.3)); c.stroke(); }
-    ranges(c, w, h * 0.68, h * 0.1, ['#d89a8e', '#a07a9c', '#6a66a0'], 4);
-  });
+  iceCoast(s, 'thaw');
   s.scene.fog = new THREE.Fog('#e0a690', 900, 5200);
   sheet(s, icefield(), 9000, 9000, [0, -240, -2700], [-PI / 2, 0, 0], { lit: true, repeat: [8, 8], tint: '#b8c8ee' });
-  city(s, { x: [-2300, 2300], z: [-3400, -1100], n: 54, seed: 44, lit: 1, gap: 300, lean: 0.03, k: 0.95, y: -240 });
+  city(s, { x: [-2300, 2300], z: [-3400, -1100], n: 54, seed: 44, lit: 1, channel: true, lean: 0.03, k: 0.95, y: -240 });
   // The hill they ran up
   s.make('hill', (k) => { k.ball(620, 120, 330, '#a8b4dc', { at: [0, -120, 0], n: 48, bare: true }); });
   const rise = (x: number, z: number) => -120 + 120 * Math.sqrt(1 - (x / 620) ** 2 - (z / 330) ** 2);
-  const KID = [['#d9a987', '#5a3020', '#c8483a'], ['#7c4a34', '#231a22', '#e0a83a'], ['#eec3a4', '#c9612e', '#3a8aa0'], ['#c08a66', '#2b2a33', '#7a5ab0']] as const;
-  KID.forEach(([skin, hair, coat], i) => { const [x, z] = ([[-140, 70], [-78, 10], [-6, 74], [54, 22]] as [number, number][])[i]!; s.extra({ look: { skin, hair, style: i % 2 ? 'crop' : 'swept', coat, trim: shade(coat, 0.3), eyes: '#4a3a2a', age: 0 }, outfit: 'uniform', arm: 'none', size: 0.6 + (i % 2) * 0.09, scarf: shade(coat, 0.2), soft: true } as FigureLook, x, z, PI / 2 + [0.5, -0.1, 0.9, 0.35][i]!, i % 2 ? 'cheer' : 'idle', rise(x, z)); });
-  s.actor('adeyemi', 136, 60, PI / 2 + 0.75, 'ease', {}, rise(136, 60));
+  const KID = [['#d9a987', '#5a3020', '#c8483a'], ['#7c4a34', '#231a22', '#26878a'], ['#eec3a4', '#c9612e', '#3a8aa0'], ['#c08a66', '#2b2a33', '#dc6b31']] as const;
+  const marks=[[-129,64,1.43],[-73,20,1.32],[-9,61,1.17],[73,27,1.61]] as const;
+  KID.forEach(([skin, hair, coat], i) => {
+    const [x,z,yaw]=marks[i]!;
+    const child=s.extra({
+      look: { skin,hair,style:i%2?'crop':'swept',coat,trim:shade(coat,.3),eyes:'#4a3a2a',age:0 },
+      outfit:'duffle', arm:'none', size:.61+(i%2)*.075, scarf:i%2?'#ffd983':'#ff6b46', soft:true,
+    } as FigureLook,x,z,yaw,'idle',rise(x,z));
+    child.restMood='warm';
+    s.tick(({t})=>{
+      const p=t-[1.49,.72,2.87,2.39][i]!;
+      const show=ease(p,.04,.86);
+      const sway=sin(2.36*p+i);
+      const turns=ease(p,2.46,3.41)-ease(p,4.43,5.24);
+      const point=show-.64*ease(p,2.32,3.11)+.65*ease(p,4.97,5.82)-.73*ease(p,6.9,8.43);
+      const height=(t:number)=>Math.max(0,t*(.408-t)*350);
+      const jump=p-1.23;
+      const lift=i===1||i===3?height(jump)+(i===1?height(jump-.73):0):0;
+      const crouch=(t:number)=>pulse(t,-.13,.092)+.87*pulse(t,.56,.11);
+      const bend=i===1||i===3?crouch(jump)+(i===1?crouch(jump-.73):0):0;
+      const left=(i===0?.09:i===2?.664:.96+.043*sway)*point;
+      const right=(i===2?.21:i===0?.76:.91-.066*sway)*point;
+      child.welcomeSun(left,right,bend,lift,sway);
+      const side=i===0||i===1?-1:1;
+      child.leanTowards(side*turns*.39);
+      child.holdDirection((1.31-yaw)*show+turns*side*.89,.1+.14*show+.031*sway-.24*turns,.069*sway);
+    });
+  });
+  const director=s.actor('adeyemi', 136, 60, PI / 2 + 0.75, 'brace', {}, rise(136, 60));
+  director.restMood='warm';
+  s.reactions.push([director,'warm']);
+  const cold=new THREE.Color('#98b3ff'),dawn=new THREE.Color('#ffdfa3');
+  s.tick(({t})=>{
+    director.bendKnees(1.49,.056+.024*sin(t*1.83),0);
+    if(answer) {
+      const eye=ease(t,1.56,2.31)-ease(t,3.51,4.21);
+      director.leanTowards(.29,.012,.043);
+      director.holdDirection(1.09-.061*eye,-.03-.171*eye+.032*sin(4*t),-.024+.081*eye);
+      director.glance(.23-.11*eye,-.04-.29*eye);
+      return;
+    }
+    const listen=ease(t,5.12,6.98)-.7*ease(t,12.21,15.49);
+    const turn=ease(t,7.64,8.68)-ease(t,12.12,14.97);
+    const light=ease(t,0,4.56);
+    s.lights.sun.color.copy(cold).lerp(dawn,light);
+    s.lights.sun.intensity=1.16+1.4*light;
+    s.lights.fill.intensity=.84+.33*light;
+    director.leanTowards(.22*listen,.059+.017*sin(2.6*t),-.034*turn);
+    director.holdDirection(-.61+.94*listen+.47*turn,.186-.239*listen+.023*sin(t*3.14),-.036+.071*turn);
+    director.glance(.31*turn,.24-.38*listen);
+  });
+  const radio=shoreRadio(s,director,answer);
+  if(answer) {
+    focus(s,director.root,radio);
+    s.cam([55,119,157],[71,104,135],[126,106,61],[128,105,60],22.61);
+    s.lights.sun.castShadow=false;
+    return;
+  }
   godrays(s, [560, 330, -2600], 4200, '#ffe0a0', 0.4, 5, 0.1);
   haze(s, '#ffd0a0', 0.3, [[-300, -140, -1200, 2600, 320], [500, -100, -2000, 3200, 420]]);
   s.drift(70, [900, 420, 600], 5, '#fff2d0', [12, 10, 0], 120);
-  s.cam([-60, 66, 400], [-36, 96, 420], [26, 92, -100], [36, 104, -100], 38);
+  s.tick(({t})=>{
+    let eye:V3,aim:V3,fov:number;
+    if(t<6.67) {
+      const a=ease(t,-1.4,7.69);
+      eye=[-85+63*a,51+48*a,376+71*a];aim=[8+23*a,74+11*a,-75];fov=38;
+    } else if(t<13.5) {
+      const a=ease(t,6.14,11.24);
+      eye=[-84+79*a,81+1*a,185-13*a];aim=[95+18*a,87+7*a,54];fov=26.04;
+    } else {
+      const a=ease(t,14.23,21.12);
+      eye=[-75+31*a,89+28*a,488+94*a];aim=[24+28*a,92,-89];fov=39;
+    }
+    s.cam(eye,eye,aim,aim,fov);
+  });
 }
 
 /** Close alongside as she goes: plates, ports, turrets, then the whole of her against home. */
 export function flyby(s: FilmSet): void {
   s.light('#fff0d8', 2.4, '#6f94f0', '#1c1c54', 0.85, [-0.55, 0.62, 0.55], { rim: '#a8d0ff', shade: '#0c1460', warm: '#ffe4b8', reach: 900 });
-  s.backdrop((c, w, h) => { wash(c, w, h, ['#040716', '#0c1a48', '#080c22']); stars(c, w, h, 560, 7); clouds(c, w, h, ['#2a4a9a', '#4a3a8a'], 40, 12, 0.16, 0.3); world(c, w * 0.24, h * 0.98, h * 0.74, { ...WORLDS.earth, light: -0.8, full: 0.75, detail: 2 }); c.save(); c.strokeStyle = 'rgba(190,226,255,.8)'; c.lineWidth = 3; c.shadowColor = '#8fc8ff'; c.shadowBlur = 40; c.beginPath(); c.arc(w * 0.24, h * 0.98, h * 0.742, -PI, 0); c.stroke(); c.restore(); });
+  home(cosmos(s), { x: .24, y: .98, r: .74 });
   const ship = s.craft(orihime(), 0, 0, 0, 0.36, 3.1, { thrust: 1.2 });
   ship.children[0]!.rotation.x = 0.1;
   s.tick((b) => void ship.position.set(-420 + b.t * 104, -34 + sin(b.t) * 5, -120 + b.t * 6));
@@ -634,13 +608,25 @@ export function flyby(s: FilmSet): void {
 /** Kharis: glass forests, two moons, and nobody's footprints. */
 export function desert(s: FilmSet): void {
   s.light('#fff0c8', 2.1, '#a898f4', '#6a4a8a', 1, [-0.7, 0.7, 0.5], { rim: '#fff0c8', shade: '#3c1c80', warm: '#fff0d0', reach: 420 });
-  s.backdrop((c, w, h) => { wash(c, w, h, ['#3c50b8', '#9a8ae0', '#ffb8c0', '#ffe8c8']); stars(c, w, h * 0.35, 90, 5); clouds(c, w, h, ['#ffffff', '#ffb0c8', '#8a8ae0'], 60, 5, 0.22, 0.13, 0.12, 0.7); world(c, w * 0.72, h * 0.3, h * 0.24, { ...WORLDS.saturn, light: -2.4, full: 0.6, detail: 1.4 }); world(c, w * 0.5, h * 0.14, h * 0.05, { ...WORLDS.mars, light: -2.4, full: 0.6 }); ranges(c, w, h * 0.66, h * 0.13, ['#d8a8c8', '#c08ab8', '#a878b0'], 6); });
+  const land = s.add(new THREE.Group());
+  const air = skyOver(s, land, 'glass');
+  for (let i = 0; i < 3; i++) {
+    ridge(s, land, air, {
+      center: -5400 + i * 1440, depth: 2360, width: 13200, rise: 1150 - i * 272, base: -60, seed: 6 + 9 * i,
+      steep: .068, valley: .017, color: '#883d79', light: '#ffa66a', mist: '#e09ca7', fog: .63 - i * .136,
+    });
+  }
+  const sky = cosmos(s, null).saturn({ x: .83, y: .22, r: .256, tilt: -.34, open: .12, dim: .78 });
+  world(sky, 'kharis', { x: .24, y: .26, r: .043, full: .3 });
   s.scene.fog = new THREE.Fog('#e6b4cc', 700, 3600);
-  sheet(s, paint('dunes', 1024, 1024, (c, w, h) => { const d = dice(4); c.fillStyle = '#efdcc4'; c.fillRect(0, 0, w, h); for (let i = 0; i < 90; i++) { const y = (i / 90) * h; c.strokeStyle = i % 2 ? 'rgba(180,130,150,.26)' : 'rgba(255,255,255,.4)'; c.lineWidth = 3 + d() * 4; c.beginPath(); for (let x = 0; x <= w; x += 32) c.lineTo(x, y + sin((x / w) * PI * 4 + i * 0.4) * 9); c.stroke(); } }, true), 8000, 8000, [0, 0, -2500], [-PI / 2, 0, 0], { lit: true, repeat: [14, 14] });
-  const glass = (seed: number) => (k: Kit) => { const d = dice(seed); for (let i = 0; i < 8; i++) { const [a, l, r] = [d() * PI * 2, 120 + d() * 250, 12 + d() * 20]; const [x, z] = [cos(a) * 34, sin(a) * 34]; const col = ['#8fe0d0', '#c8a0f8', '#ffb8d8', '#9fc0ff'][floor(d() * 4)]!; k.tube(r, 0, l, col, { at: [x + cos(a) * l * 0.16, l / 2 - 8, z + sin(a) * l * 0.16], rot: [sin(a) * 0.3, 0, -cos(a) * 0.3], n: 6, gloss: 1 }); } };
-  const d = dice(6);
-  for (let i = 0; i < 3; i++) many(s, `glass${i}`, glass(i * 4 + 3), Array.from({ length: 9 }, () => { const z = -330 - d() * 1900; return { p: [(d() - 0.5) * (900 - z * 0.9), -4, z] as V3, r: [0, d() * 6, 0] as V3, s: 0.8 + d() * 1.5 }; }));
-  s.make('dune', (k) => { for (let i = 0; i < 7; i++) k.ball(420, 46 + i * 7, 180, '#d8c0ac', { at: [(i - 3) * 380, -14, -420 - (i % 3) * 320], n: 30, bare: true }); });
+  const ground=s.add(sand(air.time));
+  const spires=s.add(forest(air.time));
+  const shadow=new THREE.Mesh(ground.geometry,new THREE.ShadowMaterial({
+    opacity:.56,color:'#481745',polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,
+  }));
+  shadow.receiveShadow=true;
+  s.add(shadow);
+  s.own(ground.geometry,spires.geometry);
   s.actor('juno', -94, 46, FRONT + 0.75, 'idle', { outfit: 'void', scarf: '#2ac0d8' });
   s.actor('reyes', 4, 0, FRONT - 0.25, 'idle', { outfit: 'coat', scarf: '#9a7aff' });
   s.actor('kaito', 98, 40, FRONT - 0.7, 'idle', { scarf: '#ff5a4a' });

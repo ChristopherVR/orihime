@@ -1,0 +1,322 @@
+.crew { display: grid; gap: .56em; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.hero {
+  position: relative;
+  text-align: center;
+  padding: 0;
+  aspect-ratio: 1.04;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--me) 36%, #243350), #07142c);
+  border: 1px solid #9cb9d875;
+  border-radius: 2px;
+  transition: border-color .18s, box-shadow .18s, translate .18s;
+}
+.hero::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(130deg, transparent 0 7px, #c5e2ff0b 8px 9px); }
+.hero canvas { position: absolute; width: 100%; height: 100%; inset: 0; object-fit: cover; object-position: top; transition: filter .2s; }
+.hero b { position: absolute; inset: auto 0 0; padding: 1.36em 0 .45em .12em; font: 600 .94em/1 var(--label); letter-spacing: .12em; text-transform: uppercase; text-shadow: 0 1px 6px #03071a; background: linear-gradient(transparent, #050b1bea 74%); }
+.hero:hover, .hero:focus-visible { translate: 0 -.2em; border-color: var(--porcelain); }
+.hero:not(:hover, :focus-visible, [aria-pressed='true']) canvas { filter: brightness(.84) saturate(.78); }
+.hero:is(:hover, :focus-visible, [aria-pressed='true']) canvas { filter: brightness(1.05); }
+.hero[aria-pressed='true'] { border-color: #ffe8a9; box-shadow: 0 0 0 1px #e4ac5c, 0 0 22px #eaa64a4a; }
+.hero[aria-pressed='true']::after { position: absolute; content: ''; top: -3px; left: 50%; translate: -50%; width: .61em; aspect-ratio: 1; background: var(--brass); border: 2px solid #241e24; outline: 1px solid #fbd790; rotate: 45deg; }
+.hero[aria-pressed='true'] b { color: #ffe1a5; }
+.hero:focus-visible { outline: 2px solid white; outline-offset: 4px; }
+
+/* Ship's route on the left, one local officer and the departure controls
+   on the right. All three act paintings share the title screen artwork. */
+.menu.voyage {
+  --bearing: #f5d298;
+  --size: clamp(13px, min(1.23vw, 2.1dvh), 36px);
+  place-items: center;
+  padding: max(4.5dvh, env(safe-area-inset-top)) max(5.6vw, env(safe-area-inset-right))
+    max(4.9dvh, env(safe-area-inset-bottom)) max(5.6vw, env(safe-area-inset-left));
+  color: var(--porcelain);
+}
+.menu.voyage::before {
+  background: linear-gradient(103deg, #03091af0 5%, #050d21df 60%, #0a1329db),
+    linear-gradient(transparent, #040a1a99);
+  backdrop-filter: blur(15px);
+}
+.voyage-setup {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1.6em min(6.2vw, 5.5em);
+  width: min(100%, 79em);
+  height: min(90.6dvh, 50em);
+  min-height: 35em;
+  font-size: var(--size);
+  user-select: none;
+}
+.voyage-head, .crew-head, .select-rank .kicker {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+}
+.voyage-head { grid-column: 1 / -1; gap: 1.6em; }
+.voyage-head h2 { font: 500 2.1em/1.2 var(--title); letter-spacing: .035em; }
+.voyage-head small { font: 500 1.22em var(--title); letter-spacing: .23em; color: #d2bd96; }
+.voyage-head i, .crew-head i, .select-rank .kicker i {
+  flex: 1; height: 1px; background: linear-gradient(90deg, #d8bd8c85, #d8bd8c1d);
+}
+.voyage-head i { position: relative; background: linear-gradient(90deg, #dfc19587, #dfc19524 88%, #dfc19585); }
+.voyage-head i::after {
+  content: ''; position: absolute; width: .39em; height: .39em; background: var(--bearing);
+  right: 0; top: 50%; translate: 0 -50%; rotate: 45deg;
+}
+.itinerary { display: flex; flex-direction: column; gap: 1.2em; }
+.act-route {
+  position: relative; display: grid; flex: 1; list-style: none; margin: 0; padding: 0 0 0 2.45em;
+  gap: .8em; grid-template-rows: repeat(3, minmax(0, 1fr));
+}
+.act-route::before {
+  content: ''; position: absolute; width: 1px; left: .69em;
+  top: 16.2%; bottom: 16.2%; background: linear-gradient(#efd7a2a3, #91b5db59);
+}
+.act-leg {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border: 1px solid #8eb5e540;
+  background: #0c1830;
+}
+.act-leg::before, .act-leg::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+}
+.act-leg::before { background: var(--painting) right var(--horizon, 34%) / cover no-repeat; }
+.act-leg::after { background: linear-gradient(95deg, #040c20f5, #040c20db 39%, #040c208f 53%, #040c201b 73%, transparent); }
+.act-leg[data-act="1"] { --painting: url('./art/orihime.webp'); --horizon: 40%; }
+.act-leg[data-act="2"] { --painting: url('./art/painted/nightforge.webp'); --horizon: 22%; }
+.act-leg[data-act="3"] { --painting: url('./art/painted/last-star.webp'); --horizon: 17%; }
+.act-leg[data-state="ahead"]::before { opacity: .78; filter: saturate(.75); }
+.act-leg[data-state="current"] { border-color: #ecc689; box-shadow: 0 0 2em #c4995d16; }
+.act-marker {
+  position: absolute; left: calc(-1.76em - 1px); top: 50%;
+  width: .77em; height: .77em; border: 1px solid #a2b3d2c7; background: #081228;
+  translate: -50% -50%; rotate: 45deg; display: grid; place-items: center;
+}
+.act-leg[data-state="current"] .act-marker {
+  background: #ffe4a6; width: .8em; height: .8em; box-shadow: 0 0 .9em #f1c881ae;
+  border: none; outline: 1px solid #f2ce88; outline-offset: .18em;
+}
+.act-leg[data-state="complete"] .act-marker { width: 1.23em; height: 1.23em; color: var(--gold); border-color: currentColor; }
+.act-marker .glyph { width: .98em; height: .98em; rotate: -45deg; stroke-width: 2.4; }
+.act-legend { position: relative; z-index: 1; padding-left: 1.65em; text-shadow: 0 1px 8px #050b18; }
+.act-label, .act-route-line { display: flex; align-items: center; gap: .92em; }
+.act-label { font: 500 1em/1 var(--label); color: var(--bearing); letter-spacing: .19em; text-transform: uppercase; }
+.act-label b { font-weight: 600; }
+.act-label span { border-left: 1px solid #e3cea282; padding-left: .92em; font-size: .92em; color: #cbe8fe; }
+.act-legend h3 { font: 500 1.94em/1.1 var(--title); color: #fff5dc; margin: .27em 0 .24em; }
+.act-route-line { font-size: .95em; color: #d4dff0; gap: .78em; }
+.act-route-line i { width: .26em; height: .26em; background: #e8c994; rotate: 45deg; }
+.next-port { display: flex; gap: 1.05em; align-items: center; min-height: 3.8em; }
+.next-port .glyph { width: 1.47em; height: 1.47em; color: var(--bearing); stroke-width: 1.35; }
+.next-port .kicker { display: block; font-size: .86em; }
+.next-port strong { display: block; font: 500 1.6em/1.14 var(--label); margin-top: .12em; letter-spacing: .012em; }
+.voyage-hint { color: var(--soft); font-size: .9em; line-height: 1.35; margin: -.8em 0 0 2.8em; max-width: 35em; }
+
+.muster { display: grid; gap: 1.24em; grid-template-rows: auto minmax(0,1fr) 6.95em auto auto; min-width: 0; }
+.crew-head .kicker, .select-rank .kicker { font-size: 1.1em; letter-spacing: .15em; }
+.crew-head .inspect { font-size: .98em; }
+.callsign { display: flex; align-items: center; position: relative; width: 34%; }
+.voyage-setup input {
+  min-height: 0; width: 100%; min-width: 0; height: 2.28em; padding: 0 .8em;
+  color: var(--porcelain); background: #050f23bb; border: 1px solid #adcef455;
+  border-radius: 1px; font: 500 .96em/1 Barlow, sans-serif;
+}
+.voyage-setup input::placeholder { color: var(--soft); letter-spacing: .015em; }
+.voyage-setup input:focus { outline: 1px solid var(--brass); outline-offset: 0; }
+.voyage-setup .callsign input { padding-right: 2.1em; }
+.callsign .glyph { position: absolute; right: .72em; color: var(--brass); width: .96em; height: .96em; pointer-events: none; }
+.dossier { position: relative; display: flex; align-items: center; isolation: isolate; }
+.dossier::before {
+  position: absolute; content: ''; inset: 0; z-index: -1;
+  background: radial-gradient(ellipse 35% 50% at 66% 50%, #34598594, transparent);
+}
+.officer-art {
+  position: absolute; height: 107%; width: 48%; right: 0; top: -1%; z-index: -1;
+  object-fit: cover; object-position: center top;
+  mask-image: linear-gradient(black 68%, transparent 99%);
+}
+.officer-copy { width: 64%; text-shadow: 0 1px 12px #03102a; }
+.officer-copy .kicker { color: #a9e1fc; }
+.officer-copy h3 { font: 500 2.16em/1.13 var(--title); margin: .17em 0 .29em; }
+.officer-copy p { font-size: .98em; color: #cddef5; line-height: 1.27; width: 92%; }
+.officer-copy .ability {
+  display: flex; gap: .53em; margin-top: .83em; align-items: center;
+  color: var(--bearing); font: 500 1.12em/1.12 var(--label); letter-spacing: .025em;
+}
+.ability .glyph { width: .98em; height: .98em; stroke-width: 1.5; }
+.crew .hero { aspect-ratio: auto; overflow: visible; }
+.crew .hero canvas { object-position: center 26%; }
+.crew .hero b { font-size: 1em; }
+.select-rank { padding-top: .37em; }
+.difficulty-options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .56em; margin: .72em 0 .56em; }
+.difficulty-options .challenge {
+  font: 500 1.13em/1 var(--label);
+  padding: .69em .15em; color: #d3deef; min-height: 0; background: #132a478a;
+  letter-spacing: .05em; border: 1px solid #8ba7c352; clip-path: none;
+}
+.difficulty-options .challenge:hover { color: white; background: #294567a3; }
+.difficulty-options .challenge[aria-pressed="true"] { color: #ffe1a4; border-color: var(--bearing); background: #96704054; }
+.difficulty-detail { font-size: .93em; line-height: 1.3; color: var(--soft); }
+.departure { display: flex; gap: 1em; height: 3.8em; }
+.departure .depart {
+  position: relative; flex: 1; display: flex; align-items: center; justify-content: center;
+  color: #0e1829; border: none; min-height: 0; letter-spacing: .15em; text-transform: uppercase;
+  font: 600 1.38em/1 var(--label); background: linear-gradient(102deg, #f2c37c, #ffedbd 52%, #e6b470);
+  clip-path: var(--slab);
+}
+.departure .depart::before { content: ''; position: absolute; inset: 4px; border: 1px solid #75512865; }
+.departure .depart .glyph { position: absolute; width: 1em; height: 1em; right: 1.1em; }
+.departure .depart:hover { background: linear-gradient(102deg, #ffdb97, #fff5d7 64%, #ffd490); color: #030b1a; }
+.departure .depart:focus-visible::before { border: 2px solid #3d4860; }
+.departure .join { display: flex; width: 47%; gap: .5em; align-items: stretch; }
+.departure .join input { height: 100%; padding: 0 .4em; letter-spacing: .17em; text-align: center; text-transform: uppercase; }
+.join .join-room { font-size: 1.24em; min-height: 0; }
+.departure:has(.join) .depart { font-size: 1.15em; letter-spacing: .1em; }
+
+@media (max-aspect-ratio: 7/5), (max-width: 1060px) {
+  .menu.voyage { padding-inline: max(4vw, env(safe-area-inset-left)) max(4vw, env(safe-area-inset-right)); }
+  .voyage-setup { column-gap: 4vw; }
+  .act-legend { padding-left: 1.1em; }
+  .act-legend h3 { font-size: min(1.92em, 2.55vw); }
+  .crew-head { gap: .68em; }
+  .crew-head .kicker { font-size: 1em; letter-spacing: .125em; }
+  .officer-copy h3 { font-size: 1.94em; }
+  .act-route-line { gap: .55em; }
+  .act-route { padding-left: 2.04em; }
+  .act-marker { left: calc(-1.35em - 1px); }
+}
+@media (min-aspect-ratio: 21/20) and (max-aspect-ratio: 7/5) and (min-height: 600px) {
+  .menu.voyage { --size: min(1.51vw, 2.02dvh); }
+  .officer-art { height: min(109%, 32vw); top: 50%; translate: 0 -47%; }
+}
+@media (max-aspect-ratio: 21/20), (max-width: 700px) and (min-height: 554px) {
+  .menu.voyage {
+    --size: clamp(12px, min(3.68vw, 1.77dvh), 21px);
+    padding: max(2.6dvh, env(safe-area-inset-top)) max(5vw, env(safe-area-inset-right))
+      max(2.6dvh, env(safe-area-inset-bottom)) max(5vw, env(safe-area-inset-left));
+    align-items: safe center;
+  }
+  .voyage-setup {
+    width: min(100%, 36em); height: min(94.8dvh, 60em); min-height: 48em;
+    grid-template: auto 36% minmax(0, 1fr) / minmax(0, 1fr);
+    gap: 1.08em;
+  }
+  .voyage-head { gap: 1em; }
+  .voyage-head h2 { font-size: 1.62em; }
+  .voyage-head small { display: none; }
+  .itinerary { gap: .54em; }
+  .act-route { gap: .46em; padding-left: 1.74em; }
+  .act-marker { left: calc(-1.05em - 1px); }
+  .act-leg[data-state="complete"] .act-marker { width: 1.07em; height: 1.07em; }
+  .act-label { font-size: .86em; letter-spacing: .14em; }
+  .act-legend h3 { font-size: 1.4em; margin: .15em 0 .1em; }
+  .act-route-line { font-size: .86em; }
+  .act-leg[data-act="1"] { --horizon: 38%; }
+  .next-port { gap: .7em; min-height: 1.55em; }
+  .next-port .glyph { width: 1.13em; height: 1.13em; }
+  .next-port > div { display: flex; align-items: center; gap: .8em; }
+  .next-port .kicker { font-size: .88em; letter-spacing: .11em; }
+  .next-port strong { font-size: 1.17em; margin-top: 0; }
+  .voyage-hint { font-size: .88em; line-height: 1.1; margin: -.26em 0 0 2.13em; }
+  .itinerary:has(.voyage-hint) .act-route { gap: .33em; }
+  .muster { gap: .87em; grid-template-rows: auto minmax(0, 1fr) 5.3em auto auto; }
+  .crew-head .kicker, .select-rank .kicker { font-size: .99em; letter-spacing: .13em; }
+  .crew-head .inspect { padding: .55em; }
+  .voyage-setup .callsign input { height: 2.35em; }
+  .officer-art { right: 0; width: 44%; max-width: 12.8em; height: 110%; top: -5%; translate: none; }
+  .officer-copy h3 { font-size: 1.54em; margin: .18em 0 .34em; }
+  .officer-copy .kicker { font-size: .86em; letter-spacing: .13em; }
+  .officer-copy p { font-size: .92em; }
+  .officer-copy .ability { margin-top: .5em; font-size: 1.04em; }
+  .select-rank { padding-top: .15em; }
+  .difficulty-options { margin: .48em 0 .38em; gap: .37em; }
+  .difficulty-options .challenge { font-size: 1.06em; padding-block: .69em; }
+  .difficulty-detail { font-size: .88em; }
+  .departure { height: 3.64em; gap: .58em; }
+  .departure .depart { font-size: 1.26em; }
+  .departure:has(.join) .depart { font-size: 1.03em; letter-spacing: .05em; }
+  .departure:has(.join) .depart .glyph { right: .65em; }
+  .departure .join input { letter-spacing: .075em; font-size: .93em; }
+  .join .join-room { font-size: 1.1em; padding-inline: .72em; }
+}
+@media (max-height: 720px) and (max-aspect-ratio: 21/20), (max-width: 700px) and (min-height: 554px) and (max-height: 685px) {
+  .menu.voyage { --size: clamp(12px, 1.96dvh, 14px); padding-block: max(1.8dvh, env(safe-area-inset-top)) max(1.8dvh, env(safe-area-inset-bottom)); }
+  .voyage-setup { min-height: 44.9em; height: 96.4dvh; gap: .65em; grid-template-rows: auto 37.7% minmax(0, 1fr); }
+  .voyage-head .reel-back { padding-block: .5em; }
+  .voyage-head h2 { font-size: 1.48em; }
+  .act-legend { padding-left: .75em; }
+  .act-legend h3 { font-size: 1.28em; }
+  .itinerary { gap: .31em; }
+  .voyage-hint { font-size: .85em; margin-top: 0; }
+  .muster { gap: .56em; grid-template-rows: auto minmax(0, 1fr) 4.58em auto auto; }
+  .crew-head .inspect { padding: .4em .56em; }
+  .voyage-setup .callsign input { height: 2.15em; }
+  .departure { height: 3.14em; }
+  .difficulty-options .challenge { padding-block: .56em; }
+  .officer-copy h3 { font-size: 1.41em; margin-block: .11em; }
+  .officer-copy .ability { margin-top: .24em; }
+  .officer-art { width: min(39%, 9em); }
+  .officer-copy p { font-size: .9em; line-height: 1.13; }
+  .officer-copy .kicker { display: block; }
+  .itinerary:has(.voyage-hint) .act-route-line { font-size: .8em; }
+}
+@media (max-height: 605px) and (max-aspect-ratio: 21/20), (max-width: 700px) and (min-height: 554px) and (max-height: 605px) {
+  .muster { gap: .49em; grid-template-rows: auto minmax(0, 1fr) 4.15em auto auto; }
+  .officer-art { width: min(36%, 8.6em); }
+}
+@media (min-aspect-ratio: 21/20) and (max-height: 606px) and (min-width: 701px),
+       (min-aspect-ratio: 21/20) and (max-height: 553px) {
+  .menu.voyage {
+    --size: clamp(11px, min(1.68vw, 3.08dvh), 16px);
+    padding: max(2.6dvh, env(safe-area-inset-top)) max(3.7vw, env(safe-area-inset-right))
+      max(2.6dvh, env(safe-area-inset-bottom)) max(3.7vw, env(safe-area-inset-left));
+  }
+  .voyage-setup { min-height: 26.6em; height: 94.8dvh; gap: .83em 4.3vw; }
+  .voyage-head { gap: 1.15em; }
+  .voyage-head .reel-back { padding-block: .56em; }
+  .voyage-head h2 { font-size: 1.6em; }
+  .voyage-head small { font-size: 1.05em; }
+  .act-route { gap: .5em; }
+  .act-legend h3 { font-size: 1.62em; margin: .17em 0 .1em; }
+  .act-route-line { font-size: .93em; }
+  .itinerary { gap: .69em; }
+  .next-port { min-height: 1.95em; gap: .66em; }
+  .next-port > div { display: flex; align-items: center; gap: 1em; }
+  .next-port .kicker { letter-spacing: .13em; }
+  .next-port strong { font-size: 1.26em; margin: 0; }
+  .voyage-hint { margin: -.41em 0 0 2.36em; line-height: 1.19; }
+  .muster { gap: .7em; grid-template-rows: auto minmax(0, 1fr) 5em auto auto; }
+  .crew-head .kicker, .select-rank .kicker { font-size: 1em; letter-spacing: .12em; }
+  .officer-copy .kicker { font-size: .85em; display: block; }
+  .officer-copy h3 { font-size: 1.63em; margin: .13em 0 .14em; }
+  .officer-copy p { font-size: .92em; }
+  .officer-copy .ability { font-size: 1.04em; margin-top: .42em; }
+  .officer-art { width: 38%; right: 1em; height: 109%; }
+  .select-rank { padding-top: 0; }
+  .difficulty-options { margin: .47em 0 .36em; }
+  .difficulty-options .challenge { font-size: 1.07em; padding: .52em .15em; }
+  .departure { height: 3.11em; }
+  .departure .depart { font-size: 1.21em; }
+  .departure .join input { letter-spacing: .06em; }
+  .departure:has(.join) .depart { font-size: 1.06em; }
+  .join .join-room { padding-inline: .78em; }
+}
+@media (max-height: 350px) and (min-aspect-ratio: 21/20), (max-width: 700px) and (max-height: 553px) and (min-aspect-ratio: 21/20) {
+  .menu.voyage { --size: 11px; }
+  .voyage-setup { gap: .58em 3.6vw; min-height: 26.3em; }
+  .muster { gap: .6em; grid-template-rows: auto minmax(0, 1fr) 4.3em auto auto; }
+  .itinerary { gap: .48em; }
+  .act-legend h3 { font-size: 1.39em; }
+  .act-legend { padding-left: .8em; }
+  .act-label, .act-route-line { font-size: .86em; }
+  .difficulty-options { gap: .28em; }
+  .officer-copy h3 { font-size: 1.43em; }
+  .officer-copy .ability { margin-top: .28em; }
+  .officer-copy p { display: none; }
+  .officer-art { right: 0; }
+  .departure:has(.join) .depart { letter-spacing: .04em; font-size: 1em; }
+  .join .join-room { padding-inline: .62em; }
+}
+
+@keyframes board-voyage { from { opacity: 0; } }
+:root[data-motion="full"] .voyage-setup { animation: board-voyage .24s ease-out; }

@@ -1,0 +1,98 @@
+{
+  "narrator": {
+    "service": "eleven",
+    "model": "eleven_v4",
+    "voice": "JBFqnCBsd6RMkjVDRZzb",
+    "name": "George"
+  },
+  "maro": {
+    "service": "eleven",
+    "model": "eleven_v4",
+    "voice": "pFZP5JQG7iQjIQuC4Bku",
+    "name": "Lily"
+  },
+  "kaito": {
+    "service": "eleven",
+    "model": "eleven_v4",
+    "voice": "IKne3meq5aSn9XLyUdCD",
+    "name": "Charlie"
+  },
+  "adeyemi": {
+    "service": "eleven",
+    "model": "eleven_v4",
+    "voice": "nPczCjzI2devNBz1zQrb",
+    "name": "Brian"
+  },
+  "elias": {
+    "service": "eleven",
+    "model": "eleven_v4",
+    "voice": "onwK4e9ZLuTAKqWW03F9",
+    "name": "Daniel"
+  },
+  "juno": {
+    "service": "eleven",
+    "model": "eleven_v4",
+    "voice": "FGY2WhTYpPnrIDTdsKH5",
+    "name": "Laura"
+  },
+  "mira": {
+    "service": "eleven",
+    "model": "eleven_v4",
+    "voice": "XrExE9yKIg1WjnnlVkGX",
+    "name": "Matilda"
+  },
+  "reyes": {
+    "service": "eleven",
+    "model": "eleven_v4",
+    "voice": "cjVigY5qzO86Huf0OWal",
+    "name": "Eric"
+  },
+  "pip": {
+    "service": "eleven",
+    "model": "eleven_v4",
+    "voice": "SAz9YHcvj6GT2YYXdXww",
+    "name": "River"
+  },
+  "ilma": {
+    "service": "eleven",
+    "model": "eleven_v4",
+    "voice": "EXAVITQu4vr4xnSDxMaL",
+    "name": "Sarah"
+  },
+  "tessaly": {
+    "service": "sound",
+    "model": "Sound",
+    "voice": "Vane-register",
+    "anchor": "94dc4976b2e8f7b5cc2f3c1b51f0b4802ff264b878f0d04ca18dd46665b697ba",
+    "sessions": {
+      "Vane-register": "94dc4976b2e8f7b5cc2f3c1b51f0b4802ff264b878f0d04ca18dd46665b697ba",
+      "Vane-memory": "a4c7ab085ce7b10c1977cc19bde2404d8a1142da76c528333fbe64f863b7383b",
+      "Vane-pier": "36f79290a63b8827b35fc4a107b0844ac6bc0d86dd81784874574b597464f991",
+      "Vane-garrison": "cbd1515d8a7def8330433aa438cdfa98e211062e423980db40bfad812bc1bea8",
+      "Vane-reckoning": "eaf2ca442910d4d287ea4567b93e57db66dda382b0e9b464b57af52734aabe25",
+      "Vane-cinders": "ea6f0c95e12519bed54dbc9b709ceab07cf04e797edba376e4c698afecb0fa96"
+    }
+  },
+  "vael": {
+    "service": "local",
+    "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "voice": "vael-calm",
+    "anchor": "ae3133086b7518919b33e8ae1bc66f8f83ced77a651dde44596afa60c92ddc67",
+    "sessions": {
+      "vael-calm": "ae3133086b7518919b33e8ae1bc66f8f83ced77a651dde44596afa60c92ddc67",
+      "vael-stern": "666eda88ff97892a403c2e0cb79ac9dbf6c8f27cde100c386368c4524c8a7c9b"
+    }
+  },
+  "corvane": {
+    "service": "local",
+    "model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "voice": "corvane-calm",
+    "anchor": "d76268a92a3c9fdf1822a17bdf27f2fb8ff0091676dbde0db147437e2775615c",
+    "sessions": {
+      "corvane-calm": "d76268a92a3c9fdf1822a17bdf27f2fb8ff0091676dbde0db147437e2775615c",
+      "corvane-sad": "b6b6c572a41794528fbaa64e127a75b82530e3cdd37956c5a381bd0b86b30e1b",
+      "corvane-shout": "b397a6a32367cd2ba8654f8b346022a1529f448159bf07362e8d4d19ce444f98",
+      "corvane-stern": "098c671ac024afe8e252339d479a608e027f488d0e006f63953140f24532555c"
+    }
+  }
+}

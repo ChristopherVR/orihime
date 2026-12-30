@@ -4,7 +4,9 @@ import { Armada, type Rank } from './armada.ts';
 import { scatter, span, type Blasts } from './blasts.ts';
 import type { Effects } from './fx.ts';
 import { VESSELS, earthship } from './ships.ts';
+import { courier } from './lys.ts';
 import type { View } from '../session.ts';
+import { DANGER } from '../colors.ts';
 import { glowSprite, type Skin } from './toon.ts';
 
 const { PI, sin, random, min } = Math;
@@ -46,8 +48,9 @@ export class Fleet {
   private shots: Volley[] = [];
   private next = 1;
   private host: Armada | null = null;
+  private inbound: ReturnType<typeof courier> | null = null;
   private mid = 0;
-  private hunter: { root: THREE.Group; pose: (t: number, power: number) => void; skin: Skin; x: number } | null = null;
+  private hunter: { root: THREE.Group; eye: THREE.Object3D; pose: (t: number, power: number) => void; skin: Skin; lead: number; z: number } | null = null;
 
   muster(stage: StageId | null): void {
     for (const s of this.ships) s.skin.dispose();
@@ -55,6 +58,8 @@ export class Fleet {
     [this.ships, this.shots] = [[], []];
     this.hunter?.skin.dispose();
     this.hunter = null;
+    this.inbound?.skin.dispose();
+    this.inbound = null;
     this.next0 = false;
     this.host?.dispose();
     this.host = null;
@@ -110,28 +115,52 @@ export class Fleet {
   }
   private next0 = false;
 
-  /** The Carrion, coming after you down the ice. */
-  private chase(view: View, t: number, dt: number, cx: number, cz: number): void {
+  /** Draw the barrage together with the pursuing ship. Return the hazard handled here. */
+  chase(view: View, t: number, dt: number, cam: { x: number; z: number; h: number }, camera: THREE.PerspectiveCamera, fx: Effects) {
     const b = STAGES[view.stage].barrage;
-    const on = !!b && !!(view.done & 2);
-    if (on && !this.hunter) {
+    const on = !!b && !!(view.done & (1 << b.after));
+    if (this.hunter) this.hunter.root.visible = on;
+    if (!on) return;
+    if (!this.hunter) {
       const c = VESSELS.carrion!();
       c.root.scale.multiplyScalar(2.1);
       c.root.rotation.y = PI;
+      c.spinal!.name = 'Pursuit gun';
       const root = new THREE.Group();
       root.add(c.root);
       c.skin.solid.color.setScalar(0.42);
       c.skin.flash.value.set('#0c1024');
       this.root.add(root);
-      this.hunter = { root, skin: c.skin, x: cx + 3200, pose: (q, power) => c.pose(q, { thrust: 1, power, aim: 0, limp: false }) };
+      this.hunter = { root, skin: c.skin, eye: c.spinal!, lead: 1.65, z: cam.z - 240, pose: (q, power) => c.pose(q, { thrust: 1, power, aim: 0, limp: false }) };
     }
     const h = this.hunter;
-    if (!h) return;
-    h.root.visible = on;
-    h.x += (Math.max(cx + 1050, -6600) - h.x) * min(1, dt * 0.5);
-    h.root.position.set(h.x, -430 + sin(t * 0.6) * 12, cz - 420);
-    const aim = view.hazards.find((q) => q.kind === 'beam' && !q.owner && q.warn > 60);
-    h.pose(t, aim ? min(1, 1 - aim.delay / aim.warn) : 0.15);
+    const aim = view.hazards.find((q) => q.kind === 'beam' && !q.owner && !q.from);
+    h.lead += ((view.active === 3 ? 1.07 : .72) + .105 * sin(t * .73) - h.lead) * min(1, dt * 1.65);
+    // Acquire the marked lane during the first half-second. Once locked, recoil and camera motion
+    // must never separate the muzzle from the collision line, even in a wide co-op shot.
+    const lockIn = aim ? (aim.delay - aim.warn + 30) / 60 : 1;
+    h.z += ((aim?.y ?? cam.z - 115) - h.z) * (lockIn <= 0 ? 1 : min(1, dt / lockIn));
+    const aft = view.players.reduce((x, p) => p.state !== 'dead' ? Math.max(x, p.x + 275) : x, cam.x);
+    const x = min(aim?.x ?? Infinity, Math.max(aft, cam.x + h.lead * cam.h * camera.aspect / 2));
+    const power = aim ? min(1, 1 - aim.delay / aim.warn, aim.life / 8) : .09;
+    h.pose(t, power);
+    // The pursuer flies below the playable plane. Project the entire beam down the same
+    // camera rays, including its width and far end, so its footprint stays true to the warning.
+    const depth = -430 + sin(t * .6) * 12;
+    const scale = (camera.position.y - depth) / (camera.position.y - 4);
+    const muzzle = camera.position.clone().lerp(new THREE.Vector3(x, 4, h.z), scale);
+    h.root.position.set(0, 0, 0);
+    const bow = h.eye.getWorldPosition(new THREE.Vector3());
+    h.root.position.copy(muzzle).sub(bow);
+    if (!aim) return;
+    const len = aim.len - (aim.x - x);
+    if (aim.delay > 0) {
+      fx.decal('lane', { x, z: aim.y, y: 4, a: aim.a, r: aim.r, len, k: power, color: DANGER });
+    } else {
+      fx.beam(muzzle.x, muzzle.y, muzzle.z, aim.a, len * scale, aim.r * scale, '#ff4528', power, .55);
+      fx.light(x - 260, 4, aim.y, '#ff7a4a', 1.6 * power);
+    }
+    return aim;
   }
 
   update(view: View, t: number, dt: number, cx: number, cz: number, fx: Effects, blasts: Blasts): void {
@@ -146,7 +175,20 @@ export class Fleet {
       this.host.shift.ours.copy(to);
       this.host.tick(t, dt);
     }
-    this.chase(view, t, dt, cx, cz);
+    const incoming = view.stage === 'saturn' && view.siege > 0 && view.siege <= 9 * 60;
+    if (incoming && !this.inbound) {
+      this.inbound = courier();
+      this.inbound.root.scale.setScalar(1.6);
+      this.root.add(this.inbound.root);
+    }
+    if (this.inbound) {
+      const k = 1 - view.siege / (9 * 60);
+      const g = this.inbound.root;
+      g.visible = incoming;
+      g.position.set(cx - 1640 + k * 1960, -620, cz - 1040 + 160 * k);
+      g.rotation.set(0.37 * t, -0.12, -0.075);
+      this.inbound.pose(t, { thrust: 1.15, power: 0, aim: 0, limp: false });
+    }
     for (const s of this.ships) {
       const at = s.x + s.drift * t - cx;
       s.root.position.set(cx + ((((at + WIDE / 2) % WIDE) + WIDE) % WIDE) - WIDE / 2, s.y + sin(t * 0.5 + s.x) * 9 - s.sink * s.sink * 26, s.z);

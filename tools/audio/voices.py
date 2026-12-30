@@ -1,9 +1,9 @@
-"""Invent the cast's voices and perform every line in src/story, offline, with Qwen3-TTS (Apache-2.0).
+"""Perform local dialogue with Qwen3-TTS (Apache-2.0). Only the roles assigned to this studio in roster.json may use it.
 
 usage: python tools/audio/voices.py cast [who ...]    invent voices and record a reference in each feeling
        python tools/audio/voices.py lines [--all]     perform new or changed lines from those references
 
-Voices are made up from the descriptions in actors.ts; no recording of a real person is used anywhere. References
+Local voices are made up from the descriptions in actors.ts. References
 live in tools/audio/cast, so a line written next year still sounds like the same person. Several takes of every line
 are made and the best kept: a transcriber checks the words, and the voice print and pitch check who said them.
 Needs a graphics card with 6 GB free, qwen-tts, faster-whisper and ffmpeg.
@@ -11,6 +11,7 @@ Needs a graphics card with 6 GB free, qwen-tts, faster-whisper and ffmpeg.
 import hashlib, json, os, pickle, re, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
+from roster import ROSTER, digest, require
 from pathlib import Path
 import numpy as np
 
@@ -102,7 +103,10 @@ def casting(only):
     need = {}
     for l in d['lines']:
         need.setdefault(l['who'], {'calm'}).add(l['feel'])
-    who = only or [w for w in d['actors'] if w not in book or not need.get(w, set()) <= set(book[w])]
+    who = only or [w for w in d['actors'] if w not in ROSTER and (w not in book or not need.get(w, set()) <= set(book[w]))]
+    for actor in who:
+        if actor in ROSTER:
+            sys.exit(f'{actor} already has a locked voice in roster.json.')
     N = 8
     torch.manual_seed(7)
     model, raw = load('VoiceDesign'), {}
@@ -199,9 +203,42 @@ def perform(everything):
     OUT.mkdir(parents=True, exist_ok=True)
     old = json.loads(STAMP.read_text()) if STAMP.exists() and not everything else {}
     times = json.loads(TIMES.read_text()) if TIMES.exists() else {}
-    ref = lambda l: l['feel'] if l['feel'] in book[l['who']] else 'calm'
-    want = {l['id']: hashlib.sha1(json.dumps([l['text'], l['who'], ref(l), l['fx'], book[l['who']][ref(l)], SAY]).encode()).hexdigest()[:12] for l in lines}
-    todo = [l for l in lines if old.get(l['id']) != want[l['id']] or not (OUT / f"{l['id']}.ogg").exists()]
+    def ref(line):
+        who, feel = line['who'], line['feel']
+        return feel if who+'-'+feel in ROSTER[who]['sessions'] else 'calm'
+    local_lines = [l for l in lines if ROSTER[l['who']]['service'] == 'local']
+    want = {l['id']: hashlib.sha1(json.dumps([l['text'], l['who'], ref(l), l['fx'], book[l['who']][ref(l)], SAY]).encode()).hexdigest()[:12] for l in local_lines}
+    remote = json.loads((STAMP.parent / 'eleven.lock.json').read_text(encoding='utf8'))
+    sound = json.loads((STAMP.parent / 'sound.lock.json').read_text(encoding='utf8'))
+    if remote.keys() & sound.keys():
+        sys.exit('A line has two recording sources. Check the cast locks.')
+    remote.update(sound)
+    for line in lines:
+        key = line['id']
+        service = ('sound' if key in sound else 'eleven') if key in remote else 'local'
+        role = ROSTER[line['who']]
+        if role['service'] != service:
+            sys.exit(f"{key} requires its assigned {role['service']} recording. No substitutions.")
+        if service == 'local':
+            require(line['who'],service)
+        if service == 'local' and role['model'] != 'Qwen/Qwen3-TTS-12Hz-1.7B-Base':
+            sys.exit('This local model has not been assigned to ' + line['who'])
+    for line in lines:
+        key = line['id']
+        if key in remote:
+            take = remote[key]
+            if (take['actor'] != line['who'] or any(take[k] != line[k] for k in ('text', 'fx', 'feel'))
+                    or key not in times or not (OUT / f'{key}.ogg').is_file()):
+                studio = 'lastbell.py' if key in sound else 'eleven.py'
+                sys.exit(f'{key} needs an updated recording. Check {studio} before mastering the rest.')
+            want[key] = ('sound:' if key in sound else 'eleven:') + take['take']
+    todo = [l for l in lines if l['id'] not in remote and
+            (old.get(l['id']) != want[l['id']] or not (OUT / f"{l['id']}.ogg").exists())]
+    local_book = json.loads((STAMP.parent / 'local.lock.json').read_text(encoding='utf8'))
+    for line in local_lines:
+        key = line['id']
+        if line not in todo and digest(OUT / f'{key}.ogg') != local_book[key]['master']:
+            sys.exit(f'Changed audio for {key}. Restore its master before recording.')
     if todo:
         torch.manual_seed(11)
         base, ear = load('Base'), Ear()
@@ -246,11 +283,14 @@ def perform(everything):
             if fault > .3:
                 print(f"CHECK {l['id']} ({fault:.2f}, like {like:.2f})\n  wanted {l['text']}\n  heard  {h}")
     times = {k: times[k] for k in want}
-    TIMES.write_text(json.dumps(times, indent=1) + '\n')
-    STAMP.write_text(json.dumps(want, indent=1) + '\n')
-    for f in OUT.glob('*.ogg'):
-        if f.stem not in want:
-            f.unlink()
+    TIMES.write_text(json.dumps(times, indent=1) + '\n', encoding='utf8', newline='\n')
+    STAMP.write_text(json.dumps(want, indent=1) + '\n', encoding='utf8', newline='\n')
+    local = {l['id']:{'actor':l['who'], 'text':l['text'], 'fx':l['fx'], 'feel':l['feel'],
+             'model':ROSTER[l['who']]['model'], 'anchor':ROSTER[l['who']]['anchor'],
+             'session':l['who']+'-'+ref(l),
+             'source':ROSTER[l['who']]['sessions'][l['who']+'-'+ref(l)],
+             'take':want[l['id']], 'master':digest(OUT / (l['id']+'.ogg'))} for l in lines if l['id'] not in remote}
+    (STAMP.parent/'local.lock.json').write_text(json.dumps(local, indent=1)+'\n', encoding='utf8', newline='\n')
     print(f'{len(todo)} performed, {len(want)} total, {sum(times.values()):.0f}s of speech')
 
 

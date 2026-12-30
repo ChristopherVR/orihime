@@ -1,0 +1,242 @@
+/* One logotype across the three illustrated covers. */
+:root {
+  --title: 'Cinzel', Georgia, serif;
+  --label: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --brass: #efc98b;
+  --porcelain: #fff6df;
+}
+.menu {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  isolation: isolate;
+  overflow: auto;
+  background: #050c1c;
+}
+.key-art {
+  position: fixed;
+  width: auto;
+  height: min(100dvh, 61vw);
+  aspect-ratio: 1672 / 941;
+  top: 0;
+  right: 0;
+  z-index: -2;
+  pointer-events: none;
+  background: url('./art/orihime.webp') center / contain no-repeat;
+}
+.key-art.title-rim { background-image: url('./art/painted/last-star.webp'); }
+.key-art.title-forge {
+  background: linear-gradient(transparent, transparent), url('./art/painted/nightforge.webp') center / cover no-repeat;
+  isolation: isolate;
+}
+.menu::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(90deg, #01071785, transparent 50%),
+    linear-gradient(0deg, #03091a57, transparent 21%),
+    radial-gradient(ellipse 48% 72% at 0 72%, #03091ad9, transparent);
+}
+.menu:not(.main)::before { background: linear-gradient(112deg, #050d1be8 10%, #07132cda 65%, #12193890); backdrop-filter: blur(3px); }
+
+.menu.main {
+  --edge: clamp(36px, 6.5vw, 190px);
+  --size: clamp(16px, min(1.44vw, 2.55vh), 32px);
+  --row: clamp(40px, 6.6vh, 82px);
+  grid-template: auto minmax(max-content, 1fr) auto / minmax(0, 1fr);
+  align-items: center;
+  padding: max(12.5dvh, env(safe-area-inset-top)) 5.7vw max(6.3dvh, env(safe-area-inset-bottom)) max(var(--edge), env(safe-area-inset-left));
+  gap: 4vh 4vw;
+  color: var(--porcelain);
+}
+.masthead {
+  grid-area: 1 / 1;
+  position: relative;
+  justify-self: start;
+  font-size: clamp(54px, min(7.55vw, 14.2vh), 210px);
+  text-transform: uppercase;
+  text-align: center;
+  width: max-content;
+}
+.masthead small {
+  display: block;
+  font: 500 .142em/1.22 Barlow, sans-serif;
+  letter-spacing: .5em;
+  padding-left: .5em;
+  color: #e4e9f2;
+  text-shadow: 0 0 16px #76acfa77;
+}
+.masthead h1 {
+  position: relative;
+  font: 500 1em/1.16 var(--title);
+  letter-spacing: .046em;
+  margin-inline: -.026em -.074em;
+  background: linear-gradient(#fbfdff 15%, #fff7e7 52%, #ecd6ad 78%, #c89b65 89%);
+  color: transparent;
+  background-clip: text;
+  filter: drop-shadow(0 .02em .16em #c5985d30);
+}
+.masthead h1::after {
+  content: '';
+  position: absolute;
+  top: -.055em;
+  left: -.256em;
+  width: 2.8em;
+  height: 1.3em;
+  background: url('./art/orbit.svg') center / contain no-repeat;
+}
+.masthead em {
+  display: flex;
+  align-items: center;
+  gap: 1.25em;
+  margin: .25em 0 0;
+  font: 500 .16em/1.1 var(--label);
+  letter-spacing: .27em;
+  color: var(--brass);
+}
+.masthead em::before, .masthead em::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, #edc07fbd); }
+.masthead em::after { transform: rotate(180deg); }
+.masthead em i { width: .34em; height: .34em; background: currentColor; rotate: 45deg; }
+
+.deck { grid-area: 2 / 1; width: clamp(300px, min(28vw, 54vh), 630px); max-width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); gap: .3em; font-size: var(--size); align-content: center; }
+.deck .btn, .utilities .btn {
+  border: 0;
+  display: flex;
+  gap: .9em;
+  align-items: center;
+  min-height: var(--row);
+  padding: 0 1.12em;
+  font: 500 1.17em/1 var(--label);
+  color: #ecf3ff;
+  text-transform: uppercase;
+  letter-spacing: .12em;
+  white-space: nowrap;
+  text-align: left;
+  clip-path: none;
+  background: transparent;
+  transition: color .2s, background-color .2s, translate .2s;
+}
+.deck .btn { position: relative; border: 1px solid transparent; border-image: linear-gradient(90deg, #7597cb75, #7597cb10) 1; border-width: 0 0 1px; background: linear-gradient(90deg, #21396383, #172b4733 77%, transparent); }
+.deck .btn .glyph, .utilities .btn .glyph { color: var(--brass); width: 1.07em; height: 1.07em; stroke-width: 1.55; }
+.deck .btn:is(:hover:not(:disabled), :focus-visible) { background: linear-gradient(90deg, #22527bcb, transparent); translate: .18em 0; color: white; border-image-source: linear-gradient(90deg, #e4c18e, transparent); }
+.deck .btn:focus-visible, .utilities .btn:focus-visible { box-shadow: inset 0 0 0 2px #f7e2ad; }
+.deck .sail {
+  min-height: calc(var(--row) * 1.32);
+  padding-left: .91em;
+  gap: .74em;
+  background: linear-gradient(99deg, #f2c880, #ffedbd 48%, #e7b36b);
+  border: 0;
+  clip-path: polygon(0 0, calc(100% - .72em) 0, 100% .72em, 100% 100%, 0 100%);
+  font-size: 1.38em;
+  font-weight: 600;
+  color: #0c1628;
+}
+.deck .sail::before { content: ''; position: absolute; inset: 4px; border: 1px solid #75512865; clip-path: inherit; }
+.deck .sail::after { content: ''; margin-left: auto; width: .38em; height: .38em; border: solid currentColor; border-width: 1.5px 1.5px 0 0; rotate: 45deg; }
+.deck .sail .glyph { fill: currentColor; color: #172033; width: .97em; }
+.deck .sail:is(:hover:not(:disabled), :focus-visible) { background: linear-gradient(100deg, #ffda98, #fff4d9 63%, #ffca7a); color: #0c1628; }
+.deck .sail:focus-visible::before { border: 2px solid #3d4860; }
+.where { font-size: .84em; line-height: 1.28; color: #c0cfe4; margin: .2em 0 .85em; letter-spacing: .026em; }
+.utilities { grid-area: 3 / 1; display: flex; gap: 1.4em; font-size: var(--size); margin-left: -.24em; }
+.utilities .full-screen span { display: none; }
+.utilities .btn { color: #c4d3e7; font-size: .99em; padding: .6em .25em; min-height: 0; gap: .45em; letter-spacing: .085em; }
+.utilities .btn .glyph { width: 1.27em; height: 1.27em; color: #b4c8e1; }
+.utilities .btn:hover:not(:disabled) { background: transparent; color: var(--brass); translate: 0 -2px; }
+.menu > .note:empty { display: none; }
+.menu > .note { z-index: 3; position: fixed; bottom: 12vh; left: var(--edge, 5vw); max-width: min(360px, 87vw); padding: .45em .8em; background: #101e38; color: #ffe3ad; border-left: 2px solid; }
+
+.kicker { text-transform: uppercase; font: 600 .96em/1.2 var(--label); color: var(--brass); letter-spacing: .21em; }
+@media (min-aspect-ratio: 16/9) {
+  .key-art { mask-image: linear-gradient(90deg, transparent, black 36%); }
+}
+@media (max-aspect-ratio: 5/3) {
+  .key-art { mask-image: linear-gradient(black 76%, transparent 99%); }
+  .menu.main { --row: min(6.35dvh, 6.65vw); --size: clamp(15px, 1.7vw, 32px); }
+  .deck { width: min(34vw, 55dvh); min-width: 17em; }
+  .menu.main::before { background: linear-gradient(90deg, #030919a6 10%, transparent 58%); }
+}
+@media (max-aspect-ratio: 6/5), (max-width: 760px) and (min-height: 610px) {
+  .menu.main {
+    --size: clamp(15px, min(3.9vw, 2.05dvh), 24px);
+    --row: clamp(37px, 5.8dvh, 66px);
+    grid-template-rows: auto minmax(min-content, 1fr) auto;
+    justify-items: center;
+    padding: max(4.1dvh, env(safe-area-inset-top)) 6vw max(3.75dvh, env(safe-area-inset-bottom));
+    gap: 2.8dvh;
+  }
+  .menu.main .masthead { font-size: min(15.7vw, 9.25dvh); justify-self: center; }
+  .menu.main .masthead em { font-size: max(.165em, 11px); letter-spacing: .23em; }
+  .menu.main .masthead small { font-size: max(.15em, 9px); }
+  .menu.main .key-art {
+    height: min(49dvh, 96vw);
+    top: 15.4dvh;
+    right: min(0px, (100vw - min(87.1dvh,171vw)) * .067);
+    mask-image: linear-gradient(transparent, black 12%, black 71%, transparent 99%);
+  }
+  .menu.main .key-art:is(.title-rim, .title-forge) {
+    height: min(48dvh, 103vw);
+    top: 15dvh;
+    right: min(0px, (100vw - min(85.3dvh,183vw)) * .19);
+    mask-image: linear-gradient(transparent, black 11%, black 70%, transparent 99%);
+  }
+  .menu.main::before {
+    background: radial-gradient(ellipse at 50% 5%, #19315070, transparent 32%),
+      linear-gradient(0deg, #03091a 26%, #03091ad1 44%, transparent 56%);
+  }
+  .menu.main .deck, .utilities { width: min(100%, 48dvh, 520px); min-width: 0; }
+  .menu.main .deck { align-self: end; gap: .22em; }
+  .deck .sail { justify-content: center; padding-inline: .6em; }
+  .deck .sail::after { margin-left: 0; position: absolute; right: 1em; }
+  .where { margin: .18em 0 .54em; text-align: center; font-size: .93em; }
+  .utilities { margin: 0; gap: .6em; justify-content: space-between; }
+  .utilities .btn { padding-inline: .12em; letter-spacing: .06em; }
+  .menu > .note { inset: auto 5vw 7vh; margin: auto; }
+}
+@media (max-aspect-ratio: 6/5) and (min-aspect-ratio: 11/20) {
+  .menu.main .masthead { font-size: 8.4dvh; }
+  .menu.main .key-art, .menu.main .key-art:is(.title-rim, .title-forge) { top: 18.7dvh; }
+}
+@media (min-aspect-ratio: 6/5) and (max-aspect-ratio: 5/3) {
+  .menu.main .key-art.title-forge { height: 56.3vw; }
+}
+@media (max-aspect-ratio: 6/5) and (min-aspect-ratio: 4/5) {
+  .menu.main .key-art, .menu.main .key-art:is(.title-rim, .title-forge) {
+    height: 59dvh;
+    right: 0;
+    mask-image: linear-gradient(transparent 5%, black 19%, black 57%, transparent 93%);
+  }
+}
+@media (max-height: 650px) and (min-aspect-ratio: 6/5) {
+  .menu.main {
+    --edge: 5.5vw;
+    --row: clamp(30px, 8dvh, 46px);
+    --size: clamp(13px, min(1.9vw, 3.6dvh), 17px);
+    padding-block: max(6.2dvh, env(safe-area-inset-top)) max(3.9dvh, env(safe-area-inset-bottom));
+    gap: 2dvh;
+  }
+  .menu.main .masthead { font-size: min(7.8vw, 13dvh); }
+  .menu.main .masthead em { font-size: max(.18em, 10px); letter-spacing: .2em; }
+  .menu.main .masthead small { font-size: max(.16em, 8px); }
+  .deck { width: clamp(213px, 33.6vw, 345px); min-width: 0; gap: .15em; }
+  .deck .btn { padding-inline: .8em; font-size: 1.12em; }
+  .deck .sail { min-height: calc(var(--row) * 1.3); font-size: 1.23em; }
+  .where { margin: .06em 0 .36em; font-size: .91em; }
+  .utilities { gap: 1em; }
+  .utilities .btn { padding: .54em .22em; letter-spacing: .05em; }
+  .menu > .note { inset: auto 1rem 5vh auto; }
+}
+@media (max-width: 365px) {
+  .utilities { gap: .35em; }
+  .utilities .btn { gap: .36em; font-size: .94em; letter-spacing: .035em; }
+}
+@media (max-height: 680px) and (max-aspect-ratio: 6/5) {
+  .menu.main { --row: 5.9dvh; gap: 1.57dvh; padding-block: 3.8dvh 2.6dvh; }
+  .menu.main .deck { gap: .1em; }
+  .menu.main .sail { font-size: 1.25em; }
+  .menu.main .key-art { top: 14dvh; height: 46dvh; }
+}
+
+@keyframes return-title { from { opacity: 0; } }
+:root[data-motion="full"] .menu.main > :is(.masthead, .deck, .utilities) { animation: return-title .24s ease-out; }

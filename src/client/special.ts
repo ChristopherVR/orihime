@@ -1,10 +1,15 @@
-import { PLAYER } from '../sim/data.ts';
+import { HEROES } from '../sim/items.ts';
+import { specialCost } from '../sim/player.ts';
 import { STAGES, type StageId } from '../sim/stages.ts';
 import type { Player } from '../sim/types.ts';
 
-/** What the special is where you are standing, and how much charge it takes. The old Magpie has no Dawn Cannon, only every gun at once. */
-export function specialOf(p: Player, stage: StageId): { name: string; short: string; at: number } {
-  if (p.craft !== 'ship') return { name: 'Special', short: 'Special', at: PLAYER.special.meter };
-  return STAGES[stage].vessel === 'magpie' ? { name: 'Full salvo', short: 'Salvo', at: 50 } : { name: 'Dawn Cannon', short: 'Cannon', at: 100 };
+const quick = { kaito: 'Lance', mira: 'Shock', juno: 'Swarm', reyes: 'Field' };
+const technique = { kaito: 'Piercing lance', mira: 'Hull-breaker', juno: HEROES.juno.special, reyes: HEROES.reyes.special };
+/** The Magpie spends half a bar to launch every missile. The Orihime
+ * spends a whole bar, then needs a few seconds to charge the cannon. */
+export function specialOf(p: Player) {
+  const at = specialCost(p);
+  if (p.craft !== 'ship') return { name: technique[p.hero], short: quick[p.hero], at };
+  return p.d.cannon ? { name: 'Dawn Cannon', short: 'Cannon', at } : { name: 'Full salvo', short: 'Salvo', at };
 }
 export const shipName = (stage: StageId): string => (STAGES[stage].vessel === 'magpie' ? 'The Magpie' : 'ISV Orihime');

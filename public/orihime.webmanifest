@@ -1,0 +1,12 @@
+{
+  "name": "The Voyage of the Orihime",
+  "short_name": "Orihime",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#050c1c",
+  "theme_color": "#050c1c",
+  "icons": [
+    {"src": "./orihime-192.png", "type": "image/png", "sizes": "192x192"},
+    {"src": "./orihime-512.png", "type": "image/png", "sizes": "512x512"}
+  ]
+}

@@ -1,11 +1,14 @@
 import type { StageId } from '../sim/stages.ts';
+import { reach, berth, daysLeft } from './atlas.ts';
 import { STAGES } from '../sim/stages.ts';
 import { CLEAN, FAIR, JUMP, gradeOf, knotAt, stitchScore, type Stitch } from '../sim/jump.ts';
+import { calm } from './presentation.ts';
 import type { Campaign } from '../sim/types.ts';
-import { RADIO, type RadioId } from '../story/radio.ts';
+import { JUMP_CALLS } from '../story/loom.ts';
+import { SCENES } from '../story/scenes.ts';
 import { castOf } from '../story/cast.ts';
 import { radioLine } from '../story/voice.ts';
-import { cue, hush, preload, sfx, speak } from './audio.ts';
+import { cue, hush, music, preload, sfx, speak } from './audio.ts';
 import { blinkAt, lineTime } from './cinema.ts';
 import { el } from './dom.ts';
 import type { Device } from './input.ts';
@@ -28,36 +31,22 @@ export const CUTS: Cut[] = [
   cut(0, 300, () => away), cut(300, 480, () => rings), cut(480, 680, () => windows), cut(680, JUMP.fold, () => bow), cut(JUMP.fold, JUMP.out, () => weave), cut(JUMP.out, JUMP.end, arrive),
 ];
 
-/** People who ask for less motion are never shown flashes. */
-export const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const steps = new WeakMap<FilmSet, number>();
 /** Draw one moment of a cut. `jump` also runs everything up to it, for a still picture. */
 export function film(screen: Screen, set: FilmSet, len: number, t: number, jump = false): void {
   const pose = (at: number, dt: number) => set.pose({ t: at, k: Math.min(1, at / len), speaker: null, mouth: 0, blink: blinkAt(at, 2) }, dt);
   if (jump) for (let i = 0; i < 24; i++) pose((t * i) / 24, t / 24);
-  const step = Math.floor(t * 12);
   const last = steps.get(set) ?? -1;
-  if (step !== last) {
-    steps.set(set, step);
-    pose(step / 12, last < 0 ? 1 / 12 : Math.min(0.3, (step - last) / 12));
+  if (t !== last || jump) {
+    steps.set(set, t);
+    pose(t, last < 0 || t < last ? 1 / TICK : Math.min(0.3, t - last));
   }
-  set.frame(Math.min(1, t / len), [0, 0, 1], screen.aspect, t);
+  set.frame(Math.min(1, t / len), [0, 0, 1], screen.aspect, t, calm);
   screen.glow(1);
-  set.dress(screen, t, 0, CALM);
+  set.dress(screen, t, 0, calm);
   screen.render(set.scene, set.camera, t);
 }
 
-/** Light years from Earth, roughly; under one is written in light minutes. */
-const RANGE: Record<StageId, number> = {
-  orihime: 0, harbor: 0, moon: 0, saturn: 0.000151, mars: 0.0000241, box: 0.0000241, jupiter: 0.0000822, penelope: 0.0000822, nightforge: 0.00063, reef: 40, kharis: 340, choir: 3800, vault: 9200, gate: 26000,
-};
-export const reach = (from: StageId, to: StageId): string => {
-  const d = Math.abs(RANGE[to] - RANGE[from]);
-  if (!d) return 'Same orbit';
-  return d >= 1 ? `${Math.round(d).toLocaleString('en-GB')} light years` : `${Math.max(1, Math.round(d * 525960))} light minutes`;
-};
-/** The last place the ship put in at, which is where the next course starts. */
-export const berth = (c: Campaign): StageId => c.done.at(-1) ?? 'harbor';
 
 const GRADE = ['Missed', 'Held', 'Clean'];
 
@@ -94,14 +83,17 @@ export class Jump {
     this.screen = screen;
     const pullKey = el('button', 'pull', '', el('b', '', 'Pull'), ...(touchy ? [] : [el('kbd', '', 'Space')]));
     pullKey.type = 'button';
-    pullKey.onclick = () => this.pull();
-    const skip = el('button', 'skip', touchy ? 'Skip' : 'Enter: skip');
+    // Pointer presses have already fired on the root. A second pull on
+    // release could accidentally hit the next knot after a long press.
+    pullKey.onclick = (e) => { if (!e.detail) this.pull(); };
+    const skip = el('button', 'skip', '', ...(touchy ? [] : [el('kbd', '', 'Enter')]), el('span', '', 'Skip'));
     skip.type = 'button';
     skip.onclick = () => this.skip();
     skip.addEventListener('pointerdown', (e) => e.stopPropagation());
     this.root.append(
-      this.route, el('div', 'count', '', this.phase, this.clock), this.days, this.call, this.words,
-      el('div', 'loom', '', el('ol', '', '', ...this.lamps), this.thread, pullKey), skip,
+      this.route, el('div', 'count', '', this.phase, this.clock), this.days,
+      el('div', 'jump-lower', '', this.words, this.call,
+        el('div', 'loom', '', el('ol', '', '', ...this.lamps), this.thread, pullKey)), skip,
     );
     this.root.hidden = true;
     this.root.addEventListener('pointerdown', () => this.pull());
@@ -119,16 +111,16 @@ export class Jump {
     this.pulled.clear();
     this.stitch = null;
     // Going back somewhere never gives Earth its days back.
-    this.left = [STAGES[from].days, Math.min(STAGES[from].days, STAGES[to].days)];
+    this.left = [daysLeft(campaign), daysLeft(campaign, to)];
     this.far = reach(from, to);
-    this.route.replaceChildren(el('small', '', 'Jump'), el('b', '', STAGES[from].place), el('i'), el('b', '', STAGES[to].place), el('span', '', this.far));
+    this.route.replaceChildren(el('b', '', STAGES[from].place), el('i'), el('b', '', STAGES[to].place), el('span', '', this.far));
     this.days.replaceChildren(el('small', '', 'Days left for Earth'), el('b', '', String(this.left[0])));
     this.words.hidden = true;
     this.root.hidden = false;
     this.root.className = 'jump';
-    sfx('ui_ok', 0.6);
+    music(SCENES.jump.music, null, t / TICK);
     preload(['knot', 'snare', 'jam', 'fold', 'unfold']);
-    this.quiet = cue('loom', 1);
+    if (t < JUMP.fold) this.quiet = cue('loom', 1, 0, t / TICK);
   }
   stop(): void {
     if (!this.to) return;
@@ -162,14 +154,18 @@ export class Jump {
     return best;
   }
 
-  private say(id: RadioId): void {
-    if (this.said.has(id)) return;
+  private say({ id, at, offset, text, who }: typeof JUMP_CALLS.spin): void {
+    if (this.t <= at || this.said.has(id)) return;
     this.said.add(id);
-    const l = RADIO[id][0]!;
-    speak(radioLine(id, 0));
-    this.words.replaceChildren(el('b', '', castOf(l.who).name), l.text);
+    // A pilot joining mid-jump only hears the part still being spoken.
+    const line = radioLine(id, 0);
+    const elapsed = offset + (this.t - at) / TICK;
+    const duration = lineTime(line, text);
+    if (elapsed >= duration) return;
+    speak(line, elapsed);
+    this.words.replaceChildren(el('b', '', castOf(who).name), text);
     this.words.hidden = false;
-    this.line.until = this.t + (lineTime(radioLine(id, 0), l.text) + 0.5) * TICK;
+    this.line.until = at + (duration - offset + 0.5) * TICK;
   }
 
   update(dt: number, s: { t: number; ready: number[]; stitch?: Stitch }, party: number): void {
@@ -187,8 +183,11 @@ export class Jump {
       this.shot = n;
       this.set?.dispose();
       this.set = CUTS[n]!.build(this.to);
-      if (CUTS[n]!.at === JUMP.fold) (this.quiet(), sfx('fold', 1));
-      if (CUTS[n]!.at === JUMP.out) sfx('unfold', 1);
+      if (t >= JUMP.fold) this.quiet();
+      if (t - CUTS[n]!.at < TICK * .2) {
+        if (CUTS[n]!.at === JUMP.fold) sfx('fold', 1);
+        if (CUTS[n]!.at === JUMP.out) sfx('unfold', 1);
+      }
     }
     film(this.screen, this.set!, CUTS[n]!.len, Math.max(0, (t - CUTS[n]!.at) / TICK));
     this.paint(t, s, party);
@@ -196,10 +195,11 @@ export class Jump {
 
   private paint(t: number, s: { ready: number[] }, party: number): void {
     const score = this.stitch ? stitchScore(this.stitch) : 0;
-    if (t > 24) this.say('jumpSpin');
-    if (t > JUMP.pulls[2] + 34) this.say('jumpFold');
-    if (t > JUMP.out + 50) this.say('jumpOut');
-    if (t > JUMP.out + 220) this.say(score >= CLEAN ? 'jumpClean' : score >= FAIR ? 'jumpFair' : 'jumpRough');
+    const calls = JUMP_CALLS;
+    this.say(calls.spin);
+    this.say(calls.fold);
+    this.say(calls.out);
+    this.say(score >= CLEAN ? calls.clean : score >= FAIR ? calls.fair : calls.rough);
     if (t > this.line.until) this.words.hidden = true;
 
     const [inside, through] = [t >= JUMP.fold, t >= JUMP.out];
@@ -219,7 +219,7 @@ export class Jump {
     });
     const wait = s.ready.length && party > 1 ? `${s.ready.length} of ${party} ready to skip` : '';
     const mine = knot < 0 ? undefined : this.mine(knot);
-    const tip = this.words.hidden && t < JUMP.pulls[0] - 60 ? 'Pull as each knot crosses the eye' : '';
+    const tip = (this.words.hidden || document.documentElement.dataset.subtitles === 'Off') && t < JUMP.pulls[0] - 60 ? 'Pull as each knot crosses the eye' : '';
     write(this.call, through ? (score >= CLEAN ? 'Clean stitch. All specials charged.' : score >= FAIR ? 'Sound stitch. Specials half charged.' : 'Ragged stitch.') : wait || (mine !== undefined ? GRADE[gradeOf(mine, knot)]! : tip));
 
     // The calendar runs down while she is in the fold: time outside does not wait.
@@ -234,7 +234,9 @@ export class Jump {
     const ratio = Math.min(2, devicePixelRatio || 1);
     const [w, h] = [this.thread.clientWidth, this.thread.clientHeight];
     if (!w) return;
-    if (this.thread.width !== Math.round(w * ratio)) [this.thread.width, this.thread.height] = [Math.round(w * ratio), Math.round(h * ratio)];
+    if (this.thread.width !== Math.round(w * ratio) || this.thread.height !== Math.round(h * ratio)) {
+      [this.thread.width, this.thread.height] = [Math.round(w * ratio), Math.round(h * ratio)];
+    }
     c.setTransform(ratio, 0, 0, ratio, 0, 0);
     c.clearRect(0, 0, w, h);
     const [mid, y] = [w / 2, h / 2];

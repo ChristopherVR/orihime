@@ -170,9 +170,12 @@ export interface Derived {
   flasks: number;
   weapon: WeaponKind;
   gunKind: GunKind;
-  /** For drawing. */
+  /** Equipped designs. Several blades share a moveset. */
+  weaponBase: BaseId;
+  gunBase: BaseId;
   suit: BaseId;
   glow: number;
+  gunGlow: number;
   perks: Perk[];
   /** Does the ship they fly have a Dawn Cannon? The world says. */
   cannon: boolean;
@@ -222,6 +225,8 @@ export function derive(hero: HeroId, stats: Stats, bag: Bag, craft: Craft, c: Ca
   add(h.bonus);
   const worn = WORN.map((s) => bag.items.find((i) => i.uid === bag.worn[s])).filter((i) => !!i);
   const perks: Perk[] = [];
+  let gunGlow = 0;
+  let weaponBase:BaseId = 'sabre', gunBase:BaseId = 'pistol';
   let [weapon, gunKind, suit, glow]: [WeaponKind, GunKind, BaseId, number] = ['sabre', 'pistol', 'jacket', 0];
   for (const i of worn) {
     const b = baseOf(i.base);
@@ -229,15 +234,16 @@ export function derive(hero: HeroId, stats: Stats, bag: Bag, craft: Craft, c: Ca
     for (const a of i.affixes) sum[a[0]] += affixValue(a, i);
     if (b.perk) perks.push(b.perk);
     const power = itemPower(i);
-    if (b.weapon) [weapon, glow, sum.melee] = [b.weapon, i.rarity, sum.melee + power];
-    if (b.gun) [gunKind, sum.gun] = [b.gun, sum.gun + power];
+    if (b.weapon) [weapon, weaponBase, glow, sum.melee] = [b.weapon, i.base, i.rarity, sum.melee + power];
+    if (b.gun) [gunKind, gunBase, gunGlow, sum.gun] = [b.gun, i.base, i.rarity, sum.gun + power];
     if (b.slot === 'suit') [suit, sum.armor, sum.hp] = [i.base, sum.armor + power * 0.12, sum.hp + power * 0.25];
   }
-  const flasks = Math.max(1, 3 + (DIFFICULTIES[c.difficulty]?.flasks ?? 0));
+  const flasks = Math.max(1, 3 + (DIFFICULTIES[c.difficulty]?.flasks ?? 0)) + Number(c.order === 'reserve');
+  const charge = c.order === 'surge' ? 1.3 : 1;
   const common = {
     cannon: true,
     armor: Math.min(0.6, sum.armor), crit: Math.min(0.6, 0.04 + sum.crit), leech: Math.min(0.12, sum.leech), regen: 1 + sum.regen,
-    heal: 1 + sum.heal, meter: 1 + sum.meter, luck: 1 + sum.luck, roll: Math.max(0.5, 1 - sum.roll), flasks, weapon, gunKind, suit, glow, perks,
+    heal: 1 + sum.heal, meter: (1 + sum.meter) * charge, luck: 1 + sum.luck, roll: Math.max(0.5, 1 - sum.roll), flasks, weapon, gunKind, weaponBase, gunBase, suit, glow, gunGlow, perks,
   };
   const might = 1 + sum.melee + stats.edge * 0.07;
   const eye = 1 + sum.gun + stats.aim * 0.07;
@@ -245,7 +251,7 @@ export function derive(hero: HeroId, stats: Stats, bag: Bag, craft: Craft, c: Ca
     return {
       ...common, maxHp: Math.round(420 * (1 + c.ship.hull * 0.18) * (1 + stats.vigor * 0.015)), maxStamina: 100 + stats.grit * 2,
       speed: 250 * (1 + c.ship.engine * 0.07), melee: (1 + c.ship.guns * 0.14) * (1 + stats.edge * 0.02), gun: (1 + c.ship.guns * 0.14) * (1 + stats.aim * 0.03),
-      poise: 1, armor: 0.1, leech: 0, roll: 1 - c.ship.engine * 0.06, meter: 1 + c.ship.cannon * 0.14,
+      poise: 1, armor: 0.1, leech: 0, roll: 1 - c.ship.engine * 0.06, meter: (1 + c.ship.cannon * 0.14) * charge,
     };
   }
   if (craft === 'wing') {

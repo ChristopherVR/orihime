@@ -2,13 +2,13 @@ import '@fontsource/saira-extra-condensed/latin-700.css';
 /** Developer contact sheet: /gallery.html?sheet=orihime. Not part of the build. */
 import * as THREE from 'three';
 import type { StageId } from '../sim/stages.ts';
-import type { EnemyKind } from '../sim/types.ts';
+import type { EnemyKind, HeroId } from '../sim/types.ts';
 import type { View } from './session.ts';
 import type { Shot } from '../story/scenes.ts';
 import { drawSky } from './art/sky.ts';
 import { Lights, Screen } from './three/screen.ts';
 import { enemyBody, type Act } from './three/beasts.ts';
-import { Figure3, person, type Anim } from './three/people.ts';
+import { Figure3, isSoft, person, type Anim } from './three/people.ts';
 import { CAST, type CastId } from '../story/cast.ts';
 import { VESSELS, earthship, magpie, orihime, rock, wing, wreck, type Craft3 } from './three/ships.ts';
 
@@ -58,16 +58,30 @@ const SHEETS: Record<string, () => void> = {
     (Object.keys(CAST) as CastId[]).filter((k) => k !== 'narrator').forEach((id, i) => stand(person(id), i * 44 - 242, 0, i % 2 ? -1.15 : -1.9, 'idle'));
     floor();
   },
-  /** One head from four sides: heads&who=kaito,mira */
-  heads: () => {
-    scene.background = new THREE.Color('#46527c');
-    const q = new URLSearchParams(location.search);
-    const who = (q.get('who') ?? 'kaito,mira').split(',') as CastId[];
-    const suit = q.get('suit') ? { outfit: 'void' as const, helmet: true, cape: undefined } : {};
-    look(0, Number(q.get('y') ?? 90), 620, 0, Number(q.get('y') ?? 90), 0);
-    camera.fov = Number(q.get('fov') ?? 14.5);
-    camera.updateProjectionMatrix();
-    who.forEach((id, r) => [-PI_ / 2, -1.1, -0.2, 2].forEach((a, c) => stand(person(id, suit), (c - 1.5) * 52, 0, a, 'idle', (who.length / 2 - 0.5 - r) * 46 - 22)));
+  sidearms: () => {
+    scene.background = new THREE.Color('#4a5a8c');
+    look(0, 92, 814, 0, 67, 0);
+    const kits = [
+      ['kaito', 'sabre', 'uniform', 'pistol'], ['mira', 'maul', 'plate', 'scatter'],
+      ['juno', 'claws', 'void', 'repeater'], ['reyes', 'pike', 'coat', 'lancer'],
+    ] as const;
+    const by = new URLSearchParams(location.search).get('turn');
+    kits.forEach(([id, arm, outfit, gun], i) => {
+      const actor = new Figure3({ look: CAST[id].look, arm, outfit, gun, gunGlow: i, soft: isSoft(id) });
+      const port = actor.port!;
+      for (let frame = 0; frame < 120; frame++) {
+        const t = frame / 60;
+        actor.root.rotation.y = t * 3;
+        actor.play('aim', t % .25, t, 1 / 60, t < 1 ? 1 : -1);
+        const muzzle = port.getWorldPosition(new THREE.Vector3());
+        const behind = port.localToWorld(new THREE.Vector3(-1, 0, 0));
+        const forward = new THREE.Vector3(1, 0, 0).applyQuaternion(actor.root.quaternion);
+        if (!port.parent?.visible || muzzle.sub(behind).normalize().dot(forward) < .99999)
+          throw new Error(`${gun} barrel out of line at frame ${frame}`);
+      }
+      stand(actor, i * 140 - 240, 0, Number(by ?? -.32), 'aim');
+    });
+    floor();
   },
   heroes: () => {
     scene.background = new THREE.Color('#4a5a8c');
@@ -176,7 +190,7 @@ async function stageSheet(q: URLSearchParams): Promise<void> {
     r.draw(view, w.players.map((p) => p.id), 1 / 60);
   }
 }
-await document.fonts.load("700 40px 'Saira Extra Condensed'");
+await Promise.all([document.fonts.load("700 40px 'Saira Extra Condensed'"), (await import('./art/panorama.ts')).paintings]);
 const sheet = new URLSearchParams(location.search).get('sheet') ?? 'orihime';
 if (sheet === 'film') {
   // Contact sheet of every kind of shot, three across.
@@ -188,10 +202,10 @@ if (sheet === 'film') {
   const page = document.createElement('canvas');
   [page.width, page.height] = [1600, 1200];
   const c = page.getContext('2d')!;
-  all.forEach(([id, i], n) => {
-    cinema.peek(id as never, i, Number(q.get('t') ?? 2.2));
+  for (const [n, [id, i]] of all.entries()) {
+    await cinema.peek(id as never, i, Number(q.get('t') ?? 2.2));
     c.drawImage(screen.gl.domElement, (n % 3) * 533, Math.floor(n / 3) * 250, 444, 248);
-  });
+  }
   document.body.replaceChildren(page);
 } else if (sheet === 'cuts') {
   // Every cut the film player makes in a scene (cuts&id=launch&t=0.6&page=0), t as a share of each.
@@ -231,6 +245,7 @@ if (sheet === 'film') {
   const t = Number(q.get('t') ?? 0.6);
   const page = document.createElement('canvas');
   [page.width, page.height] = [1600, 1000];
+  await document.fonts.ready;
   const c = page.getContext('2d')!;
   const lay = (i: number) => c.drawImage(screen.gl.domElement, (i % 3) * 533, Math.floor(i / 3) * 333, 530, 330);
   if (sheet === 'reel') {
@@ -238,7 +253,10 @@ if (sheet === 'film') {
     const { SCENES } = await import('../story/scenes.ts');
     const cinema = new Cinema(document.body, screen);
     const id = (q.get('id') ?? 'saturn') as keyof typeof SCENES;
-    SCENES[id].shots.forEach((_, i) => { cinema.peek(id, i, cinema.length(id, i) * t); lay(i); });
+    for (const i of SCENES[id].shots.keys()) {
+      await cinema.peek(id, i, cinema.length(id, i) * t);
+      lay(i);
+    }
   } else {
     const { CUTS, film } = await import('./jump.ts');
     CUTS.forEach((cut, i) => { film(screen, cut.build((q.get('to') ?? 'mars') as StageId), cut.len, cut.len * t, true); lay(i); });
@@ -268,14 +286,14 @@ if (sheet === 'film') {
       s.camera.updateProjectionMatrix();
     }
     s.dress(screen, t, 0, true);
-    screen.render(s.scene, s.camera, t);
-    screen.render(s.scene, s.camera, t);
+    s.render(screen, t, t);
+    s.render(screen, t, t);
     c.drawImage(screen.gl.domElement, (i % n) * w, Math.floor(i / n) * h, w - 3, h - 3);
     const first = Math.round(performance.now() - t0);
     const px = new Uint8Array(4);
     const gl = screen.gl.getContext();
     const t1 = performance.now();
-    for (let j = 0; j < 12; j++) { s.pose({ t: t + j / 12, k: 0.5, speaker: null, mouth: 0, blink: false }, 1 / 12); screen.render(s.scene, s.camera, t); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }
+    for (let j = 0; j < 12; j++) { s.pose({ t: t + j / 12, k: 0.5, speaker: null, mouth: 0, blink: false }, 1 / 12); s.render(screen, t, t+j/12); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }
     console.warn(`${art}: first picture ${first} ms, then ${((performance.now() - t1) / 12).toFixed(1)} ms each`);
   });
   document.body.replaceChildren(page);
@@ -335,21 +353,150 @@ if (sheet === 'film') {
   c.getImageData(0, 0, 1, 1);
   console.log(`worlds ${Math.round(performance.now() - t0)} ms`);
   document.body.replaceChildren(page);
+} else if (sheet === 'difficulty') {
+  // Render the cards from real ships once, without compiling the fleet on the title screen.
+  const { Studio } = await import('./three/studio.ts');
+  const studio = new Studio(screen.gl);
+  document.body.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;place-items:center;background:#08132b';
+  document.body.replaceChildren(...(['fighter', 'destroyer', 'carrion', 'noctuary'] as const).map(kind => {
+    const ship = VESSELS[kind]!();
+    ship.pose(1, { thrust: .7, power: .5, aim: 0, limp: false });
+    ship.root.rotation.y = -.55;
+    const size = new THREE.Box3().setFromObject(ship.root).getSize(new THREE.Vector3());
+    const far = Math.max(size.x, size.z) * .4 / Math.tan(.157);
+    const still = studio.shoot(ship.root, 760, 460, [far * .12, far * .36, far], [0, 0, 0], 18);
+    ship.skin.dispose();
+    return still;
+  }));
+} else if (sheet === 'strikes') {
+  const { Strike } = await import('./three/strike.ts');
+  const { slotColor } = await import('./colors.ts');
+  const shot = new Strike(screen);
+  const board = document.createElement('canvas');
+  [board.width,board.height] = [1600,1000];
+  const ctx = board.getContext('2d')!;
+  const area = new DOMRect(0,0,innerWidth,innerWidth/4);
+  const steps = [.115,.32,.592,.792];
+  ctx.fillStyle='#090e1e';
+  ctx.fillRect(0,0,board.width,board.height);
+  for (const [slot,id] of (['kaito','mira','juno','reyes'] as const).entries()) {
+    for (const helmet of [false,true]) {
+      const pilot = shot.prepare(id,helmet);
+      ctx.save();
+      ctx.translate(23,247*slot+Number(helmet)*123+62);
+      ctx.rotate(-Math.PI/2);
+      ctx.fillStyle=slotColor(slot);
+      ctx.textAlign='center';
+      ctx.font='700 19px "Saira Extra Condensed"';
+      ctx.fillText(helmet?'FLIGHT':id.toUpperCase(),0,4);
+      ctx.restore();
+      for(const [j,t] of steps.entries()){
+        screen.gl.clear();
+        shot.draw(pilot,slotColor(slot),t,false,area,0,1,1);
+        ctx.drawImage(screen.gl.domElement,area.width*.052,0,area.width*.766,area.height,385*j+47,247*slot+Number(helmet)*123,374,122);
+      }
+    }
+  }
+  document.body.replaceChildren(board);
 } else if (sheet === 'pilots') {
-  // The strips cut in during space battles
+  // Helmeted concept portraits in the illustration gallery.
+  const {prepareInsert}=await import('./inserts.ts');
+  const officers:HeroId[]=['kaito','mira','juno','reyes'];
+  await Promise.all(officers.flatMap(id=>[prepareInsert(id,true),prepareInsert(id,false)]));
   const { Studio } = await import('./three/studio.ts');
   const st = new Studio(screen.gl);
   document.body.style.background = '#16345a';
-  document.body.replaceChildren(...(['kaito', 'mira', 'juno', 'reyes'] as CastId[]).map((id) => st.pilot(id, 960, 300)));
+  document.body.replaceChildren(...officers.flatMap((id) => [st.pilot(id, 1200, 300),st.pilot(id, 1200, 300,false)]));
   document.body.style.cssText += 'display:grid;grid-template-columns:1fr 1fr;gap:12px;align-content:start;overflow:auto';
   document.querySelectorAll('canvas').forEach((c) => (c.style.width = '100%'));
+} else if (sheet === 'loadouts') {
+  // Every officer can equip every weapon. Check the line of sight down each
+  // blade and the angle of heavier weapons in the narrow inventory portrait.
+  const { Studio } = await import('./three/studio.ts');
+  const st = new Studio(screen.gl);
+  const page = document.createElement('canvas');
+  [page.width, page.height] = [1600, 1000];
+  const c = page.getContext('2d')!;
+  const first = Number(new URLSearchParams(location.search).get('pair') ?? 0) * 2;
+  for (const [i, id] of (['kaito', 'mira', 'juno', 'reyes'] as const).entries()) {
+    for (const [j, arm] of (['sabre', 'maul', 'claws', 'pike'] as const).entries()) {
+      if (j < first || j >= first + 2) continue;
+      const outfit = (['uniform', 'plate', 'void', 'coat'] as const)[(i + j) % 4]!;
+      const f = new Figure3({ look: CAST[id].look, soft: isSoft(id), arm, outfit, scarf: CAST[id].look.trim });
+      const pic = st.full(f, 640, 1280);
+      c.fillStyle = (i + j) % 2 ? '#182c47' : '#0e1c33';
+      c.fillRect(i * 400, (j - first) * 500, 400, 500);
+      c.drawImage(pic, 0, 205, 640, 800, i * 400, (j - first) * 500, 400, 500);
+    }
+  }
+  document.body.replaceChildren(page);
+} else if (sheet === 'heads' || sheet === 'officers' || sheet === 'gaze') {
+  // Frame each actor independently. A second row of full bodies would hide
+  // the heads below it, and perspective would change the angle at each end.
+  const { Studio, officerPortrait } = await import('./three/studio.ts');
+  const st = new Studio(screen.gl);
+  const page = document.createElement('canvas');
+  [page.width, page.height] = [1600, 1000];
+  const c = page.getContext('2d')!;
+  const q = new URLSearchParams(location.search);
+  const portrait = sheet === 'officers';
+  const who = (q.get('who') ?? 'kaito,mira,juno,reyes').split(',') as CastId[];
+  const suit = q.has('suit') ? { outfit: 'void' as const, helmet: true, cape: undefined } : {};
+  const size = Math.floor(Math.min(portrait ? 500 : 400, page.height / (portrait ? Math.ceil(who.length / 2) : who.length)));
+  who.forEach((id, row) => {
+    const f = person(id, suit);
+    for (let i = 0; i < 30; i++) f.play('idle', 0, 1.2, .05, 0);
+    f.setMood((q.get('mood') ?? 'open') as Parameters<typeof f.setMood>[0], portrait);
+    const y = f.eyes(new THREE.Vector3()).y;
+    const shot = portrait && !q.has('turn') && !q.has('suit') && ['kaito','mira','juno','reyes'].includes(id)
+      ? officerPortrait(f, id as HeroId) : null;
+    const angles = portrait ? [Number(q.get('turn') ?? (shot ? f.root.rotation.y : -.95))] : [-PI_ / 2, -1.03, -.12, 1.04];
+    angles.forEach((turn, col) => {
+      f.root.rotation.y = turn;
+      if (sheet === 'gaze') {
+        f.root.rotation.y = -Math.PI / 2;
+        const poses = [[-1.18,.41],[0,0],[1.18,-.42],[0,0]] as const;
+        const [dx,dy] = poses[col]!;
+        f.glance(dx,dy);
+        f.setMood(col===3 ? 'shut' : 'open');
+      }
+      const target = Number(q.get('y') ?? y - (portrait ? 6.9 : 1));
+      const at = portrait ? (page.width - size * 2) / 2 + (row % 2) * size : col * 400;
+      const y0 = (portrait ? Math.floor(row / 2) : row) * size;
+      const w = portrait ? size : 400;
+      c.drawImage(sky, at, y0, w, size);
+      const img = st.shoot(f.root, w * 2, size * 2, shot?.eye ?? [0, target - (portrait ? 41 : 0), 300],
+        shot?.at ?? [0, target, 0], Number(q.get('fov') ?? shot?.fov ?? (portrait ? 6.88 : 5.92)));
+      c.drawImage(img, at, y0, w, size);
+    });
+    f.dispose();
+  });
+  document.body.replaceChildren(page);
 } else if (sheet === 'busts') {
   const { Studio } = await import('./three/studio.ts');
   const st = new Studio(screen.gl);
   const page = document.createElement('canvas');
   [page.width, page.height] = [1600, 1000];
   const c = page.getContext('2d')!;
-  (Object.keys(CAST) as CastId[]).filter((k) => k !== 'narrator').forEach((id, i) => { c.save(); c.translate((i % 5) * 310 + 10, Math.floor(i / 5) * 320 + 10); st.caller(c, 300, id, i % 2 ? 'talk' : 'open', 1); c.restore(); });
+  const {preparePortraits,warmPortrait}=await import('./portraits.ts');
+  const ids:CastId[]=['kaito','mira','juno','reyes','maro','pip','ilma','elias','adeyemi','vael','corvane','tessaly'];
+  await Promise.all([preparePortraits(ids),document.fonts.load('700 24px "Saira Extra Condensed"')]);
+  c.fillStyle='#050c1c'; c.fillRect(0,0,1600,1000);
+  const mood=new URLSearchParams(location.search).get('act');
+  ids.forEach((id,i)=>{
+    if (!warmPortrait(id)) throw new Error('Missing portrait for '+id);
+    c.save();
+    c.translate((i%4)*400+5,Math.floor(i/4)*331+8);
+    c.beginPath(); c.rect(0,0,390,322); c.clip();
+    st.caller(c,390,id,mood==='speak' ? (i%2?'talk':'oh') : mood==='shut'?'shut':'open',1);
+    const shade=c.createLinearGradient(0,229,0,322);
+    shade.addColorStop(0,'#020b1a00'); shade.addColorStop(1,'#010813df');
+    c.fillStyle=shade; c.fillRect(0,229,390,94);
+    c.fillStyle='#ffdf98'; c.fillRect(17,286,2,19);
+    c.fillStyle='#fff6e8'; c.font='700 23px "Saira Extra Condensed"'; c.letterSpacing='2.5px';
+    c.fillText(CAST[id].name.toUpperCase(),28,304);
+    c.restore();
+  });
   document.body.replaceChildren(page);
 } else if (sheet === 'stage') await stageSheet(new URLSearchParams(location.search));
 else {

@@ -207,7 +207,7 @@ export function sea(kind: Sea, colors: [string, string, string, string], mist: s
   }));
   const g = new THREE.Group();
   g.add(below, haze);
-  for (const m of [below, haze]) m.userData.own = true;
+  for (const m of [below, haze]) m.userData.own = m.userData.ownMaterial = true;
   return g;
 }
 

@@ -1,13 +1,16 @@
 import * as THREE from 'three';
-import { WORLDS, clouds, stars, wash } from '../art/sky.ts';
-import { world } from '../art/worlds.ts';
-import type { FigureLook } from './people.ts';
+import { bridgeFloor } from './bridgeFloor.ts';
+import { ephemeris, mapPosition, navigation } from './navigation.ts';
+import { BRIDGE } from '../../sim/bridge.ts';
+import { cosmos, saturn } from './orbit.ts';
+import type { Figure3, FigureLook } from './people.ts';
 import { enemyBody } from './beasts.ts';
 import { bulkhead, cable, daylight, deck, decking, dusk, dust, gleam, godrays, haze, lamp, paint, rack, rail, seat, shaft, sheet, station } from './scenery.ts';
 import { VESSELS, earthship } from './ships.ts';
 import type { FilmSet } from './stages.ts';
 import { dice, shade, type V3 } from './toon.ts';
 import { screens } from './war.ts';
+import { stricken } from './damage.ts';
 
 /**
  * The rooms people talk in. Every one is laid out the same way so it can be filmed the same way: the bow is +x, windows
@@ -86,16 +89,13 @@ function battle(s: FilmSet, at: V3, wide: number, hot: string): void {
 // ---------------------------------------------------------------- the Magpie
 
 /** The old cruiser: low, patched, painted a green nobody makes any more. `after`: the same room once Saturn is lost. */
-export function magpie(s: FilmSet, after = false): void {
+export function magpie(s: FilmSet, after = false, order?: 'guns'|'helm'): void {
   const steel = '#46564f';
   const dark = '#28332f';
   if (after) s.light('#ffcf94', 1.25, '#4a628a', '#120e1c', 0.62, [0.5, 0.9, 0.55], { rim: '#7fa8e0', shade: '#06102e', warm: '#ffd8a0', reach: 300 });
   else s.light('#ffd9b8', 1.7, '#7a8aa8', '#3a1420', 0.9, [0.55, 0.9, 0.7], { rim: '#8fd0ff', shade: '#1a0c30', warm: '#ffc8a0', reach: 300 });
-  s.backdrop((c, w, h) => {
-    wash(c, w, h, after ? ['#03040c', '#0a1024', '#050612'] : ['#0a0a1c', '#241a3c', '#120e24']);
-    stars(c, w, h, 520, 14);
-    if (!after) { clouds(c, w, h, ['#8a5a4a', '#4a3a7a', '#d8a070'], 34, 4, 0.18, 0.3); world(c, w * 0.5, h * 0.3, h * 0.3, { ...WORLDS.saturn, light: -2.3, full: 0.75, detail: 1.4 }); }
-  });
+  if (after) cosmos(s);
+  else saturn(s, { x: .62, y: .3, r: .39, tilt: -.29, open: .095 });
   const wall = bulkhead(steel, 4, { lamp: '#ffb45a', stripe: '#d8a03a' });
   const [X0, X1, Z0, Z1, H] = [-250, 260, -150, 190, 168];
   deck(s, decking('#4c5650', 3), X0 - 10, Z0, X1 + 160, Z1 + 160);
@@ -121,13 +121,41 @@ export function magpie(s: FilmSet, after = false): void {
   const COAT: [string, string] = ['#53625c', '#d8a03a'];
   // Kaito on the helm, closest to the bow; two more under the windows
   post(s, 'magpie', 66, 48, -0.3, c);
-  s.actor('kaito', 66, 48, -0.3, 'work');
+  const helm = s.actor('kaito', 66, 48, -0.3, 'work');
   for (const [i, x] of [-6, 96, 196].entries()) {
     if (after && i === 1) { s.make('chair:magpie', (k) => seat(k, c.seat, c.metal), x + 8, 12, -60, PI / 2 + 1.1).rotation.z = 1.35; continue; }
     post(s, 'magpie2', x, -58, PI / 2, { ...c, racks: 0, w: 72 });
     s.extra(hand(i, ...COAT), x, -58, PI / 2, 'work');
   }
-  s.actor('maro', -70, 6, -0.62, after ? 'idle' : 'ease', {}, 8);
+  const captain=s.actor('maro',-70,6,-.62,'brace',{},8);
+  const bar=s.make('Magpie command rail',(k)=>{
+    k.limb([0,0,-28],[0,0,28],2.31,2.31,'#91837a',{n:16,gloss:.52});
+    k.limb([0,0,-8],[0,0,8],2.37,2.37,'#51352d',{n:16,bare:true});
+    for (const z of [-1,1]){
+      k.limb([0,0,z*22],[0,0,z*28],2.59,2.59,'#b38449',{n:14,bare:true,gloss:.56});
+      k.limb([0,0,z*25],[-2,-67,z*25],2.17,2.48,'#354844');
+      k.tube(3.4,3.7,7,'#142231',{at:[-2,-64,z*25],n:12});
+      k.tube(2.62,2.65,1.39,'#cd9553',{at:[-.4,-9,z*25],n:12});
+    }
+    k.box(8,14,49,'#182929',{at:[1,-13,0],rot:[0,0,-.16],r:2});
+    for(let i=0;i<3;i++) k.box(.96,1,29-7*i,'#88e6ef',{at:[5.45-i*.29,-10-i*2.3,0],r:.14,glow:.88});
+  },-70+33.6*Math.cos(-.62),76.5,6-33.6*sin(-.62),-.62);
+  bar.traverse(o=>o.userData.wrists={[captain.root.id]:'both'});
+  const sight = new THREE.Vector3();
+  const course = new THREE.Vector3(301,139,-51);
+  s.tick(({t,delivery=0,speaker})=>{
+    captain.braceAt(bar);
+    if (order==='helm') {
+      helm.eyes(sight);
+      const turn=THREE.MathUtils.smoothstep(t,1.32,2.37);
+      sight.lerp(course,turn);
+    } else if (speaker==='mira'||speaker==='reyes') {
+      sight.set(230,113,52);
+    } else {
+      sight.set(380,127+6*sin(t*1.6),order==='guns'?126:-27);
+    }
+    captain.lookAtPoint(sight, (speaker==='maro'?-.06*sin(delivery*PI*2):.014*sin(t*2)));
+  });
   if (after) {
     s.actor('reyes', -172, 58, -0.5);
     s.actor('mira', -108, 108, FRONT + 0.8, 'idle', { scarf: '#ffb02e' });
@@ -171,15 +199,21 @@ export function magpie(s: FilmSet, after = false): void {
     gleam(s, '#ff6a4a', 0.32, 20, 100, 60, 180);
     s.jolt(1.65, 0.5).jolt(4.1, 0.35);
     s.cam([228, 104, 252], [192, 102, 222], [-48, 80, 6], [-50, 84, 6], 27);
+    if(order) {
+      captain.root.traverse(o=>o.receiveShadow=false);
+      lamp(s,'#ffe3b9',57,197,14,153,57);
+      if(order==='guns') s.cam([25,99,151],[10,94,137],[-56,102,7],[-55,104,6],35.4);
+      else s.cam([-114,117,153],[-90,120,151],[-26,104,23],[-15,106,26],35.5);
+    }
   }
 }
 
 // ---------------------------------------------------------------- the Penelope
 
-export function penelope(s: FilmSet): void {
+export function penelope(s: FilmSet, damaged = false): void {
   const pale = '#b9c4d2';
   s.light('#fff0dc', 1.9, '#8fb4e8', '#2a2450', 1, [0.5, 0.95, 0.65], { rim: '#a8e8ff', shade: '#0c1a50', warm: '#ffe0b8', reach: 300 });
-  s.backdrop((c, w, h) => { wash(c, w, h, ['#080a20', '#2a2450', '#0c0e24']); stars(c, w, h, 480, 23); clouds(c, w, h, ['#d8a070', '#5a4a9a', '#8a5a6a'], 34, 8, 0.2, 0.3); world(c, w * 0.3, h * 0.34, h * 0.46, { ...WORLDS.saturn, light: -2.3, full: 0.8, detail: 1.5 }); });
+  saturn(s, { x: .3, y: .34, r: .46, tilt: .27, open: .12 });
   const [X0, X1, Z0, H] = [-240, 380, -170, 186];
   const wall = bulkhead(pale, 31, { rows: 3, lamp: '#5fd8d0' });
   deck(s, decking('#56627c', 8, false), X0 - 10, Z0, X1, 340, 0, 120);
@@ -195,7 +229,7 @@ export function penelope(s: FilmSet): void {
     for (const [y, z, h, d] of [[sy + sh / 2 + 4, sz, 8, sw + 16], [sy - sh / 2 - 4, sz, 8, sw + 16], [sy, sz - sw / 2 - 4, sh, 8], [sy, sz + sw / 2 + 4, sh, 8]] as const) k.box(12, h, d, '#4a5670', { at: [X0 + 6, y, z], r: 2 });
     k.box(2, 1.6, sw, '#5fe0d8', { at: [X0 + 12.4, sy - sh / 2 - 1.4, sz], glow: 1.5, r: 0 });
   });
-  callscreen(s, X0, sy, sz, sw, sh);
+  callscreen(s, X0, sy, sz, sw, sh, damaged);
   // The plot: a lit table with the battle on it, and a rail round the step it stands on
   s.make('plot', (k) => {
     k.lathe([[30, 0], [26, 5], [15, 9], [15, 40], [38, 47], [40, 51], [0, 51]], '#5a6884', { n: 10, gloss: 0.5 }).torus(38, 1, '#5fe0d8', { at: [0, 51.4, 0], rot: [PI / 2, 0, 0], glow: 1.5, n: 40 });
@@ -206,83 +240,185 @@ export function penelope(s: FilmSet): void {
   s.glow('#5fe0d8', 130, 0.3, 14, 62, 18);
   const c = { seat: '#2f4a6a', metal: '#5a6884', body: '#a4b0c4', lights: ['#5fe0d8', '#5fe0d8', '#ffc07a'] as [string, string, string], glass: '#5fe0d8', w: 76 };
   const COAT: [string, string] = ['#3f6a86', '#5fe0d8'];
-  s.actor('elias', -46, 22, -0.5, 'idle');
+  const officer = s.actor('elias', -46, 22, 2.55, damaged ? 'brace' : 'atEase');
+  // Both halves of the call have their own key light. The bridge roof and
+  // fallen spars should never cast a shadow into the Magpie's video feed.
+  officer.root.traverse((o) => { o.receiveShadow = false; });
+  lamp(s, '#ffe1bb', damaged ? 38 : 19, 152, X0 + 35, sy + 42, sz - 1);
+  lamp(s, '#b3dfff', damaged ? 50 : 72, 172, -124, 144, -12);
+  const captain = s.cast.get('maro')!.f!;
+  const target = new THREE.Vector3();
+  s.tick(({ t, delivery, speaker }) => {
+    const reply = speaker === 'elias' ? sin((delivery ?? 0) * PI * 2) : 0;
+    officer.lookAtPoint(captain.eyes(target), reply * .032 + .008 * sin(2 * t));
+    captain.lookAtPoint(officer.eyes(target), .013 * sin(2.4 * t));
+  });
   post(s, 'penelope', 128, 74, -0.2, c);
   s.extra(hand(1, ...COAT), 128, 74, -0.2, 'work');
   for (const [i, x] of [-60, 60, 190].entries()) { post(s, 'penelope2', x, -72, PI / 2, { ...c, racks: 0 }); s.extra(hand(i + 2, ...COAT), x, -72, PI / 2, 'work'); }
-  s.extra(hand(5, ...COAT), -160, 122, -0.25, 'ease');
   battle(s, [120, 120, -700], 1100, '#ffb060');
+  if (damaged) {
+    const engineer=s.extra(hand(5, ...COAT), -125, 89, -1.65, 'tinker');
+    stricken(s, H,officer,engineer);
+    return;
+  }
+  s.extra(hand(5, ...COAT), -158, 156, -0.25, 'ease');
   lamp(s, '#5fe0d8', 1.6, 200, 14, 80, 18);
   lamp(s, '#a8d8ff', 1.6, 460, 80, 130, -130);
-  lamp(s, '#8fd0ff', 1.3, 240, X0 + 60, sy, sz);
   for (let i = 0; i < 3; i++) daylight(s, [-200 + i * 160, 156, -124], [-80 + i * 160, 156, -124], [60, -156, 180], '#ffe0b8', 0.2);
   haze(s, '#a8c8ff', 0.1, [[0, 70, -110, 760, 170], [-140, 50, 30, 420, 130]]);
   gleam(s, '#8fe8ff', 0.34, 70, 60, 70, 210); gleam(s, '#ffe0b8', 0.3, -20, 96, 60, 150);
   s.jolt(2.2, 0.35);
-  s.cam([238, 108, 262], [196, 106, 226], [-62, 84, 6], [-56, 86, 8], 28);
+  // Cut back to the camera built into Maro's screen for his reply.
+  s.tick(({ t }) => {
+    if (t < 3.37) s.cam([116, 122, 206], [64, 108, 168], [-124, 95, 0], [-127, 102, 1], 26);
+    else s.cam([-210, 121, 35], [-201, 117, 38], [-46, 107, 30], [-46, 110, 30], 25);
+  });
 }
+
+/** Windshield posts, glare shield and flight instruments between Juno and
+ * the camera. They keep the seat enclosed through the wide end of the roll. */
+function yoke(s:FilmSet) {
+  const night='#141931', frame='#263149', lip='#465775', dark='#070e1c';
+  const amber='#ffab43', blue='#59cfdf';
+  s.make('Blue Flight / canopy',k=>{
+    for(const side of [-1,1]) {
+      const top=side<0?114:109.94;
+      const x=side<0?-22.67:22.17;
+      const h=top-65;
+      k.box(8.4,h,5.8,night,{at:[x,top-h/2,6.31],r:.83});
+      k.box(5.28,h-.64,1.96,frame,{at:[x,top-h/2,9.12],r:.48});
+      k.box(.47,h-1.31,.88,lip,{at:[x-1.97*side,top-h/2,10.04],r:.21});
+      k.box(.23,h-2.21,.88,'#cf7845',{at:[x-3.73*side,top-h/2,8.38],r:.082});
+      k.box(5.08,8.33,1.77,dark,{at:[x,top-6.16,10.15],r:.57});
+      k.box(3.98,7.62,.82,frame,{at:[x,top-6.14,11.13],r:.28});
+      for(const dz of [-1,1]) for(const dy of [-1,1])
+        k.tube(.219,.219,.24,'#b6c1cf',{at:[x+dz*1.46,top-6.14+dy*3.07,11.65],rot:[Math.PI/2,0,0],n:7});
+      for(let i=0;i<3;i++) {
+        const y=top-4.43-1.66*i;
+        k.box(3.04,1.44,.26,dark,{at:[x,y,11.69],r:.17});
+        k.box(2.16,.49,.21,i===2 ? amber : blue,{at:[x,y,11.83],glow:i===2?1.25:.74,r:.08});
+      }
+      k.box(31,21,8,night,{at:[side*21,83,14],rot:[.06,.06*side,.22*side],r:1.24});
+      k.box(30,.46,3.46,lip,{at:[side*18.9,93.11,16.8],rot:[.06,.06*side,.22*side],r:.18});
+      k.box(27,18.93,4.9,frame,{at:[side*22,81.44,16.5],rot:[.06,.06*side,.22*side],r:.68});
+      k.box(13.56,10.51,1.06,dark,{at:[side*17.74,84.25,19],rot:[.06,.06*side,.22*side],r:.32});
+      for(let i=0;i<7;i++) {
+        const z=19.55-i*.056, x=side*(13.1+1.52*i), h=2.18+3.66*Math.abs(Math.cos(1.79*i+side*.86));
+        k.box(.747,h,.27,i===6?amber:blue,{at:[x,81.06+.31*i+h*.5,z],rot:[.06,.06*side,.22*side],glow:.65});
+      }
+    }
+    k.box(31.24,26.9,7,night,{at:[0,81.22,13.9],r:2.28});
+    k.box(28.7,18.4,2.92,frame,{at:[0,84,17.26],r:1.31});
+    k.box(26.54,.241,.29,lip,{at:[0,92.53,18.66],r:.12});
+    k.box(21.82,10.26,1.04,dark,{at:[0,86.9,18.61],r:.46});
+    for(let i=-5;i<=5;i++){
+      k.box(.12,i%2===0 ? 1.42:.78,.31,blue,{at:[i*1.9,90.12,19.22],glow:.87});
+      k.box(1.54,.32,.34,i<1?amber:blue,{at:[i*1.9,87.61,19.22],glow:i<3?1:.36});
+    }
+    k.box(64,17.44,4.61,night,{at:[0,69,16.35],r:1.24});
+  },0,-1.4,8.1);
+}
+/** The pilot actually grips the crossbar. The two cuffs follow the rotation
+ * of the shaft while the wrists roll together on its axis. */
+export function column(s:FilmSet, pilot:Figure3) {
+  const bar=s.make('Blue Flight / control column',k=>{
+    const rubber='#252333', alloy='#83839a', dark='#242c42';
+    k.limb([0,0,-17],[0,0,17],1.84,1.84,dark);
+    k.limb([0,0,0],[4,-16,0],2.47,1.41,alloy);
+    k.box(5,5,11,dark,{r:1.35});
+    for(const side of [-1,1]) {
+      k.limb([0,0,side*9],[0,0,side*17.7],2.1,2.1,rubber);
+      for(const z of [8.61,17.49]) k.limb([0,0,z*side],[0,0,(z+.46)*side],2.28,2.28,alloy);
+      k.box(5.7,6.7,4.8,dark,{at:[.28,1.02,side*7.51],r:1.4});
+      k.tube(1.04,1.34,1.04,'#d35329',{at:[-.6,4.46,side*7.31],glow:.41,n:8});
+      k.box(.26,.48,2.73,'#8ce4c6',{at:[3.14,1.45,side*7.41],glow:1.22});
+    }
+  },0,93.6,18,-PI/2);
+  s.tick(({t})=>{
+    bar.rotation.set(.037*sin(t*2.28),-PI/2+.013*sin(t*1.98),-.164*sin(t*2.72+.48),'ZYX');
+    bar.position.z=14.64+1.08*sin(t*2.17);
+    pilot.braceAt(bar);
+  });
+}
+
 /** The captain of the Magpie, live: really there, behind glass, in her own ship's red light. */
-function callscreen(s: FilmSet, x: number, y: number, z: number, w: number, h: number): void {
-  const back = sheet(s, bulkhead('#3c4a44', 4, { lamp: '#ffb45a', stripe: '#d8a03a' }), w + 90, h + 70, [x - 70, y, z], [0, PI / 2, 0], { k: 0.8, tint: '#ffb0a0' });
+function callscreen(s: FilmSet, x: number, y: number, z: number, w: number, h: number, damaged: boolean): void {
+  const back = sheet(s, bulkhead('#3c4a44', 4, { lamp: '#ffb45a', stripe: '#d8a03a' }), w + 264, h + 192, [x - 110, y, z], [0, PI / 2, 0], { k: 0.8, tint: '#ffb0a0' });
   back.name = 'call backdrop';
   // Her height puts her eyes a third of the way down the screen
-  s.actor('maro', x - 40, z - 4, 0.12, 'ease', {}, y - 190).root.scale.setScalar(1.8);
+  const caller = s.actor('maro', x - 46, z - 23, -0.1, 'atEase', {}, y - 190);
+  caller.root.scale.setScalar(1.8);
+  caller.root.traverse((o) => { o.castShadow = o.receiveShadow = false; });
   const m = s.cast.get('maro')!;
   m.comm = true;
+  caller.restMood = damaged ? 'sad' : 'calm';
+  s.tick(({t,k,delivery,mouth})=>{
+    const nod=sin(Math.PI*(delivery??k));
+    caller.holdDirection(.15+.137*sin(t*.73),.045+.016*sin(t*2.13)-.064*nod-.015*mouth,-.044*nod);
+    caller.glance(-.26,-.08);
+  });
   s.people.find((q) => q.name === 'maro')!.free = true;
   const lines = document.createElement('canvas');
   [lines.width, lines.height] = [4, 128];
   const g = lines.getContext('2d')!;
   for (let i = 0; i < 64; i++) { g.fillStyle = i % 2 ? 'rgba(20,60,90,.55)' : 'rgba(120,220,255,.2)'; g.fillRect(0, i * 2, 4, 2); }
   const t = new THREE.CanvasTexture(lines);
+  s.own(t);
   t.colorSpace = THREE.SRGBColorSpace;
-  const glass = sheet(s, t, w, h, [x + 2, y, z], [0, PI / 2, 0], { opacity: 0.3, order: 3 });
+  t.wrapT = THREE.RepeatWrapping;
+  const glass = sheet(s, t, w, h, [x + 2, y, z], [0, PI / 2, 0], { opacity: 0.17, order: 3 });
   s.tick((b) => void ((glass.material as THREE.MeshBasicMaterial).map!.offset.y = (b.t * 0.1) % 1));
 }
 
 // ---------------------------------------------------------------- the Orihime
 
 /** Two decks, a wall of glass, and a ceiling strung like a loom. The room the whole game comes home to. */
-export function bridge(s: FilmSet): void {
-  const [navy, brass, wood] = ['#2c3c6a', '#d9a94e', '#7a4430'];
+export function bridgeShell(s: FilmSet) {
+  const [navy, brass] = ['#2c3c6a', '#d9a94e'];
   s.light('#ffe2b8', 2, '#7f9ce8', '#2a1c48', 0.95, [0.5, 0.95, 0.6], { rim: '#a8d4ff', shade: '#0a1450', warm: '#ffe0b0', reach: 380 });
-  s.backdrop((c, w, h) => { wash(c, w, h, ['#060a24', '#1c3a86', '#4a5ab8', '#0c1440']); clouds(c, w, h, ['#4a78e0', '#8a5ad0', '#7fd0ff'], 60, 17, 0.22, 0.35); stars(c, w, h, 620, 41, 1.2); });
-  const [X0, X1, Z0, H] = [-330, 420, -210, 240];
+  cosmos(s, 'blue');
+  const [X0, X1, Z0, H] = [BRIDGE.hatch.x, 420, -210, 240];
   const wall = bulkhead(navy, 21, { rows: 4, lamp: '#ffcf7a' });
   deck(s, decking('#4a5478', 5, false), X0 - 20, Z0, X1, 380, 0, 130);
   sheet(s, bulkhead('#22305a', 22), 860, 640, [40, H + 10, 90], [PI / 2, 0, 0], { lit: true, repeat: [1.4, 1.1] });
-  sheet(s, wall, 640, H + 10, [X0, H / 2, 100], [0, PI / 2, 0], { lit: true, repeat: [1.2, 1] });
-  dusk(s, 640, 90, [X0 + 1, 45, 100], [0, PI / 2, 0], 0.55, '#060a28');
+  // The wardroom passage opens onto the raised deck, behind the chair.
+  // Preserve the bulkhead UVs on either side of the working doors.
+  const aft=(z0:number,z1:number)=>{
+    const mid=(z0+z1)/2;
+    const panel=sheet(s,wall,z1-z0,H+10,[X0,H/2,mid],[0,PI/2,0],
+      {lit:true,repeat:[1.2*(z1-z0)/640,1]});
+    (panel.material as THREE.MeshToonMaterial).map!.offset.x=1.2*(420-z1)/640;
+    dusk(s,z1-z0,90,[X0+1,45,mid],[0,PI/2,0],.55,'#060a28');
+  };
+  aft(-220,BRIDGE.hatch.z-41);
+  aft(BRIDGE.hatch.z+41,420);
   glazing(s, 'orihime', { x0: X0, x1: X1, z: Z0, y0: 48, y1: 196, top: H + 12, n: 6, rake: 54, frame: '#34457c', edge: brass, lip: '#ffcf7a' }, wall);
   ribs(s, 'orihime', [-240, -110, 20, 150, 280], Z0 + 66, 340, H, '#34457c', '#ffe0a8', 1.7);
   // Threads of brass from rib to rib, drawn together over the captain's place
   s.make('warp', (k) => { for (let i = 0; i < 26; i++) k.limb([-300 + i * 24, H - 10, -110], [-120 + i * 4, H - 34, 40], 0.7, 0.7, i % 4 ? brass : '#ffe9b0', { gloss: 1, bare: true, glow: i % 4 ? 0 : 1.1 }).limb([-120 + i * 4, H - 34, 40], [-300 + i * 24, H - 10, 230], 0.7, 0.7, i % 4 ? brass : '#ffe9b0', { gloss: 1, bare: true, glow: i % 4 ? 0 : 1.1 }); k.torus(58, 3, brass, { at: [-68, H - 35, 40], rot: [PI / 2, 0, 0], gloss: 1, n: 40 }); }).traverse((o) => void (o.castShadow = false));
   // The upper deck: two steps, a brass rail, and the ship's clock on the bulkhead behind it
-  const UP = 26;
-  s.make('quarterdeck', (k) => {
-    k.box(216, UP, 340, '#26325c', { at: [X0 + 108, UP / 2, 60], r: 2 }).box(4, 3, 336, brass, { at: [X0 + 216, UP - 1.4, 60], r: 0.8, gloss: 1 });
-    k.box(3, 1.6, 320, '#ffcf7a', { at: [X0 + 217.4, 8, 60], glow: 1.1, r: 0 });
-    k.box(24, UP / 2, 74, '#2a3866', { at: [X0 + 228, UP / 4, 150], r: 1.4 });
+  const UP = BRIDGE.upper;
+  s.make('quarterdeck', bridgeFloor);
+  s.make('bridge clock', k => {
     // Clock face: rings and a needle's-eye hand
     k.torus(46, 3.4, brass, { at: [X0 + 5, 164, 30], rot: [0, PI / 2, 0], gloss: 1, n: 48 }).torus(36, 0.8, '#ffe0a0', { at: [X0 + 5, 164, 30], rot: [0, PI / 2, 0], glow: 1.3, n: 48 });
     for (let i = 0; i < 24; i++) { const a = (i / 24) * PI * 2; k.box(1.4, i % 6 ? 3 : 7, 1.4, '#ffe0a0', { at: [X0 + 5, 164 + sin(a) * 40, 30 + Math.cos(a) * 40], rot: [PI / 2 - a, 0, 0], glow: 1, r: 0 }); }
-    k.box(6, 122, 74, '#1c2850', { at: [X0 + 3, UP + 61, 150], r: 8 }).box(3, 110, 60, wood, { at: [X0 + 7, UP + 56, 150], r: 8, gloss: 0.4 });
-    for (const z of [106, 194]) k.lathe([[7, 0], [7, 5], [4.4, 9], [4.4, 128], [7, 132], [7, 138], [0, 138]], brass, { at: [X0 + 9, UP, z], n: 14, gloss: 0.8 });
   });
-  s.make('quarterrail', (k) => { rail(k, [[X0 + 206, -100], [X0 + 206, 106]], 43, brass, UP, 52); });
-  // The captain's chair, turned a little to the glass
-  s.make('command', (k) => { seat(k, '#6a2c38', brass, true); for (const z of [-1, 1]) k.box(22, 4, 6, wood, { at: [2, 46, z * 15.4], r: 1.6, gloss: 0.5 }).box(3, 20, 4, brass, { at: [-6, 35, z * 15.4], r: 0.6 }); }, -238, UP, 46, -0.3);
   const c = { seat: '#34457c', metal: '#8a7446', body: '#3c4d86', lights: ['#ffcf7a', '#7fe0ff', '#7fe0ff'] as [string, string, string], glass: '#8fe0ff', w: 74 };
   const COAT: [string, string] = ['#e2dccb', '#c8485e'];
-  s.actor('maro', -152, 52, -0.55, 'ease', {}, UP);
-  post(s, 'orihime', 78, 66, -0.28, c);
-  s.actor('kaito', 78, 66, -0.28, 'work');
-  post(s, 'orihimeb', -22, -46, -0.42, { ...c, seat: '#2c3a68', glass: '#ffcf7a', low: true });
-  s.actor('mira', -22, -46, -0.42, 'work', { scarf: '#ffb02e' });
+  const {pilot,engineer,navigator}=BRIDGE;
+  s.make('Navigation',navigation,navigator.x,0,navigator.z,-PI/2);
+  const stars=s.make('Course plot',ephemeris,navigator.x,109,navigator.z);
+  s.glow('#5ab4ff',198,.3,navigator.x,109,navigator.z);
+  s.tick(({t})=>{
+    const {yaw,height}=mapPosition(t);
+    stars.position.y=height;
+    stars.rotation.y=yaw-PI/2;
+  });
+  post(s, 'orihime', pilot.x, pilot.z, pilot.yaw, c);
+  post(s, 'orihimeb', engineer.x, engineer.z, engineer.yaw, { ...c, seat: '#2c3a68', glass: '#ffcf7a', low: true });
   for (const [i, x] of [100, 230].entries()) { post(s, 'orihimec', x, -112, PI / 2, { ...c, racks: 0 }); s.extra(hand(i, ...COAT), x, -112, PI / 2, 'work'); }
-  s.actor('juno', -52, 146, -0.62, 'idle');
-  s.actor('reyes', -196, -56, -0.45, 'idle', {}, UP);
-  s.actor('pip', -148, 2, -0.6, 'idle', {}, UP);
   lamp(s, '#ffcf8a', 2.2, 360, -180, 200, 70);
   lamp(s, '#7fb8ff', 2.4, 520, 90, 150, -150);
   lamp(s, '#8fe0ff', 1.1, 150, 130, 78, 60);
@@ -347,10 +483,10 @@ export function throne(s: FilmSet): void {
 }
 
 /** Corvane's flagship: bone and bronze, and officers who do not turn round. */
-export function enemyBridge(s: FilmSet): void {
+export function enemyBridge(s: FilmSet, parley = false): void {
   const [bone, bronze, hull] = ['#6a5a5c', '#b8843e', '#33243f'];
   s.light('#ffc890', 1.8, '#7a5ac0', '#240c34', 0.85, [0.5, 0.9, 0.65], { rim: '#ff9a6a', shade: '#1c0640', warm: '#ffd0a0', reach: 320 });
-  s.backdrop((c, w, h) => { wash(c, w, h, ['#0c0418', '#341244', '#7a2440', '#14061c']); clouds(c, w, h, ['#c8483a', '#6a2a8a', '#ff8a4a'], 60, 9, 0.24, 0.3); stars(c, w, h, 360, 17); });
+  cosmos(s, 'red');
   const [X0, X1, Z0, H] = [-260, 400, -180, 210];
   deck(s, decking('#3c2c44', 26), X0 - 20, Z0, X1, 360, 0, 110);
   const wall = bulkhead(hull, 27, { rows: 3, lamp: '#ffb43a' });
@@ -360,16 +496,32 @@ export function enemyBridge(s: FilmSet): void {
     for (let i = 0; i < 7; i++) { const x = X0 + 20 + i * 108; k.lock([[x, 0, Z0 + 6], [x + 8, 96, Z0 - 14], [x + 4, 176, Z0 + 26], [x - 20, 232, Z0 + 150], [x - 34, 236, Z0 + 330]], 12, bone, { tip: 0.5, gloss: 0.3 }); k.lock([[x + 54, 0, Z0], [x + 62, 60, Z0 - 10], [x + 50, 100, Z0 + 2]], 4, bronze, { tip: 0.1, gloss: 0.8 }); }
     k.box(X1 - X0 + 40, 44, 20, hull, { at: [70, 22, Z0], r: 3 }).box(X1 - X0 + 40, 3, 6, '#ffb43a', { at: [70, 45, Z0 + 8], glow: 1.2, r: 0 });
     for (let i = 0; i < 4; i++) k.lock([[X0 - 10, 216 + i * 5, Z0 + 90 + i * 60], [70, 246, Z0 + 100 + i * 64], [X1, 216, Z0 + 90 + i * 60]], 7, i % 2 ? hull : bone, { tip: 1 });
-    // The crest on the aft wall
-    k.torus(44, 5, bronze, { at: [X0 + 6, 132, 22], rot: [0, PI / 2, 0], gloss: 0.9, n: 40 }); for (let i = 0; i < 12; i++) { const a = (i / 12) * PI * 2; k.lock([[X0 + 8, 132 + sin(a) * 16, 22 + Math.cos(a) * 16], [X0 + 10, 132 + sin(a + 0.4) * 34, 22 + Math.cos(a + 0.4) * 34], [X0 + 6, 132 + sin(a + 0.3) * 62, 22 + Math.cos(a + 0.3) * 62]], 3, bronze, { gloss: 1, tip: 0.1 }); } k.ball(5, 11, 11, '#ff8a3a', { at: [X0 + 9, 132, 22], glow: 1.5 });
+    // The standard hangs between two bronze stanchions on the aft bulkhead.
+    const back = X0 + 5;
+    k.box(5,184,115,'#1e1428',{ at:[back,117,22], r:2 });
+    k.box(3,171,95,'#642338',{ at:[back+4,119,22], r:.75 });
+    k.limb([back+7,202,-49],[back+7,202,93],3,3,bronze,{ gloss:.86 });
+    for (const side of [-1,1]) {
+      const z = 22 + side*45;
+      k.limb([back+6,32,z],[back+6,202,z],1.6,1.6,bronze);
+      k.limb([back+7,73,z],[back+7,35,22],1.6,1.6,bronze);
+      for(let i=0;i<3;i++){
+        const a=side*(11+i*9);
+        k.limb([back+7,114+i*13,22],[back+7,135+i*13,22+a],2.3,2.8,bronze,{gloss:.4});
+        k.limb([back+7,135+i*13,22+a],[back+7,152+i*13,22+a*1.1],2.8,.14,bronze);
+      }
+      for(let i=0;i<8;i++)k.box(1.4,2.5,2.5,bronze,{at:[back+7,87+13*i,z-side*6],rot:[PI/4,0,0]});
+    }
+    k.limb([back+7,94,22],[back+7,185,22],4,.1,'#ffb560',{glow:.54});
   }).traverse((o) => void (o.castShadow = false));
   s.make('corvanestep', (k) => k.lathe([[82, 0], [78, 8], [64, 9], [62, 17], [0, 17]], '#2c1c38', { n: 9, gloss: 0.3 }).torus(72, 1, '#ffb43a', { at: [0, 9, 0], rot: [PI / 2, 0, 0], glow: 1, n: 40 }), -48, 0, 24);
   const c = { seat: '#5a2438', metal: '#5a4a40', body: '#46345a', lights: ['#ffb43a', '#ff5a3a', '#ffb43a'] as [string, string, string], glass: '#ffb45a', w: 72 };
   const foe = (i: number): FigureLook => ({ look: { skin: '#a9b592', hair: ['#4a4038', '#7a2038', '#efe9da'][i % 3]!, style: (['crop', 'swept', 'bun'] as const)[i % 3]!, coat: '#3a4438', trim: '#b8843e', eyes: '#d0b040', age: 0.4 }, outfit: 'uniform', arm: 'none', soft: i % 3 === 2 }) as FigureLook;
-  s.actor('corvane', -48, 24, -0.6, 'command', {}, 17);
+  s.actor('corvane', -48, 24, -0.6, 'atEase', {}, 17);
   post(s, 'rim', 106, 72, -0.24, c); s.extra(foe(0), 106, 72, -0.24, 'work');
   for (const [i, x] of [-20, 96, 212].entries()) { post(s, 'rim2', x, -84, PI / 2, { ...c, racks: 0 }); s.extra(foe(i + 1), x, -84, PI / 2, 'work'); }
-  s.extra(GUARD, -206, 116, -0.2, 'idle'); s.extra(GUARD, -206, -70, -0.2, 'idle');
+  s.extra(GUARD, -206, 156, -0.2, 'idle');
+  if (!parley) s.extra(GUARD, -206, -70, -0.2, 'idle');
   for (let i = 0; i < 6; i++) { const g = s.craft((i % 2 ? VESSELS.destroyer : VESSELS.carrier)!(), 0, 0, 0, 0.1, 1.1); s.tick((b) => void g.position.set(-300 + i * 230 + b.t * 6, 120 + ((i * 67) % 160), -900 - (i % 3) * 380)); }
   lamp(s, '#ffa050', 2.4, 360, -90, 170, 80); lamp(s, '#a86aff', 2, 460, 90, 120, -140);
   for (let i = 0; i < 3; i++) daylight(s, [-200 + i * 170, 176, -140], [-90 + i * 170, 176, -140], [70, -176, 190], '#ff9a6a', 0.2);
@@ -381,7 +533,7 @@ export function enemyBridge(s: FilmSet): void {
 /** The one warm room aboard: a table, too many mugs, and a window. */
 export function mess(s: FilmSet): void {
   s.light('#ffdca8', 1.9, '#8a8ae0', '#4a2440', 0.95, [-0.4, 0.95, 0.75], { rim: '#ffe0b0', shade: '#241460', warm: '#ffdca8', reach: 280 });
-  s.backdrop((c, w, h) => { wash(c, w, h, ['#0a1240', '#3a4ab0', '#1c1c5c']); clouds(c, w, h, ['#6a8af0', '#c87ad0'], 40, 3, 0.24, 0.3); stars(c, w, h, 420, 8, 1.2); });
+  cosmos(s, 'violet');
   const Z = -150;
   deck(s, paint('planks', 512, 512, (c, w, h) => { const d = dice(6); for (let i = 0; i < 8; i++) { c.fillStyle = ['#8a5a40', '#7c4e38', '#96664a'][i % 3]!; c.fillRect(0, i * 64, w, 64); c.fillStyle = 'rgba(30,10,20,.6)'; c.fillRect(0, i * 64, w, 3); c.fillRect(d() * w, i * 64, 3, 64); for (let j = 0; j < 7; j++) { c.fillStyle = 'rgba(40,16,20,.16)'; c.fillRect(d() * w, i * 64 + d() * 60, 60 + d() * 120, 2); } } c.fillRect(0, 0, 0, h); }, true), -500, Z, 500, 420, 0, 180);
   const wall = bulkhead('#c8a888', 71, { rows: 3 });
@@ -410,7 +562,7 @@ export function mess(s: FilmSet): void {
   });
   const stool = (x: number, z: number) => s.make('stool', (k) => k.lathe([[14, 0], [13, 2], [4, 4], [4, 24], [12, 26], [13, 29.4], [0, 29.4]], '#b0483e', { n: 18 }), x, 0, z);
   for (const [id, x, z, t] of [['mira', -62, -62, FRONT + 0.12], ['kaito', 8, -64, FRONT - 0.06], ['juno', 158, 4, PI + 0.3]] as const) { stool(x, z); s.actor(id, x, z, t, 'work'); }
-  s.actor('pip', -152, 34, -0.7, 'idle');
+  s.actor('pip', -164, 34, -0.7, 'idle');
   for (const x of [-60, 60]) { s.make('pendant', (k) => k.tube(0.8, 0.8, 90, '#3a2a3a', { at: [0, 50, 0], n: 6 }).lathe([[20, -8], [14, 2], [4, 6], [0, 6]], '#e0603e', { n: 24, gloss: 0.4 }).ball(6, 5, 6, '#fff0c0', { at: [0, -5, 0], glow: 1.6 }), x, 158, 14); s.glow('#ffd088', 130, 0.4, x, 150, 14); }
   lamp(s, '#ffcf88', 2.6, 330, 0, 140, 30);
   haze(s, '#ffd8a8', 0.1, [[0, 110, -100, 800, 180]]);
@@ -455,4 +607,50 @@ export function box(s: FilmSet): void {
   lamp(s, '#ffd088', 1.3, 600, 60, 380, 330);
   dust(s, 120, '#ffe8b0', 260, [1000, 560, 700], 3);
   s.cam([-90, 92, 660], [20, 74, 590], [6, 178, 0], [6, 190, 0], 42);
+}
+
+/** Juno's seat, canopy and illuminated switch banks, looking aft. */
+export function cockpit(s:FilmSet) {
+  const stars=cosmos(s,'navy');
+  stars.saturn({x:.94,y:.17,r:.38,tilt:-.45,open:.09,dim:.54});
+  const steel='#28354a', panel='#1a2232', lamp='#ffc354';
+  const seat=s.make('interceptor cockpit', k=>{
+    k.box(40,51,6,panel,{ at:[0,88,-19],r:4 });
+    k.box(24,29,7,steel,{at:[0,116,-19],r:3});
+    k.box(19,24,4,'#162136',{at:[0,115,-15],r:3});
+    for(const side of [-1,1]){
+      const edge=(pts:V3[],r:number,col:string)=>k.lock(pts.map(([x,y,z]):V3=>[side*x,y,z]),r,col,{n:7});
+      edge([[0,127,-43],[18,126,-41],[28,117,-40],[34,87,-37]],2.6,steel);
+      edge([[0,126,-40],[18,125,-38],[27,116,-37],[33,87,-34]],.43,'#cd793b');
+      edge([[18,126,-41],[26,141,-24],[38,152,24]],3.1,steel);
+      edge([[19,126,-38],[27,141,-21],[39,152,22]],.41,'#ad642b');
+      edge([[28,117,-40],[44,100,-13],[58,94,19]],3.1,steel);
+      edge([[30,118,-40],[46,101,-13],[60,95,19]],.49,'#ab683c');
+      edge([[22,75,-16],[22,104,-18],[18,111,-17],[12,111,-16]],2.7,steel);
+      edge([[11,75,-14],[13,98,-12],[12,111,-13]],2.45,'#873434');
+      edge([[24,88,-16],[24,102,-16],[18,111,-13]],.8,'#884532');
+      k.box(5.9,4.6,4,'#a88d70',{at:[side*12.4,104,-11],r:.6});
+      k.box(3.7,2.6,1,'#402937',{at:[side*12.4,104,-8.7],r:.4});
+      k.box(5.8,14,4,panel,{at:[side*15,114,-15],r:1.7});
+      for(let i=0;i<3;i++)k.box(2,1.45,1,lamp,{at:[side*14.2,116-2.1*i,-12.6],glow:1.58});
+      k.box(30,25,16,steel,{at:[side*41,84,-9],rot:[-.29,side*-.34,side*.15],r:2.5});
+      k.box(25,13,4,panel,{at:[side*42,90,1],rot:[-.29,side*-.34,side*.15],r:1.8});
+      for(let i=0;i<6;i++)for(let row=0;row<2;row++)k.box(2.6,1.9,1.6,row?'#69e8dc':lamp,
+        {at:[side*(34+3.35*i),92+.44*i-3*row,2+1.26*i],rot:[-.27,side*-.34,side*.15],glow:1.09});
+    }
+  });
+  seat.name='interceptor cockpit';
+  yoke(s);
+  for(let i=0;i<7;i++) {
+    const y=90+i*27;
+    s.beam([-330,y-125,-465],[380,y+100,-800],'#ff7430',1.6,.08+i*.47,.23);
+    s.beam([418,y+102,-670],[-318,y-205,-780],'#7bccff',1.1,.41+i*.51,.19);
+  }
+  const pulse=s.glow('#ff923d',65,.64,-42,128,-23);
+  s.tick(({t})=>{
+    const k=t%.47;
+    pulse.material.opacity=.058+.46*Math.exp(-18*Math.abs(k-.18));
+    s.roll=.06+.068*sin(t*2.72);
+    s.lights.sun.intensity=2.13+.85*Math.exp(-19*Math.abs(k-.18));
+  });
 }

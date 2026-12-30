@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import type { EnemyKind } from '../../sim/types.ts';
 import { CAST } from '../../story/cast.ts';
 import { Figure3, type Anim, type FigureLook } from './people.ts';
+import { Duel } from './swordplay.ts';
+import type { Move } from '../../sim/enemies/moves.ts';
 import { VESSELS } from './ships.ts';
 import { Kit, Skin, dice, part, shade, type V3 } from './toon.ts';
 
@@ -17,6 +19,8 @@ export interface BodyState {
   pose: string;
   /** Ground speed, units per second. */
   speed: number;
+  /** Available during a boss move. Film blocking uses its own clock. */
+  combat?: { move:string; span:number; attack:Move };
   /** Where the guns point relative to the body, radians. */
   aim: number;
 }
@@ -26,6 +30,7 @@ export interface Body3 {
   pose: (t: number, dt: number, s: BodyState) => void;
   /** Where shots leave a hand-held gun, relative to the feet and facing +x. */
   muzzle?: THREE.Vector3;
+  dispose?: () => void;
 }
 
 const BRASS = '#e0a53c';
@@ -43,12 +48,29 @@ const punch = (k: number) => 1 - (1 - min(1, k)) ** 3;
 const REGENCY = { skin: '#b9c2a0', hair: '#4c4258', style: 'helm', coat: '#64558c', trim: BRASS, eyes: '#ffb43a' } as const;
 const soldier = (o: Partial<FigureLook>, winds: Partial<Record<Act, Anim>>): Body3 => {
   const f = new Figure3({ look: REGENCY, outfit: 'regency', arm: 'none', ...o });
+  const duel=o.arm==='twin' ? new Duel() : undefined;
   const map: Record<Act, Anim> = { move: 'idle', wind: 'heavyWind', act: 'finish', rest: 'idle', stun: 'hurt', roar: 'cheer', dead: 'dead', ...winds };
   return {
     ...(f.muzzle ? { muzzle: f.muzzle.clone().multiplyScalar(o.size ?? 1) } : {}),
-    root: f.root, skin: f.skin,
+    root: f.root, skin: f.skin, dispose: () => f.dispose(),
     pose: (t, dt, s) => {
-      const swing = o.arm === 'twin' && s.pose === 'shoot' ? (s.act === 'act' ? 'command' : 'wind') : map[s.act];
+      const { combat, act, k } = s;
+      if (o.look?.sculpt==='tessaly') {
+        if (act==='dead') {
+          f.play('brace',k,t,dt);
+          f.speak('sad',0,k<.68 || t%4<.119);
+          f.yieldBlades(k,t);
+          return;
+        }
+        const feel=act==='stun'?'sad':act==='roar'?'shout':'stern';
+        f.speak(feel,act==='roar' ? sin(PI*k)*.73 : 0, act==='stun' && k<.14 || act==='move' && t%3.91<.102);
+      }
+      const attack=duel?.sample(combat && (act==='wind'||act==='act'||act==='rest') ? { ...combat, act, k } : undefined);
+      if (attack) {
+        f.play('idle',k,t,dt,0,'stern',attack);
+        return;
+      }
+      const swing = s.pose === 'challenge' ? 'challenge' : o.arm === 'twin' && s.pose === 'shoot' ? (s.act === 'act' ? 'command' : 'wind') : map[s.act];
       f.play(swing, s.k, t, dt, s.speed > 12 && (s.act === 'move' || s.act === 'rest') ? min(1, s.speed / 150) : 0);
     },
   };
@@ -658,7 +680,7 @@ const GROUND: Partial<Record<EnemyKind, () => Body3>> = {
   shield: () => soldier({ arm: 'shield', size: 1.16, look: { ...REGENCY, coat: '#4c5a9c' } }, { wind: 'wind', act: 'finish' }),
   wraith: () => soldier({ outfit: 'hollow', arm: 'claws', look: { ...REGENCY, style: 'bald', trim: '#6fe8ff' } }, { move: 'thread', wind: 'heavyWind', act: 'heavy' }),
   warden: () => soldier({ arm: 'twin', cape: '#c8483a', size: 1.42, look: { ...REGENCY, coat: '#a8483c', trim: '#ffd060' } }, { act: 'finish' }),
-  tessaly: () => soldier({ outfit: 'coat', arm: 'twin', cape: '#d8406e', size: 1.3, soft: true, look: CAST.tessaly.look }, { roar: 'command' }),
+  tessaly: () => soldier({ outfit: 'coat', arm: 'twin', cape: '#d8406e', size: 1.1, soft: true, look: CAST.tessaly.look }, { roar: 'command' }),
   drone, hound, mortar, crawler, crab, lint, walker, burrower, loader, sovereign, baron,
 };
 

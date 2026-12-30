@@ -1,0 +1,48 @@
+/* The paper cel sits in the same film gate as the live camera. Its pixels
+   keep their register at every aspect ratio, including the lip drawings. */
+.file-lens .actor-cel,
+.talk.solo .seat .actor-cel {
+  position: absolute;
+  pointer-events: none;
+  display: block;
+  left: 50%;
+  top: 0;
+  transform: translateX(-50%);
+  width: auto;
+  max-width: none;
+  height: 166%;
+  mask-image: linear-gradient(to bottom,#000 39%,#000b 54%,transparent 71%);
+  filter: drop-shadow(0 4px 12px #09102866);
+}
+.file-lens .actor-cel[hidden],.talk.solo .seat .actor-cel[hidden] { display:none; }
+.file-stage { overflow: clip; }
+.talk.solo .seat .actor-cel {
+  top: 7%;
+  left: 52%;
+  height: 131%;
+  mask-image: linear-gradient(to bottom,#000 56%,#000e 68%,transparent 89%);
+}
+.talk.solo .seat .actor-cel[data-who="pip"] { height:107%; }
+.talk.solo .seat .actor-cel[data-who="ilma"] { left:47%; }
+@media (min-aspect-ratio: 1/1) and (max-aspect-ratio: 3/2) {
+  .file-lens .actor-cel { height: 132%; }
+  .talk.solo .seat .actor-cel { height: 115%; left:48%; }
+}
+@media (max-aspect-ratio: 1/1) {
+  .file-lens .actor-cel { height: 157%; mask-image: linear-gradient(#000 41%,transparent 74%); }
+  .talk.solo .seat .actor-cel { height: 138%; top: 1%; mask-image: linear-gradient(#000 44%, transparent 70%); }
+}
+
+/* A reaction drawing ends at the ribs. Give it a matching eye line when
+   the speaker changes pose, including the short portrait-mode film gate. */
+.talk.solo .seat .actor-cel.close {
+  top:0;
+  height: 104%;
+  mask-image: linear-gradient(to bottom,#000 64%, #000d 75%,transparent 95%);
+}
+@media (max-aspect-ratio:1/1) {
+ .talk.solo .seat .actor-cel.close {
+   height:105%;
+   mask-image: linear-gradient(to bottom,#000 58%,transparent 90%);
+ }
+}

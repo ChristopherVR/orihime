@@ -2,6 +2,7 @@ import { cleanCampaign, cleanProfile } from '../src/net/protocol.ts';
 import { ENEMIES, isBoss, onGround } from '../src/sim/data.ts';
 import { BOSSES } from '../src/sim/enemies/bosses.ts';
 import { angleDiff, dist, normalize, segmentDistance } from '../src/sim/math.ts';
+import { besideVane, settled, yieldedVane } from '../src/sim/parley.ts';
 import { isStanding } from '../src/sim/player.ts';
 import { STAGES, type StageId } from '../src/sim/stages.ts';
 import { Btn, type BossKind, type Campaign, type Enemy, type HeroId, type Player, type PlayerInput, type World } from '../src/sim/types.ts';
@@ -195,15 +196,18 @@ export function bot(w: World, skill: number, rand: () => number) {
 
     // Nothing to fight: carry on with the mission.
     const st = STAGES[w.stage];
-    const goalRoom = st.rooms.findIndex((_, i) => !(w.done & (1 << i)) && !st.floor.some((f) => f.shape === st.rooms[i]!.area && f.after !== undefined && !(w.done & (1 << f.after))));
     const marks: [number, number][] = [];
-    for (let i = goalRoom; i >= 0 && i < st.rooms.length; i++) {
+    for (let i = 0; i < st.rooms.length; i++) {
       if (w.done & (1 << i)) continue;
       const a = st.rooms[i]!.area;
       marks.push(a.kind === 'circle' ? [a.x, a.y] : [(a.x0 + a.x1) / 2, (a.y0 + a.y1) / 2]);
     }
     const out = st.exits.find((x) => x.secret === undefined);
-    if (w.complete && out) marks.unshift([out.x, out.y]);
+    if (!w.complete && w.recovery >= 0 && st.recovery) marks.unshift([st.recovery.x, st.recovery.y]);
+    const vane=yieldedVane(w);
+    if (vane && besideVane(p,vane)) return { buttons: settled(vane) ? tap(Btn.Interact) : 0 };
+    if (vane) marks.unshift([vane.x,vane.y]);
+    else if (w.complete && out) marks.unshift([out.x, out.y]);
     for (const [tx, ty] of marks) {
       const way = route(w, p.x, p.y, tx, ty) ?? route(w, p.x, p.y, tx + 160, ty + 160);
       if (!way) continue;

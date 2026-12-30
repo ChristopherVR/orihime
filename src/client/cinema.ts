@@ -1,44 +1,26 @@
-import type { CastId } from '../story/cast.ts';
+import { filmAct } from '../story/films.ts';
+import type { Player } from '../sim/types.ts';
 import { castOf } from '../story/cast.ts';
-import { sceneOf, type Line, type Scene, type SceneId, type Shot, type ShotArt } from '../story/scenes.ts';
-import { CALM } from './jump.ts';
-import times from '../story/voice-times.json' with { type: 'json' };
-import { readingTime, sceneLine } from '../story/voice.ts';
-import { hush, speak } from './audio.ts';
-import { el } from './dom.ts';
+import type { SceneId, Shot } from '../story/scenes.ts';
+import { jawAt, lipAt } from './visemes.ts';
+import type { RecordBook } from '../sim/rescue.ts';
+import { calm } from './presentation.ts';
+import { GAP, transmission, type Cue } from '../story/edit.ts';
+import { roomPending } from './three/rehearsal.ts';
+import { FilmPlan } from './filmPlan.ts';
+import { hush, mouth, music, playFilm, prepareFilm } from './audio.ts';
+import { el, masthead } from './dom.ts';
+import { FilmDeck, type Screening } from './filmDeck.ts';
 import type { Screen } from './three/screen.ts';
-import type { Feel } from './three/people.ts';
-import { cover, homeOf } from './three/cover.ts';
-import { buildSet, type FilmSet } from './three/stages.ts';
-import { touchy } from './touch.ts';
+import type { FilmSet } from './three/stages.ts';
 
-const GAP = 0.45;
-const SKIP = touchy ? 'Skip' : 'Space: skip';
-export const lineTime = (id: string, text: string) => (times as Record<string, number>)[id] ?? readingTime(text);
-/** Mouths follow syllables near enough: quick, uneven, and shut at the end of a line. */
-export const flap = (t: number, len: number) => (t < 0 || t > len - 0.12 ? 0 : Math.max(0, Math.sin(t * 21) * 0.5 + Math.sin(t * 13.7 + 1) * 0.5) ** 0.7);
+export { lineTime } from '../story/edit.ts';
+/** Follow the take. Use a syllable rhythm for silent previews and missing clips. */
+export const flap = (t: number, len: number) => (t < 0 || t > len - 0.1 ? 0 : mouth(Math.max(0, Math.sin(t * 21) * 0.5 + Math.sin(t * 13.7 + 1) * 0.5) ** 0.7));
 export const blinkAt = (t: number, seed: number) => ((t + seed * 1.7) % (3.1 + (seed % 3) * 0.6)) < 0.13;
 
-/** Longest wait in the dark before a film, in seconds. */
+/** Audio can stream in late. The longer prologue needs a separate GPU warm-up budget. */
 const PATIENCE = 2.5;
-
-interface Cue {
-  shot: number;
-  line: number;
-  who: CastId;
-  text: string;
-  from: number;
-  len: number;
-  how: Line['how'];
-}
-/** One cut: the shot's own picture, or a face while it speaks. */
-interface View {
-  shot: number;
-  from: number;
-  face: Cue | null;
-}
-/** Pictures of the ship far from home: Earth is a voice on a screen here. */
-const YARD: ShotArt[] = ['flyby', 'crossing', 'galaxy'];
 
 /** Plays a scripted scene on 3D film sets: cameras on rails, voices, subtitles. The party watches together. */
 export class Cinema {
@@ -47,28 +29,39 @@ export class Cinema {
   private readonly who = el('b');
   private readonly words = el('span');
   private readonly caption = el('div', 'caption');
-  private readonly hint = el('div', 'skip');
-  private readonly logo = el('div', 'logo', '', el('small', '', 'The voyage of the'), el('b', '', 'Orihime'), el('em', '', 'Act One: The First Stitch'));
+  readonly deck = new FilmDeck(this.root, () => this.skip());
+  private heldSize = '';
+  private readonly tally = el('span');
+  private readonly standby = el('div', 'standby', '', el('b', '', 'Waiting for crew'), this.tally);
+  private logo = masthead();
   private readonly screen: Screen;
-  private id: SceneId | null = null;
-  private scene: Scene | null = null;
-  private cues: Cue[] = [];
-  private starts: number[] = [];
-  private total = 0;
+
+  private active:FilmPlan|null=null;
+  private readonly upcoming=new Map<SceneId,FilmPlan>();
+  private get id(){return this.active?.id??null;}
+  private get scene(){return this.active?.scene??null;}
+  private get starts(){return this.active!.starts;}
+  private get total(){return this.active!.total;}
+  private get cues(){return this.active!.cues;}
+  private get views(){return this.active!.views;}
+  private get sets(){return this.active!.sets;}
+  private setOf(n:number){return this.active!.setOf(n);}
+  /** The offline renderer waits for sibling programs as well. */
+  get compiling(){
+    const queue=new Set(this.active?.compiling);
+    for(const plan of this.upcoming.values())for(const task of plan.compiling)queue.add(task);
+    return queue;
+  }
+  private clock: ReturnType<typeof playFilm> | null = null;
+  private audioReady = false;
+  private loadingAudio = false;
   private t = 0;
   private built = -1;
   private spoken = -1;
-  private step = -1;
+  private poseTime = -1;
   private voted = false;
   private set: FilmSet | null = null;
-  private views: View[] = [];
   private view = -1;
-  /** Every set this scene has used: rooms are gone back to, and stand behind the faces filmed in them. */
-  private sets = new Map<string, FilmSet>();
-  /** Views whose sets are still to be built, and sets still to be drawn once. The film waits in the dark for them. */
-  private toBuild: number[] = [];
-  private toDraw: FilmSet[] = [];
-  private compiling = 0;
   private dark = 0;
   private began = 0;
   onDone: (id: SceneId) => void = () => {};
@@ -76,128 +69,131 @@ export class Cinema {
   constructor(host: HTMLElement, screen: Screen) {
     this.screen = screen;
     this.sub.append(this.who, this.words);
-    this.root.append(this.logo, this.caption, this.sub, this.hint);
+    this.standby.setAttribute('role', 'status');
+    this.root.append(this.logo, this.caption, this.sub, this.standby);
     this.root.hidden = true;
     host.append(this.root);
-    // On a phone a stray thumb must not end the film: only the words themselves skip.
-    (touchy ? this.hint : this.root).addEventListener('click', () => this.skip());
   }
 
   get playing(): SceneId | null {
     return this.id;
   }
 
-  play(id: SceneId): void {
-    this.id = id;
-    this.scene = sceneOf(id);
-    this.cues = [];
-    this.starts = [];
-    [this.t, this.built, this.spoken, this.step, this.voted] = [0, -1, -1, -1, false];
-    let at = 0;
-    this.scene.shots.forEach((s: Shot, i) => {
-      this.starts.push(at);
-      at += 0.6;
-      s.lines?.forEach((l, k) => {
-        const len = lineTime(sceneLine(id, i, k), l.text);
-        this.cues.push({ shot: i, line: k, who: l.who, text: l.text, from: at, len, how: l.how });
-        at += len + GAP;
-      });
-      at += s.hold ?? 0.4;
-    });
-    this.total = at;
-    this.views = this.cut();
-    this.view = -1;
-    this.strike();
-    this.toBuild = this.views.map((_, i) => i);
+  get paused(): boolean { return this.deck.paused; }
+
+  get preparing(): boolean {
+    return !!this.id && !this.clock && !this.voted;
+  }
+
+  /** Scored films start music on frame one, after the sets are loaded. */
+  get score() {
+    return this.id && this.scene?.duration ? this.scene.music : null;
+  }
+
+  play(id: SceneId, pilot?: Pick<Player, 'hero' | 'slot'>, mode: Screening = 'replay', records?: RecordBook, districts=0): void {
+    this.clock?.stop();
+    this.active?.dispose();
+    if (id === 'launch' || id === 'crossing') {
+      const title = masthead(filmAct(id));
+      this.logo.replaceWith(title);
+      this.logo = title;
+    }
+    const reserved=this.upcoming.get(id);
+    this.upcoming.delete(id);
+    const reuse=reserved && mode!=='replay' && !pilot && reserved.districts===districts;
+    if(!reuse)reserved?.dispose();
+    this.active=reuse?reserved:new FilmPlan(this.screen,id,pilot,records,districts);
+    this.clock=null;
+    this.set=null;
+    this.audioReady=this.loadingAudio=false;
+    [this.t,this.built,this.spoken,this.poseTime,this.view,this.voted]=[0,-1,-1,-1,-1,false];
+
+    // Stage the three parts of the confrontation together. A player
+    // who skips the opening can still use any work already completed.
+    if(mode!=='replay' && (id==='atGate'||id==='firstCut')){
+      const reserve=(key:SceneId)=>{
+        if(this.upcoming.has(key))return;
+        const plan=new FilmPlan(this.screen,key,undefined,records,districts);
+        this.upcoming.set(key,plan);
+        void prepareFilm(plan.cues,plan.effects,null);
+      };
+      if(id==='atGate')reserve('firstCut');
+      reserve('forgeOut');
+    }
+    this.root.classList.toggle('afterglow', id==='afterglow');
     [this.dark, this.began] = [0, performance.now()];
+    this.caption.hidden = this.logo.hidden = true;
+    this.standby.hidden = true;
+    this.deck.load(id, mode, this.total);
+    this.heldSize = '';
+    this.root.classList.remove('strip');
     this.sub.hidden = true;
     this.root.hidden = false;
   }
 
-  stop(): void {
-    if (!this.id) return;
-    this.id = null;
-    this.strike();
-    this.root.hidden = true;
+  stop(keepCourt=false): void {
+    if(!keepCourt){
+      for(const roll of this.upcoming.values())roll.dispose();
+      this.upcoming.clear();
+    }
+    if(!this.active)return;
+    this.silence();
+    this.active.dispose();
+    this.active=null;
+    this.set=null;
+    this.root.hidden=true;
+  }
+
+  private silence(): void {
+    this.clock?.stop();
+    this.deck.close();
     hush();
+    this.clock = null;
   }
 
-  private strike(): void {
-    [this.toBuild, this.toDraw] = [[], []];
-    this.root.classList.remove('dark');
-    for (const s of this.sets.values()) s.dispose();
-    this.sets.clear();
-    this.set = null;
-  }
-
-  /** The edit: hold on the picture, then go to whoever is talking, and back when they have finished. */
-  private cut(): View[] {
-    const out: View[] = [];
-    this.scene!.shots.forEach((s: Shot, shot) => {
-      const end = this.starts[shot + 1] ?? this.total;
-      const wide = (from: number) => void (out.at(-1)?.face || out.at(-1)?.shot !== shot ? out.push({ shot, from, face: null }) : 0);
-      wide(this.starts[shot]!);
-      for (const q of this.cues.filter((c) => c.shot === shot)) {
-        const mine = s.art === 'closeup' && q.who === s.on;
-        const how = q.how?.cut;
-        if (q.who === 'narrator' || how === 'wide' || mine) { wide(q.from - 0.1); continue; }
-        // The first words are heard over the place; a reply is always seen.
-        const late = q.line || how === 'open' ? 0 : Math.min(2.2, Math.max(1.1, q.len * 0.42));
-        if (q.len - late < 1) continue;
-        // Still talking, in the same breath: stay on them
-        const was = out.at(-1)?.face;
-        if (was && was.shot === shot && was.who === q.who && was.how?.feel === q.how?.feel && was.how?.cut === how) continue;
-        // Opening on a face: the picture has not been seen yet, so there is nothing to cut away from
-        const opened = how === 'open' && !q.line;
-        if (opened) out.pop();
-        out.push({ shot, from: opened ? this.starts[shot]! : q.from + late - 0.1, face: q });
-        if (how === 'open') wide(q.from + q.len * 0.55);
-      }
-      const last = this.cues.findLast((c) => c.shot === shot);
-      if (last && end - last.from - last.len > 1.1) wide(last.from + last.len + 0.35);
-    });
-    return out;
-  }
   /** Every cut of a scene, for screenshots: when it starts and how long it lasts. */
   cuts(id: SceneId): { at: number; len: number; face: string }[] {
     this.play(id);
-    return this.views.map((v, i) => ({ at: v.from, len: (this.views[i + 1]?.from ?? this.total) - v.from, face: v.face ? `${v.face.who} ${v.face.how?.feel ?? ''}` : this.scene!.shots[v.shot]!.art }));
+    return this.views.map((v, i) => ({ at: v.from, len: (this.views[i + 1]?.from ?? this.total) - v.from, face: v.outro ?? (v.face ? `${v.face.who} ${v.face.how?.feel ?? ''}` : this.scene!.shots[v.shot]!.art) }));
   }
-  /** Play up to a moment and stop there, for screenshots. */
-  freeze(t: number): void {
+  /** Still previews settle the pose. The video exporter supplies a lip sample
+   * on each successive frame and keeps the motion from the last one. */
+  freeze(t: number, lips?: number, dubbed=false): void {
+    if (!this.voted) this.deck.close();
     this.voted = true;
-    const now = this.cues.find((q) => t >= q.from && t < q.from + q.len + GAP * 0.7);
+    const now = this.cues.findLast((q) => t >= q.from && t < q.from + q.len + GAP * 0.7);
     this.words.textContent = now?.text ?? '';
     this.who.textContent = now ? castOf(now.who).name : '';
     this.sub.hidden = !now;
+    if (lips !== undefined) return this.show(t, now, lips, dubbed);
     for (let i = 8; i >= 0; i--) this.show(Math.max(this.views.findLast((v) => v.from <= t)?.from ?? 0, t - i / 12), now);
   }
 
-  /**
-   * Get every set ready before the first shot, a piece a frame: building one at the cut would freeze the picture
-   * there. Gives up after a while on a slow machine, and the rest are built as they come.
-   */
   private setUp(): boolean {
-    if (!this.toBuild.length && !this.toDraw.length) return true;
-    this.root.classList.add('dark');
-    this.dark = (performance.now() - this.began) / 1000;
-    const next = this.toBuild.shift();
-    if (next !== undefined) {
-      const had = this.sets.size;
-      const set = this.setOf(next);
-      if (this.sets.size > had) {
-        this.toDraw.push(set);
-        this.compiling++;
-        void this.screen.compile(set.scene, set.camera).finally(() => this.compiling--);
-      }
-    } else if (!this.compiling) {
-      const set = this.toDraw.shift()!;
-      set.pose({ t: 0, k: 0, speaker: null, mouth: 0, blink: false }, 1 / 12);
-      set.frame(0, [0, 0, 1], this.screen.aspect, 0);
-      set.dress(this.screen, 0, 1, true);
-      this.screen.render(set.scene, set.camera, 0);
+    const plan=this.active!;
+    if(!this.loadingAudio){
+      this.loadingAudio=true;
+      void prepareFilm(plan.cues,plan.effects,this.score,plan.scene.segue)
+        .then(()=>{if(this.active===plan)this.audioReady=true;});
     }
-    if (this.dark > PATIENCE) [this.toBuild, this.toDraw] = [[], []];
+    const rolls=[plan,...this.upcoming.values()];
+    if (rolls.every(f=>f.ready) && (this.audioReady || this.dark > PATIENCE))return true;
+    this.root.classList.add('dark');
+    this.dark=(performance.now()-this.began)/1000;
+    // Build the next location while prior GPU programs finish linking.
+    const until=performance.now()+6;
+    do{
+      const next=rolls.find(f=>f.toBuild.length)??rolls.find(f=>!f.compiling.size&&f.toDraw.length);
+      if(!next)break;
+      if (next.id==='forgeOut' && this.deck.replay && next.toBuild.length) {
+        const view=next.views[next.toBuild[0]!]!;
+        if(roomPending(view.outro??next.scene.shots[view.shot]!.art))break;
+      }
+      next.buildNext();
+    }while(performance.now()<until);
+    this.deck.progress.value=rolls.reduce((sum,f)=>sum+f.views.length*f.progress,0)
+      / rolls.reduce((sum,f)=>sum+f.views.length,0);
+    if(this.dark>=.4)this.root.classList.add('skippable');
     return false;
   }
 
@@ -207,27 +203,54 @@ export class Cinema {
   }
   private finish(): void {
     this.voted = true;
-    hush();
+    this.silence();
     this.onDone(this.id!);
   }
 
   /** `ready` of `party` have finished watching or asked to skip. */
   update(dt: number, ready: number, party: number): void {
     if (!this.id || !this.scene) return;
-    if (!this.voted && !this.setUp()) return;
-    this.root.classList.remove('dark');
-    if (!this.voted) {
-      this.t += dt;
-      if (this.t >= this.total) this.finish();
+    // A player can vote before the first frame has been drawn. Keep the
+    // crew count live without building or redrawing a film they skipped.
+    if (this.voted && party > 1) {
+      this.root.classList.remove('dark', 'skippable');
+      this.standby.hidden = false;
+      const count = `${Math.max(1, ready)} of ${party} ready`;
+      if (this.tally.textContent !== count) this.tally.textContent = count;
+      return;
     }
-    const t = Math.min(this.t, this.total - 0.01);
-    const hint = this.voted && party > 1 ? `Waiting for the others (${ready} of ${party})` : party > 1 && ready ? `${SKIP} (${ready} of ${party} ready)` : SKIP;
-    if (this.hint.textContent !== hint) this.hint.textContent = hint;
-    const cue = this.cues.findIndex((q) => t >= q.from && t < q.from + q.len + GAP * 0.7);
+    if (!this.clock && !this.voted) {
+      if (!this.setUp()) return;
+      this.deck.begin();
+      if (this.deck.replay && !this.score) music(this.scene.music);
+    }
+    if (this.voted) return;
+    // A library screening ends here even if its score normally continues into battle.
+    this.clock ??= playFilm(this.cues, this.active!.effects, this.score, this.deck.replay ? undefined : this.scene.segue);
+    const seek = this.deck.takeSeek();
+    if (seek !== null) {
+      this.clock.seek(seek);
+      this.t = seek;
+      this.poseTime = -1;
+    }
+    if (!this.paused) this.t = this.clock.tick(dt);
+    if (this.t >= this.total) {
+      this.finish();
+      return;
+    }
+    const t = this.deck.preview ?? this.t;
+    this.deck.tick(t, ready, party);
+    // Keep the held frame in the compositor. Redraw on resize, orientation
+    // change or scrubbing, with no advance of simulation or audio time.
+    if (this.paused) {
+      const size = `${innerWidth}x${innerHeight}@${t}`;
+      if (size === this.heldSize) return;
+      this.heldSize = size;
+    } else this.heldSize = '';
+    const cue = this.cues.findLastIndex((q) => t >= q.from && t < q.from + q.len + GAP * 0.7);
     const now = this.cues[cue];
     if (cue !== this.spoken) {
       this.spoken = cue;
-      if (now && !this.voted) speak(sceneLine(this.id, now.shot, now.line));
       this.who.textContent = now ? castOf(now.who).name : '';
       this.words.textContent = now?.text ?? '';
       this.sub.hidden = !now;
@@ -241,8 +264,9 @@ export class Cinema {
     return (this.starts[shot + 1] ?? this.total) - this.starts[shot]!;
   }
   /** Any moment of any shot, for screenshots. */
-  peek(id: SceneId, shot: number, st: number): void {
+  async peek(id: SceneId, shot: number, st: number): Promise<void> {
     this.play(id);
+    this.deck.close();
     this.voted = true;
     const cue = this.cues.find((c) => c.shot === shot);
     this.words.textContent = cue?.text ?? '';
@@ -251,85 +275,75 @@ export class Cinema {
     for (let i = 0; i <= 12; i++) this.show(this.starts[shot]! + (st * i) / 12, cue);
   }
 
-  /** What a view is filmed on. */
-  private setOf(n: number): FilmSet {
-    const v = this.views[n]!;
-    const s = this.scene!.shots[v.shot]! as Shot;
-    if (v.face) return this.face(v.shot, v.face.who, v.face.how, n);
-    return s.art === 'closeup' && s.on ? this.face(v.shot, s.on, this.cues.find((c) => c.shot === v.shot && c.who === s.on)?.how, n) : this.room(s.art, s.on);
-  }
-  private room(art: ShotArt, on?: CastId): FilmSet {
-    const key = art + (on ?? '');
-    let s = this.sets.get(key);
-    if (!s) this.sets.set(key, (s = buildSet(art, on)));
-    return s;
-  }
-  /** A face on its own ground. */
-  private face(shot: number, who: CastId, how: Line['how'], seed: number): FilmSet {
-    const s = this.scene!.shots[shot]! as Shot;
-    const key = `${shot}:${who}:${how?.feel}:${how?.cut}`;
-    const had = this.sets.get(key);
-    if (had) return had;
-    const near = s.art === 'closeup' ? null : this.room(s.art);
-    const home = homeOf(who, this.id!);
-    const place = near?.cast.has(who) ? near : home ? this.room(home) : null;
-    // Whoever speaks first in a conversation looks right, whoever answers looks left
-    const others = [...new Set([s.on, ...this.cues.filter((c) => c.shot === shot && c.who !== 'narrator').map((c) => c.who)].filter(Boolean))];
-    const set = cover(this.screen.gl, who, place, {
-      feel: (how?.feel ?? 'calm') as Feel, framing: how?.cut === 'eyes' ? 'eyes' : how?.cut === 'tight' ? 'tight' : 'bust',
-      side: (others.indexOf(who) < 0 ? seed : others.indexOf(who)) % 2 ? -1 : 1,
-      comm: YARD.includes(s.art) && who === 'adeyemi',
-    });
-    this.sets.set(key, set);
-    return set;
-  }
-
-  private show(t: number, now: Cue | undefined): void {
+  private show(t: number, now: Cue | undefined, lips?: number, dubbed=lips===undefined): void {
     let n = this.views.length - 1;
     while (n > 0 && this.views[n]!.from > t) n--;
     const v = this.views[n]!;
     const shot = v.shot;
     const s = this.scene!.shots[shot]! as Shot;
     if (this.view !== n) {
+      // Release a finished set at the cut. Discarding the entire prologue
+      // in one frame stalled the handoff to the first playable formation.
+      if (!this.deck.replay && this.set && n > this.view) {
+        for (const [key, set] of this.sets) {
+          if ((this.active!.lastUse.get(set) ?? Infinity) > this.view) continue;
+          this.sets.delete(key);
+          this.active!.lastUse.delete(set);
+          this.active!.release([set]);
+        }
+      }
       this.view = n;
-      this.step = -1;
+      this.poseTime = -1;
       const first = this.cues.find((c) => c.shot === shot && c.who === s.on);
       this.set = this.setOf(n);
       this.screen.glow(1);
       if (this.built !== shot) {
         this.caption.textContent = s.caption ?? '';
-        this.caption.hidden = !s.caption;
+        this.caption.classList.toggle('distress', s.art === 'eject');
         this.logo.hidden = !this.set.title;
         this.built = shot;
       }
+      // A place and date belong to the establishing view. Retire them
+      // before the first reverse angle or shuttle flyby.
+      this.caption.hidden = !s.caption || (n > 0 && this.views[n - 1]!.shot === shot);
       const eyes = (v.face ? v.face.how : s.art === 'closeup' ? first?.how : null)?.cut === 'eyes';
       this.root.classList.toggle('strip', eyes);
     }
     const set = this.set!;
-    const face = v.face !== null || s.art === 'closeup';
+    const face = v.face !== null || s.art === 'closeup' || !!v.outro;
     // A face keeps its own time from the cut; a picture keeps the shot's, even when it has been away from it.
     const start = face ? v.from : this.starts[shot]!;
     const end = face ? this.views[n + 1]?.from ?? this.total : this.starts[shot + 1] ?? this.total;
     const st = Math.max(0, t - start);
+    if(s.captionFor!==undefined)this.caption.hidden=t-this.starts[shot]!>=s.captionFor;
     const len = end - start;
     const k = Math.min(1, st / len);
-    // Models are drawn twelve times a second, like the real thing; the camera moves every frame.
-    const step = Math.floor(st * 12);
-    if (step !== this.step) {
-      const gap = this.step < 0 ? 1 / 12 : Math.min(0.3, (step - this.step) / 12);
-      this.step = step;
-      const cue = now ?? this.cues.findLast((c) => c.shot === shot && c.from <= t);
-      set.pose({ t: step / 12, k, speaker: cue?.who ?? v.face?.who ?? null, feel: cue?.how?.feel ?? 'calm', mouth: now ? flap(t - now.from, now.len) : 0, blink: blinkAt(t, shot) }, gap);
+    // Pose on the camera's clock, including sub-tick movement on high refresh displays.
+    if (st !== this.poseTime || lips !== undefined) {
+      const gap = this.poseTime < 0 || st < this.poseTime ? 1 / 60 : Math.min(0.3, st - this.poseTime);
+      this.poseTime = st;
+      // Cut to the reply a fraction before the voice. Let the listener take
+      // a breath without borrowing the previous speaker's lips or expression.
+      const cue = v.face && t < v.face.from ? v.face : now ?? this.cues.findLast((c) => c.shot === shot && c.from <= t);
+      const delivery = cue ? Math.min(1, Math.max(0, (t - cue.from) / cue.len)) : 0;
+      const speaking=now && now===cue;
+      const lip=speaking && dubbed ? lipAt(now.clip,t-now.from) : undefined;
+      const level=speaking ? lips ?? this.clock?.lips(now, t-now.from) ?? flap(t-now.from, now.len) : 0;
+      const channel=set.command||set.portraitRoom?.command?transmission(this.cues,t):undefined;
+      set.pose({ t: st, score: t, k, delivery, channel, speaker: cue?.who ?? v.face?.who ?? null, feel: cue?.how?.feel ?? 'calm',
+        lip, mouth: jawAt(lip,level), blink: blinkAt(t, shot) }, gap);
     }
     const [a, z] = (face ? null : s.move) ?? [[0, 0, 1], [0, 0, 1.04]];
     const e = 1 - (1 - k) ** 1.7;
-    set.frame(k, [a[0] + (z[0] - a[0]) * e, a[1] + (z[1] - a[1]) * e, a[2] + (z[2] - a[2]) * e], this.screen.aspect, st);
-    // Shots fade; faces are cut to.
+    set.frame(k, [a[0] + (z[0] - a[0]) * e, a[1] + (z[1] - a[1]) * e, a[2] + (z[2] - a[2]) * e], this.screen.aspect, st, calm);
+    // Stay in the action between shots. Fade to black only at the ends of the reel.
     const [opens, shuts] = [n === 0 || this.views[n - 1]!.shot !== shot, (this.views[n + 1]?.shot ?? -1) !== shot];
-    const edge = (shut: boolean) => (shut && !face ? 0.24 : 0);
+    const continuous = !!this.score;
+    const edge = (shut: boolean, end: boolean) => (shut && (!face || v.outro) && (!continuous || end) ? (end ? 0.42 : 0.18) : 0);
     const last = this.views[n + 1]?.from ?? this.total;
-    const black = 1 - Math.max(0, Math.min(1, edge(opens) ? (t - v.from) / edge(opens) : 1, edge(shuts) ? (last - t) / edge(shuts) : 1));
-    set.dress(this.screen, st, black, CALM);
-    this.screen.render(set.scene, set.camera, t);
+    const fadeIn = edge(opens, n === 0), fadeOut = edge(shuts, n === this.views.length - 1);
+    const black = 1 - Math.max(0, Math.min(1, fadeIn ? (t - v.from) / fadeIn : 1, fadeOut ? (last - t) / fadeOut : 1));
+    set.dress(this.screen, st, black, calm);
+    set.render(this.screen,t,st);
   }
 }

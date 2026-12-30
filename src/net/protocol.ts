@@ -1,4 +1,6 @@
+import { PLAN_IDS, FINISHES } from '../sim/plans.ts';
 import { JUMP } from '../sim/jump.ts';
+import { ORDER_IDS, SIGNALS, type Mission, type RecordBook } from '../sim/rescue.ts';
 import { SCENES, type SceneId } from '../story/scenes.ts';
 import { TALK_IDS } from '../story/talks.ts';
 import { DIFFICULTIES } from '../sim/difficulty.ts';
@@ -16,11 +18,12 @@ import {
 import type { Action } from '../sim/world.ts';
 
 /** Bump whenever message shapes or sim behaviour change: mismatched clients are turned away. */
-export const PROTOCOL = 8;
+export const PROTOCOL = 18;
 
 export type EnemyView = Omit<Enemy, 'mem'>;
 
 export interface Snapshot extends StageState {
+  sortie: World['sortie'];
   tick: number;
   players: Player[];
   enemies: EnemyView[];
@@ -34,6 +37,7 @@ export interface Snapshot extends StageState {
   wave: number;
   alarm: boolean;
   siege: number;
+  recovery: number;
   helm: number;
   scene: World['scene'];
   complete: boolean;
@@ -132,11 +136,27 @@ export function cleanCampaign(raw: unknown): Campaign {
   const c = obj(raw);
   const ship = obj(c.ship);
   const done = picks(STAGE_IDS, c.done);
+  const records: RecordBook = {};
+  const book = obj(c.records);
+  for (const id of Object.keys(SIGNALS) as Mission[]) {
+    const r = obj(book[id]);
+    if (!int(r.clears, 0, 9999)) continue;
+    records[id] = {
+      stars: int(r.stars, 1, 3), signals: int(r.signals, 0, 3),
+      ticks: int(r.ticks, 1, 1e9), clears: int(r.clears, 1, 9999),
+    };
+  }
+  const order = pick(ORDER_IDS, c.order);
   return {
+    records, ...(order && { order }),
     // Voyages saved before Saturn and Mars came first: whoever has the ship has been there.
     done: done.includes('harbor') ? [...new Set([...FIRST, ...done])] : done,
+    ...(done.includes(c.berth as StageId) && c.berth !== 'orihime' ? { berth: c.berth as StageId } : {}),
     found: picks(STAGE_IDS, c.found),
     seen: picks(SCENE_IDS, c.seen),
+    ...(c.tug === true && { tug: true }),
+    ...(c.convoy !== undefined && { convoy: int(c.convoy, 0, 3) }),
+    ...(c.districts !== undefined && { districts: int(c.districts, 0, 4) }),
     ship: Object.fromEntries(PARTS.map((k) => [k, int(ship[k], 0, MAX_PART)])) as Campaign['ship'],
     difficulty: c.difficulty === undefined ? 1 : int(c.difficulty, 0, DIFFICULTIES.length - 1),
     told: counts(TALK_IDS, c.told, () => 3),
@@ -164,12 +184,19 @@ export function cleanAction(raw: unknown): Action | null {
     case 'unequip': return slot ? { a: 'unequip', slot } : null;
     case 'salvage': return { a: 'salvage', uid };
     case 'upgrade': return { a: 'upgrade', uid };
+    case 'build': {
+      const mission=pick(PLAN_IDS,a.mission),finish=pick(FINISHES,a.finish);
+      return mission && finish ? {a:'build',mission,finish}:null;
+    }
     case 'level': return stat ? { a: 'level', stat } : null;
     case 'part': return part ? { a: 'part', part } : null;
     case 'travel': return to ? { a: 'travel', to } : null;
     case 'difficulty': return { a: 'difficulty', n: int(a.n, 0, DIFFICULTIES.length - 1) };
     case 'talk': return talk ? { a: 'talk', id: talk, pick: int(a.pick, 0, 3) } : null;
-    case 'ready': return scene ? { a: 'ready', scene } : null;
+    case 'ready': {
+      const order = scene === 'rollCall' && pick(ORDER_IDS, a.order);
+      return scene ? { a: 'ready', scene, ...(order && { order }) } : null;
+    }
     case 'pull': return Number.isInteger(a.t) && (a.t as number) >= 0 && (a.t as number) <= JUMP.end ? { a: 'pull', t: a.t as number } : null;
     case 'helm': case 'home': case 'again': return { a: a.a };
     default: return null;

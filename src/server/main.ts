@@ -18,7 +18,8 @@ const HEARTBEAT_MS = 30_000;
 const DIST = join(import.meta.dirname, '../../dist');
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2',
-  '.woff': 'font/woff', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.ogg': 'audio/ogg',
+  '.glb': 'model/gltf-binary', '.gz': 'application/gzip', '.woff': 'font/woff', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.ogg': 'audio/ogg',
+  '.webp': 'image/webp', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.mp3': 'audio/mpeg',
 };
 
 const squeeze = promisify(gzip);
@@ -43,6 +44,9 @@ const http = createServer(async (req, res) => {
   try {
     let body: Buffer = await readFile(file);
     const headers: Record<string, string> = { 'content-type': MIME[extname(file)] ?? 'application/octet-stream', 'cache-control': cacheFor(path) };
+    // The game decodes its audio in memory. Some download managers otherwise
+    // intercept the first music request and leave the player with an empty 204.
+    if (headers['content-type']!.startsWith('audio/')) headers['content-disposition'] = 'inline';
     if (/^(text|application\/json)/.test(headers['content-type']!)) {
       headers.vary = 'accept-encoding';
       if (/\bgzip\b/.test(String(req.headers['accept-encoding']))) {
@@ -50,8 +54,12 @@ const http = createServer(async (req, res) => {
         headers['content-encoding'] = 'gzip';
       }
     }
-    res.writeHead(200, headers).end(body);
+    headers['content-length'] = String(body.byteLength);
+    res.writeHead(200, headers);
+    if (req.method === 'HEAD') return void res.end();
+    res.end(body);
   } catch {
+    if (res.headersSent) return void res.destroy();
     res.writeHead(404, { 'content-type': 'text/plain' }).end('Not found. Run "pnpm build" first, or use "pnpm dev".');
   }
 });

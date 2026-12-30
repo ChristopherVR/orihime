@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { alpha, pen, type Ctx } from '../art/ink.ts';
-import { stars, wash } from '../art/sky.ts';
 import type { FilmSet } from './stages.ts';
 import { Kit, Skin, cel, dice, shade, type V3 } from './toon.ts';
 
@@ -12,7 +11,8 @@ type N3 = [number, number, number];
 
 const painted = new Map<string, THREE.CanvasTexture>();
 /** A painting, made once and kept. */
-export function paint(key: string, w: number, h: number, draw: (c: Ctx, w: number, h: number) => void, tile = false): THREE.CanvasTexture {
+export function paint(key: string, w: number, h: number, draw: (c: Ctx, w: number, h: number) => void, tile = false): THREE.Texture {
+  if(typeof document==='undefined')return new THREE.Texture();
   const had = painted.get(key);
   if (had) return had;
   const canvas = document.createElement('canvas');
@@ -28,7 +28,7 @@ export function paint(key: string, w: number, h: number, draw: (c: Ctx, w: numbe
 export interface SheetOpts { lit?: boolean; k?: number; opacity?: number; add?: boolean; fog?: boolean; tint?: string; repeat?: [number, number]; double?: boolean; order?: number }
 /** A flat piece of painted scenery. `lit` ones take light and shadow; the rest are exactly the colour they were painted. */
 export function sheet(s: FilmSet, map: THREE.Texture | null, w: number, h: number, at: V3, rot: V3 = [0, 0, 0], o: SheetOpts = {}): THREE.Mesh {
-  if (map && o.repeat) { map = map.clone(); map.needsUpdate = true; map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(...o.repeat); }
+  if (map && o.repeat) { map = map.clone(); s.own(map); map.needsUpdate = true; map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(...o.repeat); }
   const color = new THREE.Color(o.tint ?? '#ffffff').multiplyScalar(o.k ?? 1);
   const clear = o.add || (o.opacity ?? 1) < 1;
   const look = { map, color, side: o.double ? THREE.DoubleSide : THREE.FrontSide, fog: o.fog ?? true, transparent: clear, opacity: o.opacity ?? 1, depthWrite: !clear, blending: o.add ? THREE.AdditiveBlending : THREE.NormalBlending };
@@ -39,6 +39,7 @@ export function sheet(s: FilmSet, map: THREE.Texture | null, w: number, h: numbe
   m.rotation.set(...(rot as N3));
   if (o.order) m.renderOrder = o.order;
   s.scene.add(m);
+  s.own(m.geometry);
   return m;
 }
 
@@ -120,6 +121,7 @@ export function shaft(s: FilmSet, from: V3, to: V3, r0: number, r1: number, colo
   m.position.copy(a);
   m.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), b.sub(a).normalize());
   s.scene.add(m);
+  s.own(m.geometry);
   s.tick((q) => void (m.material.uniforms.uT!.value = q.t));
   return m;
 }
@@ -134,6 +136,7 @@ export function daylight(s: FilmSet, a: V3, b: V3, dir: V3, color: string, k = 0
   const m = new THREE.Mesh(g, airy(color, k, 'a = pow(vP.y, 1.3) * smoothstep(0.0, 0.16, vP.x) * smoothstep(1.0, 0.84, vP.x) * (0.6 + 0.6 * n(vec2(vP.x * 7.0 + uT * 0.05, vP.y * 1.4 - uT * 0.09)));'));
   m.frustumCulled = false;
   s.scene.add(m);
+  s.own(m.geometry);
   s.tick((q) => void (m.material.uniforms.uT!.value = q.t));
   return m;
 }
@@ -142,6 +145,7 @@ export function godrays(s: FilmSet, at: V3, size: number, color: string, k = 0.6
   const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), airy(color, k, `vec2 q = vP * 2.0 - 1.0; float r = length(q), e = atan(q.y, q.x); float w = n(vec2(e * 5.0 + ${seed.toFixed(1)}, uT * 0.12)) * 0.6 + n(vec2(e * 17.0, uT * 0.2 + ${seed.toFixed(1)})) * 0.5; a = pow(max(0.0, 1.0 - r), 1.6) * smoothstep(0.32, 0.86, w) * smoothstep(${(inner * 0.5).toFixed(3)}, ${inner.toFixed(3)}, r);`));
   m.position.set(...(at as N3));
   s.scene.add(m);
+  s.own(m.geometry);
   s.tick((q) => { m.material.uniforms.uT!.value = q.t; m.quaternion.copy(s.camera.quaternion); });
   return m;
 }
@@ -196,6 +200,7 @@ export function many(s: FilmSet, key: string, build: (k: Kit) => void, at: { p: 
     m.castShadow = m.receiveShadow = mat === skin.solid;
     m.name = `many:${key}`;
     s.scene.add(m);
+    s.own(m, m.geometry);
     out.push(m);
   }
   return out;
@@ -255,7 +260,6 @@ export const cable = (k: Kit, a: V3, b: V3, sag: number, r = 1.6, color = '#1214
 /** Snow or ash or sparks that somebody could walk through. */
 export const dust = (s: FilmSet, n: number, color: string, y = 110, box: V3 = [700, 220, 500], size = 2.6) => s.drift(n, box, size, color, [5, 2.4, 1], y);
 
-export const starfield = (c: Ctx, w: number, h: number, seed: number, tones = ['#04050d', '#0b0f22', '#050610']) => { wash(c, w, h, tones); stars(c, w, h, 420, seed, 0.9); };
 export const veil = (c: Ctx, w: number, h: number, stops: [number, string, number][]) => { const g = c.createLinearGradient(0, 0, 0, h); for (const [t, col, a] of stops) g.addColorStop(t, alpha(col, a)); c.fillStyle = g; c.fillRect(0, 0, w, h); };
 export const roll = dice;
 export const clampy = (x: number, a: number, b: number) => min(b, max(a, x));

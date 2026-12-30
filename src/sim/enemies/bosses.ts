@@ -1,10 +1,10 @@
 import { damagePoise, emit, isTargetable, radio, random, scale, setEnemy } from '../combat.ts';
-import { ENEMIES } from '../data.ts';
+import { CHOIR, ENEMIES } from '../data.ts';
 import { angleDiff, clamp, dist, normalize } from '../math.ts';
 import { isStanding } from '../player.ts';
 import { DT, type BossKind, type Enemy, type Player, type World } from '../types.ts';
 import { nearestInside, type Env, type Shape } from '../zone.ts';
-import { barrage, beams, blink, burrow, charge, leap, radial, ring, spawnHook, summon, sweep, thrust, volley, type Move } from './moves.ts';
+import { barrage, beams, blink, burrow, charge, impactDelay, leap, radial, ring, spawnHook, summon, sweep, thrust, volley, type Move } from './moves.ts';
 
 export interface BossDef {
   /** Health fractions at which it changes gear. */
@@ -154,7 +154,6 @@ export const BOSSES: Record<BossKind, BossDef> = {
   },
   leviathan: {
     phases: [0.65, 0.35], motion: 'range', keep: 520, opener: { 2: 'chorus', 3: 'aria' },
-    onPhase: (w, e) => { if (e.phase === 3) radio(w, 'choirLow'); },
     moves: {
       note: { ...radial(18, 2, 260, { cooldown: 220, windup: 44 }) },
       chorus: { ...barrage(9, 130, 1, { gap: 8, scatter: 420, phase: 2 }) },
@@ -223,8 +222,18 @@ function turn(e: Enemy, tx: number, ty: number, max: number): void {
 function begin(w: World, e: Enemy, def: BossDef, id: string, target: Player | undefined, area: Shape): void {
   e.mem.struck = [];
   setEnemy(e, 'windup', id);
+  // Give the whole windup to the two notes, also after a jump behind the player.
+  if(e.kind==='mirage' && (id==='spread'||id==='ambush')) emit(w,{e:'echo',x:e.x,y:e.y});
   def.moves[id]!.start?.(w, e, target, area);
 }
+
+/** The same tick clock drives the fight, the creature's pose and every warning. */
+export const bossTempo = (base: number, phase: number) => base * (1 + (phase - 1) * 0.1);
+export const windupTicks = (m: Move, tempo: number) => Math.round(m.windup / Math.sqrt(tempo));
+export const recoveryTicks = (m: Move, tempo: number) => Math.ceil(m.recover * (1 / tempo));
+export const AIM_LOCK = 10;
+export const WAKE_TICKS = 100;
+export const ROAR_TICKS = 95;
 
 export function stepBoss(w: World, e: Enemy, env: Env): void {
   const def = BOSSES[e.kind as BossKind];
@@ -233,9 +242,25 @@ export function stepBoss(w: World, e: Enemy, env: Env): void {
   if (e.poiseDelay > 0) e.poiseDelay--;
   else e.poise = Math.min(e.maxPoise, e.poise + e.maxPoise * 0.0025);
   const target = w.players.find((p) => p.id === e.target && isStanding(p));
-  const tempo = scale(w).tempo * (1 + (e.phase - 1) * 0.1);
+  const tempo = bossTempo(scale(w).tempo, e.phase);
   const rest = 1 / tempo;
 
+  if (e.kind === 'leviathan' && e.hp > 0 && e.hp <= Math.ceil(e.maxHp * CHOIR.call) && !e.mem.cooldowns.plead) {
+    e.mem.cooldowns.plead = e.hp;
+    e.phase = 3;
+    e.z = 0;
+    setEnemy(e, 'plead', '');
+    // The entire shoal goes quiet. Disperse spores without explosions or bounties.
+    w.enemies = w.enemies.filter(o => {
+      if (o === e || o.room !== e.room || o.kind !== 'spore') return true;
+      setEnemy(o, 'dead');
+      return false;
+    });
+    w.shots.length = 0;
+    w.hazards = w.hazards.filter(h => !!h.owner);
+    radio(w, 'choirLow');
+    emit(w, { e: 'song', moment: 'call', x: e.x, y: e.y });
+  }
   const next = def.phases[e.phase - 1];
   if (next !== undefined && e.hp <= e.maxHp * next && e.hp > 0 && e.z === 0 && e.state !== 'stagger' && e.state !== 'wake' && e.state !== 'plead') {
     e.phase++;
@@ -245,22 +270,18 @@ export function stepBoss(w: World, e: Enemy, env: Env): void {
     emit(w, { e: 'roar', x: e.x, y: e.y });
     def.onPhase?.(w, e);
   }
-  // The Choir can be spared: hold fire when it is nearly spent.
-  if (e.kind === 'leviathan' && e.phase === 3 && e.hp < e.maxHp * 0.14 && e.state === 'stalk' && !e.mem.cooldowns.plead) {
-    e.mem.cooldowns.plead = e.hp;
-    setEnemy(e, 'plead');
-  }
 
   switch (e.state) {
     case 'sleep':
     case 'dead':
       return;
     case 'wake':
-      if (e.t >= 100) setEnemy(e, 'stalk', '');
+      if(e.kind==='mirage' && e.t===1) emit(w,{e:'echo',x:e.x,y:e.y});
+      if (e.t >= WAKE_TICKS) setEnemy(e, 'stalk', '');
       break;
     case 'plead':
       if (e.hp < e.mem.cooldowns.plead!) setEnemy(e, 'stalk', '');
-      else if (e.t > 420) {
+      else if (e.t >= CHOIR.listen) {
         e.hp = 0;
         e.mem.cooldowns.spared = 1;
       }
@@ -273,7 +294,7 @@ export function stepBoss(w: World, e: Enemy, env: Env): void {
           [p.kx, p.ky] = [nx * 900, ny * 900];
         }
       }
-      if (e.t >= 95) begin(w, e, def, def.opener[e.phase] ?? Object.keys(def.moves)[0]!, target, area);
+      if (e.t >= ROAR_TICKS) begin(w, e, def, def.opener[e.phase] ?? Object.keys(def.moves)[0]!, target, area);
       break;
     case 'stagger':
       if (e.t >= e.stun) setEnemy(e, 'stalk', '');
@@ -305,13 +326,21 @@ export function stepBoss(w: World, e: Enemy, env: Env): void {
     }
     case 'windup': {
       const m = def.moves[e.move]!;
-      const ticks = Math.round(m.windup / Math.sqrt(tempo));
-      if (target && e.t < ticks - 10) turn(e, target.x, target.y, m.turn);
+      const ticks = windupTicks(m, tempo);
+      // An audible pre-beat for direct attacks. Delayed impacts cue in their
+      // active stage, while volleys already have their own shot sounds.
+      const tell = m.tell;
+      if ((tell?.kind === 'fan' || tell?.kind === 'charge') && e.t === Math.max(1, ticks - 16)) {
+        emit(w, { e: 'tell', parry: tell.kind === 'fan' && tell.pink, x: e.x, y: e.y });
+      }
+      if (target && e.t < ticks - AIM_LOCK) turn(e, target.x, target.y, m.turn);
       if (e.t >= ticks) setEnemy(e, 'active');
       break;
     }
     case 'active': {
       const m = def.moves[e.move]!;
+      const impact = impactDelay(m.tell);
+      if (impact && e.t === impact - 16) emit(w, { e: 'tell', parry: false, x: e.x, y: e.y });
       m.tick(w, e, e.t - 1, target, area);
       if (e.state !== 'active' || e.t < m.active) break;
       e.z = 0;
@@ -321,7 +350,7 @@ export function stepBoss(w: World, e: Enemy, env: Env): void {
       break;
     }
     case 'recover':
-      if (e.t >= def.moves[e.move]!.recover * rest) {
+      if (e.t >= recoveryTicks(def.moves[e.move]!, tempo)) {
         setEnemy(e, 'stalk', '');
         e.pause = Math.round((14 + random(w) * 34) * rest);
       }

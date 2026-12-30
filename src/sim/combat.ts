@@ -1,11 +1,13 @@
-import { BODY, ENEMIES, GUNS, LAMP, PLAYER, ROCK, SHIP, SKIFF, STEALTH, STRIDER, WING, isBoss, onGround, swingOf } from './data.ts';
+import { BODY, CHOIR, ENEMIES, GUNS, LAMP, PLAYER, ROCK, SHIP, SKIFF, STEALTH, STORM, STRIDER, WING, isBoss, onGround, swingOf } from './data.ts';
 import { scaleOf, type Scale } from './difficulty.ts';
 import { angleDiff, clamp, dist, inArc, normalize, segmentDistance } from './math.ts';
 import { isInvulnerable, isParrying, isStanding, setState } from './player.ts';
 import { ERRAND_IDS, errandOf, isOpen, type Deed } from './errands.ts';
 import { STAGES } from './stages.ts';
-import type { Enemy, GameEvent, Hazard, Hit, Player, Projectile, ShotKind, World } from './types.ts';
-import { bodyDistance, envOf, playerDistance } from './zone.ts';
+import { cover, DEPARTED, flybyRadius, lockOn, OVERHEAD } from './support.ts';
+import { award } from './rescue.ts';
+import type { Enemy, GameEvent, Hazard, Hit, Player, Projectile, ShotKind, Technique, World } from './types.ts';
+import { bodyDistance, envOf, playerDistance, type Env } from './zone.ts';
 
 export const emit = (w: World, e: GameEvent) => void w.events.push(e);
 
@@ -18,14 +20,14 @@ export function random(w: World): number {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 export const between = (w: World, a: number, b: number) => a + random(w) * (b - a);
-export const scale = (w: World): Scale => scaleOf(w.campaign, STAGES[w.stage].level, w.players.length);
+export const scale = (w: Pick<World, 'campaign' | 'stage' | 'players'>): Scale => scaleOf(w.campaign, STAGES[w.stage].level, w.players.length);
 
 export const setEnemy = (e: Enemy, state: Enemy['state'], move = e.move) => {
   e.state = state;
   e.move = move;
   e.t = 0;
 };
-export const isTargetable = (e: Enemy) => e.state !== 'dead' && e.state !== 'wake' && e.state !== 'roar' && e.z < 40 && e.z > -20;
+export const isTargetable = (e: Enemy) => e.state !== 'dead' && e.state !== 'wake' && e.state !== 'roar' && e.state !== 'plead' && e.z < 40 && e.z > -20;
 export const facing = (e: Enemy) => Math.atan2(e.dy, e.dx);
 
 /** Something happened that an errand may be counting. */
@@ -50,11 +52,24 @@ export function damageRock(w: World, i: number, damage: number, x: number, y: nu
   if (w.rocks[i]) return emit(w, { e: 'chip', x, y, i, n: Math.round(damage) });
   w.broken |= 1 << i;
   emit(w, { e: 'shatter', x: p.x, y: p.y, r: p.r, i });
-  for (const o of w.players) o.scrap += ROCK.scrap + STAGES[w.stage].level * 3;
+  for (const o of w.players) award(w, o, ROCK.scrap + STAGES[w.stage].level * 3);
   deed(w, 'rocks');
   // The pieces go everywhere: a good way to deal with a flight of fighters hiding behind one.
   for (const e of w.enemies) if (isTargetable(e) && !ENEMIES[e.kind].half && !e.parent && dist(e.x, e.y, p.x, p.y) < p.r + ROCK.burst + e.radius) damageEnemy(w, e, ROCK.damage, 20, null, p);
 }
+/** The room's solid list is stable for a tick, except that another
+ * projectile or player may have already destroyed a rock. Return the
+ * first hit in stage order, as with beams that cross multiple solids. */
+function firstWall(solid:Env['solid'],broken:number,x:number,y:number,tx:number,ty:number){
+  for(const p of solid){
+    const radius=p.r*.85;
+    if((broken & (1<<p.i)) ||
+      (p.x+radius<x && p.x+radius<tx) || (p.x-radius>x && p.x-radius>tx) ||
+      (p.y+radius<y && p.y+radius<ty) || (p.y-radius>y && p.y-radius>ty))continue;
+    if(segmentDistance(p.x,p.y,x,y,tx,ty)<radius)return p;
+  }
+}
+
 /** Everything solid a straight line passes within `r` of. */
 const along = (w: World, x: number, y: number, tx: number, ty: number, r: number) => envOf(w).solid.filter((p) => segmentDistance(p.x, p.y, x, y, tx, ty) < p.r * 0.85 + r);
 
@@ -90,11 +105,23 @@ export function alarm(w: World, x: number, y: number, range: number): void {
   emit(w, { e: 'alarm', x, y });
 }
 
-export function damageEnemy(w: World, e: Enemy, damage: number, poise: number, by: Player | null, from: { x: number; y: number }): void {
+/** Project the incoming shot onto the same capsule as bodyDistance. Keep
+ * strikes on the bow and stern at their respective ends of a long hull. */
+function hullContact(ship: { x: number; y: number }, half: number, radius: number, from: { x: number; y: number }) {
+  const x = clamp(from.x, ship.x - half, ship.x + half);
+  const dx = from.x - x, dy = from.y - ship.y;
+  const k = radius / Math.max(radius, Math.hypot(dx, dy));
+  return { x: x + dx * k, y: ship.y + dy * k };
+}
+
+export function damageEnemy(w: World, e: Enemy, damage: number, poise: number, by: Player | null, from: { x: number; y: number }, technique?: Technique): void {
+  if (e.state === 'plead') return;
+  const half = ENEMIES[e.kind].half;
+  const contact = half && hullContact(e, half, e.radius, from);
   if (w.siege && isBoss(e.kind)) {
     // Nothing anybody has will mark her.
     if (by) by.meter = Math.min(100, by.meter + damage * 0.02);
-    return emit(w, { e: 'block', x: (e.x + from.x) / 2, y: (e.y + from.y) / 2 });
+    return emit(w, { e: 'block', ...(contact || { x: (e.x + from.x) / 2, y: (e.y + from.y) / 2 }) });
   }
   const rule = STAGES[w.stage].rule;
   const knife = rule === 'stealth' && e.state === 'sleep';
@@ -102,7 +129,12 @@ export function damageEnemy(w: World, e: Enemy, damage: number, poise: number, b
   if (e.state === 'sleep' && !knife) setEnemy(e, 'stalk');
   const boss = !!ENEMIES[e.kind].boss;
   const crit = knife || (e.state === 'stagger' && boss) || (!!by && random(w) < by.d.crit);
-  const dealt = Math.max(1, Math.round(damage * (knife ? STEALTH.knife : crit ? 1.5 : 1) * (block ? 0.12 : 1)));
+  if (by && w.campaign.order === 'salvo' && by.hp > by.d.maxHp * .7) damage *= 1.15;
+  // Even an overcharged Dawn Cannon must leave the Choir a chance to sing.
+  const floor = e.kind === 'leviathan' && !e.mem.cooldowns.plead ? Math.ceil(e.maxHp * CHOIR.call) : 0;
+  const hit = Math.max(1, Math.round(damage * (knife ? STEALTH.knife : crit ? 1.5 : 1) * (block ? 0.12 : 1)));
+  const dealt = floor ? Math.min(hit, e.hp - floor) : hit;
+  if (dealt <= 0) return;
   e.hp = Math.max(0, e.hp - dealt);
   if (by) {
     e.mem.threat[by.id] = (e.mem.threat[by.id] ?? 0) + dealt;
@@ -112,7 +144,8 @@ export function damageEnemy(w: World, e: Enemy, damage: number, poise: number, b
     if (ship) ship.meter = Math.min(100, ship.meter + dealt * 0.04 * ship.d.meter);
     if (by.d.leech && by.hp > 0) by.hp = Math.min(by.d.maxHp, by.hp + dealt * by.d.leech);
   }
-  emit(w, block ? { e: 'block', x: (e.x + from.x) / 2, y: (e.y + from.y) / 2 } : { e: 'hit', x: from.x + (e.x - from.x) * 0.7, y: from.y + (e.y - from.y) * 0.7, n: dealt, big: crit || dealt >= 40, id: e.id });
+  const at = contact || { x: from.x + (e.x - from.x) * (block ? .5 : .7), y: from.y + (e.y - from.y) * (block ? .5 : .7) };
+  emit(w, block ? { e: 'block', ...at } : { e: 'hit', ...at, n: dealt, big: crit || dealt >= 40, id: e.id, technique });
   if (knife && e.hp > 0) alarm(w, e.x, e.y, STEALTH.shout);
   if (e.hp > 0) damagePoise(w, e, poise * (by?.d.poise ?? 1) * (block ? 0.5 : 1));
 }
@@ -136,13 +169,24 @@ const shot = (w: World, s: Omit<Projectile, 'id' | 'hit' | 'homing' | 'pierce' |
 /** Turn what stepPlayer asked for into things that affect the world. Called right after each step. */
 export function resolvePlayer(w: World, p: Player): void {
   const a = Math.atan2(p.dy, p.dx);
+  // Deliberate new fire after the cue breaks the truce. Damage from missiles,
+  // an already charging cannon or an allied flyby cannot make this choice.
+  if (w.stage === 'choir' && (p.fire || (p.t === 0 && (p.state === 'charge' || p.state === 'special')))) {
+    const listening = w.enemies.find(e => e.state === 'plead' && e.t >= CHOIR.grace);
+    if (listening) {
+      setEnemy(listening, 'stalk', '');
+      listening.pause = 18;
+      emit(w, { e: 'song', moment: 'broken', x: listening.x, y: listening.y });
+    }
+  }
   if (p.fire) fire(w, p, a);
   if (p.craft === 'skiff' && p.state === 'dodge') {
     // The bow does the talking.
     for (const e of w.enemies) {
       if (!isTargetable(e) || e.mem.swings[p.id] === p.swing || dist(e.x, e.y, p.x, p.y) > e.radius + SKIFF.radius + 14) continue;
       e.mem.swings[p.id] = p.swing;
-      damageEnemy(w, e, SKIFF.ram.damage * p.d.gun, SKIFF.ram.poise, p, p);
+      lockOn(w, p, e);
+      damageEnemy(w, e, SKIFF.ram.damage * p.d.gun, SKIFF.ram.poise, p, p, 'ram');
       if (!ENEMIES[e.kind].heavy) [e.vx, e.vy] = [p.dx * 900, p.dy * 900];
     }
   }
@@ -152,7 +196,10 @@ export function resolvePlayer(w: World, p: Player): void {
   }
   if (p.craft === 'strider' && p.state === 'dodge' && p.t === STRIDER.leap.ticks - 1) {
     emit(w, { e: 'slam', x: p.x, y: p.y });
-    for (const e of w.enemies) if (isTargetable(e) && dist(e.x, e.y, p.x, p.y) < STRIDER.stomp.radius + e.radius) damageEnemy(w, e, STRIDER.stomp.damage * p.d.gun, STRIDER.stomp.poise, p, p);
+    for (const e of w.enemies) if (isTargetable(e) && dist(e.x, e.y, p.x, p.y) < STRIDER.stomp.radius + e.radius) {
+      lockOn(w, p, e);
+      damageEnemy(w, e, STRIDER.stomp.damage * p.d.gun, STRIDER.stomp.poise, p, p, 'stomp');
+    }
   }
   if (p.t === 0 && p.state === 'dodge') emit(w, { e: 'dodge', x: p.x, y: p.y, who: p.id });
   if (p.t === 0 && p.state === 'charge') emit(w, { e: 'charge', x: p.x, y: p.y, who: p.id });
@@ -180,7 +227,8 @@ export function resolvePlayer(w: World, p: Player): void {
     if (!isTargetable(e) || e.mem.swings[p.id] === p.swing) continue;
     if (!inArc(p.x, p.y, a, s.range, s.half, e.x, e.y, e.radius)) continue;
     e.mem.swings[p.id] = p.swing;
-    damageEnemy(w, e, s.damage * p.d.melee, s.poise, p, p);
+    lockOn(w, p, e);
+    damageEnemy(w, e, s.damage * p.d.melee, s.poise, p, p, 'strike');
     if (!ENEMIES[e.kind].heavy) {
       e.x += p.dx * 14;
       e.y += p.dy * 14;
@@ -271,6 +319,7 @@ function special(w: World, p: Player, a: number): void {
 // ---------------------------------------------------------------- enemies hurt players
 
 function reward(w: World, p: Player, enemyId: number): void {
+  cover(w,p);
   p.meter = Math.min(100, p.meter + PLAYER.parry.meter * p.d.meter);
   p.staminaDelay = 0;
   p.stamina = Math.min(p.d.maxStamina, p.stamina + 12);
@@ -288,7 +337,8 @@ function land(w: World, p: Player, hit: Hit): void {
   p.pending = null;
   const taken = Math.max(1, Math.round(hit.damage * (1 - p.d.armor) * (p.state === 'charge' ? 1.25 : 1)));
   p.hp = Math.max(0, p.hp - taken);
-  emit(w, { e: 'ouch', x: p.x, y: p.y, n: taken, who: p.id });
+  const at = p.craft === 'ship' ? hullContact(p, SHIP.half, SHIP.radius, hit) : p;
+  emit(w, { e: 'ouch', x: at.x, y: at.y, n: taken, who: p.id });
   if (p.hp <= 0 && p.d.perks.includes('laststand') && p.revive !== -1) {
     // `revive` doubles as "already refused to fall since the last rest".
     p.hp = Math.round(p.d.maxHp * 0.3);
@@ -315,6 +365,18 @@ function land(w: World, p: Player, hit: Hit): void {
   emit(w, { e: 'down', x: p.x, y: p.y, who: p.id });
 }
 
+/** A beam or pool can test the same roll on every tick. Award the
+ * maneuver only once, including an impact forgiven by latency grace. */
+function evade(w:World,p:Player) {
+  if (p.state!=='dodge') return;
+  // A rescue can finish partway through a roll. The wing keeps its own
+  // cooldown and can still answer when the pilot comes aboard.
+  cover(w,p);
+  if (p.evaded) return;
+  p.evaded=true;
+  emit(w,{ e:'evade', x:p.x, y:p.y, who:p.id });
+}
+
 /** Returns true if the blow connected in any way (so projectiles know to vanish). */
 export function hitPlayer(w: World, p: Player, hit: Hit): boolean {
   if (isParrying(p) && (hit.parryable || p.craft === 'ship')) {
@@ -322,7 +384,7 @@ export function hitPlayer(w: World, p: Player, hit: Hit): boolean {
     return true;
   }
   if (isInvulnerable(p)) {
-    if (p.state === 'dodge') emit(w, { e: 'evade', x: p.x, y: p.y, who: p.id });
+    evade(w,p);
     return false;
   }
   if (p.pending) return true;
@@ -340,7 +402,7 @@ export function stepPending(w: World, p: Player): void {
     reward(w, p, h.enemy);
   } else if (isInvulnerable(p)) {
     p.pending = null;
-    emit(w, { e: 'evade', x: p.x, y: p.y, who: p.id });
+    evade(w,p);
   } else if (--h.t <= 0) {
     land(w, p, h);
   }
@@ -387,7 +449,7 @@ export function addHazard(w: World, h: Pick<Hazard, 'kind' | 'x' | 'y' | 'r' | '
   w.hazards.push({ id: w.nextId++, a: 0, len: 0, speed: 0, max: 0, delay: 0, warn: h.delay ?? 0, life: 1, owner: 0, from: 0, struck: [], ...h });
 }
 
-export function stepShot(w: World, b: Projectile): boolean {
+export function stepShot(w: World, b: Projectile, solid=envOf(w).solid): boolean {
   if (b.homing) {
     let best: { x: number; y: number } | null = null;
     let bestD = 900;
@@ -407,7 +469,7 @@ export function stepShot(w: World, b: Projectile): boolean {
   b.x += b.vx / 60;
   b.y += b.vy / 60;
   if (--b.life <= 0) return false;
-  const wall = along(w, ox, oy, b.x, b.y, 0)[0];
+  const wall = firstWall(solid,w.broken,ox,oy,b.x,b.y);
   if (wall) {
     // Mark the near face, not wherever inside it the shot got to this tick.
     const [nx, ny] = normalize(ox - wall.x, oy - wall.y);
@@ -425,7 +487,8 @@ export function stepShot(w: World, b: Projectile): boolean {
       const near = ENEMIES[e.kind].half ? bodyDistance(e, b.x, b.y) : segmentDistance(e.x, e.y, ox, oy, b.x, b.y) - e.radius;
       if (near > b.r) continue;
       b.hit.push(e.id);
-      damageEnemy(w, e, b.damage, b.poise, by, { x: ox, y: oy });
+      lockOn(w, by, e, b.id);
+      damageEnemy(w, e, b.damage, b.poise, by, { x: ox, y: oy }, by?.craft === 'wing' && b.kind === 'missile' ? 'torpedo' : undefined);
       if (b.pierce) continue;
       if (by?.d.perks.includes('ricochet') && b.hit.length === 1) {
         const next = w.enemies.filter((o) => o !== e && isTargetable(o) && dist(o.x, o.y, e.x, e.y) < 360)[0];
@@ -450,6 +513,7 @@ export function stepShot(w: World, b: Projectile): boolean {
   for (const p of w.players) {
     if (!isStanding(p)) continue;
     if (p.craft === 'ship' && isParrying(p) && dist(b.x, b.y, p.x, p.y) < SHIP.screen.radius) {
+      cover(w,p);
       // The screen throws everything back where it came from.
       Object.assign(b, { owner: p.id, vx: -b.vx * 1.2, vy: -b.vy * 1.2, life: 120, homing: 0.03, damage: b.damage * 1.2, poise: 5, hit: [] });
       p.meter = Math.min(100, p.meter + 2.5 * p.d.meter);
@@ -457,7 +521,10 @@ export function stepShot(w: World, b: Projectile): boolean {
       return true;
     }
     if (playerDistance(p, b.x, b.y) > b.r) continue;
-    if (hitPlayer(w, p, { damage: b.damage, knock: 170, x: b.x - b.vx, y: b.y - b.vy, parryable: b.pink, enemy: 0 })) return false;
+    // A capital ship takes no knockback. Preserve the actual point of
+    // approach instead of a distant origin used to direct fighter recoil.
+    const from = p.craft === 'ship' ? { x: ox, y: oy } : { x: b.x - b.vx, y: b.y - b.vy };
+    if (hitPlayer(w, p, { damage: b.damage, knock: 170, ...from, parryable: b.pink, enemy: 0 })) return false;
   }
   return true;
 }
@@ -471,7 +538,12 @@ export function stepHazard(w: World, h: Hazard): boolean {
   }
   if (h.delay > 0) {
     h.delay--;
-    if (h.kind === 'beam') h.a += h.speed * 0.25;
+    if (h.kind === 'beam') {
+      h.a += h.speed * 0.25;
+      if (!h.owner && !h.from && (!h.delay || h.delay === h.warn - 1)) {
+        emit(w, { e: 'barrage', x: h.x, y: h.y, firing: !h.delay });
+      }
+    }
     if (h.delay === 0 && h.kind === 'blast') {
       emit(w, { e: 'boom', x: h.x, y: h.y, r: h.r });
       for (const p of along(w, h.x, h.y, h.x, h.y, h.r * 0.7)) damageRock(w, p.i, h.damage * 2, p.x, p.y);
@@ -484,6 +556,15 @@ export function stepHazard(w: World, h: Hazard): boolean {
   };
   const able = w.players.filter((p) => isStanding(p) && !h.struck.includes(p.id));
   switch (h.kind) {
+    case 'lightning':
+      if (h.life === STORM.life) {
+        emit(w, { e: 'thunder', x: h.x, y: h.y, r: h.r });
+        for (const p of able) if (playerDistance(p, h.x, h.y) < h.r) strike(p);
+        for (const e of w.enemies) {
+          if (isTargetable(e) && bodyDistance(e, h.x, h.y) < h.r) damageEnemy(w, e, STORM.enemyDamage, 20, null, h);
+        }
+      }
+      return --h.life > 0;
     case 'blast':
       for (const p of able) if (playerDistance(p, h.x, h.y) < h.r - (p.craft === 'foot' ? 14 : 0)) strike(p);
       return false;
@@ -525,6 +606,7 @@ function friendlyHazard(w: World, h: Hazard): boolean {
     for (const e of w.enemies) {
       if (h.struck.includes(e.id) || !isTargetable(e) || Math.abs(bodyDistance(e, h.x, h.y) + e.radius - h.r) > e.radius + 14) continue;
       h.struck.push(e.id);
+      lockOn(w, by, e, h.id);
       damageEnemy(w, e, h.damage, 46, by, h);
     }
     w.shots = w.shots.filter((b) => b.owner || Math.abs(dist(b.x, b.y, h.x, h.y) - h.r) > 24);
@@ -537,10 +619,52 @@ function friendlyHazard(w: World, h: Hazard): boolean {
     for (const e of w.enemies) {
       const half = ENEMIES[e.kind].half ?? 0;
       const near = Math.min(...[-half, 0, half].map((o) => segmentDistance(e.x + o, e.y, h.x, h.y, ex, ey)));
-      if (isTargetable(e) && near < h.r + e.radius) damageEnemy(w, e, h.damage, 12, by, { x: e.x - Math.cos(h.a) * 30, y: e.y - Math.sin(h.a) * 30 });
+      if (isTargetable(e) && near < h.r + e.radius) {
+        lockOn(w, by, e, h.id);
+        damageEnemy(w, e, h.damage, 12, by, { x: e.x - Math.cos(h.a) * 30, y: e.y - Math.sin(h.a) * 30 }, by?.craft === 'ship' ? 'dawn' : undefined);
+      }
     }
   }
   return --h.life > 0;
+}
+
+/** Advance in world ticks, never in input packets. The pass follows a
+ * moving mark until firing. If the mark dies the wing hits its last fix. */
+export function stepSupport(w: World) {
+  for (const p of w.players) {
+    const seat = w.sortie.support[p.id];
+    if (!seat) continue;
+    if (!isStanding(p)) seat.window = 0;
+    if (seat.window) seat.window--;
+    if (seat.cooldown) seat.cooldown--;
+    const pass = seat.flight;
+    if (!pass) continue;
+    if (w.wipe || ++pass.age >= DEPARTED) {
+      delete seat.flight;
+      continue;
+    }
+    if (pass.age > OVERHEAD) continue;
+    const mark = w.enemies.find(e => e.id === pass.target);
+    if (mark && mark.hp > 0 && isTargetable(mark)) {
+      pass.x = mark.x;
+      pass.y = mark.y;
+    }
+    if (pass.age !== OVERHEAD) continue;
+    const { x, y, rank } = pass;
+    const stage = STAGES[w.stage];
+    const r = flybyRadius(w.stage);
+    const damage = (stage.mode === 'space' ? 56 : 34) * (1 + stage.level * .085) * (rank >= 4 ? 1.5 : 1);
+    emit(w, { e: 'flyby', x, y, r, rank, who: p.id });
+    for (const e of w.enemies) {
+      if (e.state === 'sleep' || e.hp <= 0 || !isTargetable(e) || bodyDistance(e, x, y) > r) continue;
+      damageEnemy(w, e, damage, 24, isStanding(p) ? p : null, { x, y });
+    }
+    if (rank >= 2) w.shots = w.shots.filter(b => b.owner || dist(b.x, b.y, x, y) > r + b.r);
+    if (rank >= 5) for (const ally of w.players) if (isStanding(ally)) {
+      ally.meter = Math.min(100, ally.meter + 8);
+      if (rank === 6) ally.hp = Math.min(ally.d.maxHp, ally.hp + Math.round(ally.d.maxHp * .05));
+    }
+  }
 }
 
 /** Play a voiced line once per mission. */

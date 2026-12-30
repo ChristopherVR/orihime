@@ -2,21 +2,55 @@ import * as THREE from 'three';
 import type { HeroId } from '../../sim/types.ts';
 import { castOf } from '../../story/cast.ts';
 import { Figure3, isSoft } from './people.ts';
+import { vehicles } from './models.ts';
+import { stride, suspension, tread } from './suspension.ts';
 import { Plume, Skin, mark, part } from './toon.ts';
 
-const { PI, sin, cos, abs, min } = Math;
+const { PI, sin, min } = Math;
 
 /** Something with a person in it. */
 export interface Ride3 {
   root: THREE.Group;
   skins: Skin[];
   pilot: Figure3;
-  pose: (t: number, dt: number, s: { speed: number; leap: number; fire: number; limp: boolean; lean: number; aim: number }) => void;
+  pose: (t: number, dt: number, s: { speed: number; leap: number; fire: number; limp: boolean; lean: number; aim: number; course?: number }) => void;
   drop: () => void;
 }
 
-const STEEL = '#c8d0e8';
-const NAVY = '#2b3a78';
+/** Bake metal and enamel in the same two toon passes as the fleet, including
+ * the seat colour, with a separate additive pass for instrument lamps. */
+function chassis(skin: Skin, module: string, color: string) {
+  const group = part(skin, `machine:${module}:${color}`, (kit)=>{
+    for (const { geometry, color: base, finish } of vehicles.assembly(module)) {
+      const enamel = finish==='paint';
+      const glass = finish==='glass';
+      const bright = finish==='lamp' || finish==='ember' || finish==='led';
+      const metal = finish==='brass' || finish==='chrome' || finish==='alloy';
+      kit.add(geometry,enamel ? color : '#'+base.getHexString(),{
+        gloss: glass ? .85 : metal ? .65 : enamel ? .36 : .2,
+        glow: bright ? (finish==='lamp'?1.66:1.27) : undefined,
+        paint(c,p) {
+          if (!bright) c.multiplyScalar(.78 + .22*THREE.MathUtils.smoothstep(p.y, -33, 12));
+        },
+      });
+    }
+  });
+  group.name = module;
+  return group;
+}
+
+function handle(skin:Skin) {
+  const bar=part(skin,'Flight controls',k=>{
+    k.limb([0,0,-18],[0,0,18],2,2,'#202d4c');
+    k.tube(4.1,4.1,6,'#cb8e41',{rot:[PI/2,0,0]});
+    for (const side of [-1,1]) {
+      k.tube(2.7,2.7,1.9,'#dddde4',{at:[0,0,side*18.6],rot:[PI/2,0,0]});
+      k.ball(1.2,1.1,1.3,'#ff5837',{at:[0,2.05,side*18.5],glow:.8});
+    }
+  });
+  bar.name='Control yoke';
+  return bar;
+}
 
 function pilot(hero: HeroId, color: string): Figure3 {
   return new Figure3({ look: castOf(hero).look, outfit: 'uniform', arm: 'none', scarf: color, soft: isSoft(hero) });
@@ -28,70 +62,66 @@ export function strider(hero: HeroId, color: string): Ride3 {
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
-  body.add(part(skin, `striderhull:${color}`, (k) => {
-    k.slab([[-34, -20], [-40, 16], [-24, 40], [-8, 34], [-6, 6], [26, 8], [36, -8], [24, -24]], 66, STEEL, { bevel: 7, gloss: 0.5 });
-    k.slab([[-6, 6], [26, 8], [36, -8], [28, -14], [0, -10]], 70, color, { bevel: 5, gloss: 0.5 });
-    k.box(8, 12, 40, '#ffe08a', { at: [35, -14, 0], glow: 1.5, r: 3 });
-    for (const z of [-22, 22]) k.limb([-22, 30, z], [18, 12, z], 3.4, 2.8, NAVY, { gloss: 0.6 });
-    k.torus(23, 3, NAVY, { at: [-4, 40, 0], rot: [0, PI / 2, 0], n: 28 });
-    // Pack: two exhausts and a rack of rockets
-    k.box(26, 44, 50, NAVY, { at: [-42, 14, 0], r: 6 });
-    for (const z of [-15, 15]) k.tube(8, 11, 20, '#5a648c', { at: [-46, -14, z], rot: [0, 0, 0.35], gloss: 0.5 });
-    for (let i = 0; i < 6; i++) k.tube(4, 0.5, 12, '#ff6a4a', { at: [-30 + (i % 3) * 11, 46, i < 3 ? -20 : 20], n: 10 });
-  }));
+  body.add(chassis(skin,'Cab',color));
   const arms = [-1, 1].map((s) => {
     const g = new THREE.Group();
     g.position.set(0, 14, s * 46);
-    g.add(part(skin, `striderarm:${color}`, (k) => {
-      k.ball(17, 17, 15, color, { gloss: 0.6 });
-      k.limb([0, 0, 0], [8, -26, 0], 9, 8, NAVY);
-      k.box(46, 20, 22, STEEL, { at: [18, -30, 0], r: 5, gloss: 0.5 });
-      for (const [y, z] of [[-25, -5], [-25, 5], [-35, 0]] as const) k.tube(3.6, 3.2, 34, '#4a5272', { at: [54, y, z], rot: [0, 0, -PI / 2], gloss: 0.7 });
-      k.box(6, 4, 23, '#ffc84a', { at: [30, -30, 0], glow: 1.3, r: 0 });
-    }));
-    g.add(mark('gun', 72, -28, 0));
+    g.add(chassis(skin,'Rotary',color));
+    g.add(mark('gun', 71.31, -35, 0));
     body.add(g);
     return g;
   });
-  for (let i = 0; i < 6; i++) body.add(mark('tube', -30 + (i % 3) * 11, 53, i < 3 ? -20 : 20));
-  const legs = [-1, 1].map((s) => {
-    const hip = new THREE.Group();
-    const knee = new THREE.Group();
-    const foot = new THREE.Group();
-    hip.position.set(-4, 78, s * 27);
-    knee.position.set(20, -34, 0);
-    foot.position.set(-22, -38, 0);
-    hip.add(part(skin, 'striderthigh', (k) => k.ball(15, 15, 13, NAVY).limb([0, 0, 0], [20, -34, 0], 12, 10, STEEL, { gloss: 0.4 }).ball(11, 11, 12, '#ffc84a', { at: [20, -34, 0], gloss: 0.8 })), knee);
-    knee.add(part(skin, 'stridershin', (k) => k.limb([0, 0, 0], [-22, -38, 0], 10, 8, NAVY).slab([[4, 4], [-8, -34], [-18, -30], [-8, 6]], 18, STEEL, { bevel: 3 })), foot);
-    foot.add(part(skin, 'striderfoot', (k) => { k.slab([[-22, -5], [-16, 5], [6, 9], [26, -1], [28, -6]], 28, STEEL, { bevel: 4, gloss: 0.4 }); for (const z of [-9, 9]) k.lock([[18, 0, z], [30, -2, z], [38, -6, z]], 5, '#5a648c'); }));
-    root.add(hip);
+  for (let i = 0; i < 6; i++) body.add(mark('tube', -30 + (i % 3) * 11, 53, i < 3 ? -18 : 18));
+  const bogie = chassis(skin,'Cradle',color);
+  root.add(bogie);
+  const legs = [-1, 1].map(s => {
+    const hip = chassis(skin,'Thigh',color);
+    const knee = chassis(skin,'Shin',color);
+    const foot = chassis(skin,'Tread',color);
+    hip.position.set(0, 0, s*27);
+    knee.position.set(20,-34,0);
+    foot.position.set(-22,-38,0);
+    hip.add(knee);
+    knee.add(foot);
+    bogie.add(hip);
     return { hip, knee, foot };
   });
-  const jets = [-15, 15].map((z) => { const p = new Plume(46, 12, '#7fdcff'); p.root.position.set(-50, -24, z); p.root.rotation.z = PI / 2 - 0.35; body.add(p.root); return p; });
+  const jets = [-18, 18].map((z) => { const p = new Plume(46, 12, '#7fdcff'); p.root.position.set(-52, -24, z); p.root.rotation.z = PI / 2 - 0.35; body.add(p.root); return p; });
+  const yoke=handle(skin);
+  yoke.position.set(24,29,0);
+  body.add(yoke);
   const who = pilot(hero, color);
-  who.root.position.set(-8, -30, 0);
+  who.root.position.set(0, -15.5, 0);
   who.root.scale.setScalar(0.8);
   body.add(who.root);
+  // Start seated so the pilot can reach both handles on the very first frame.
+  who.play('sit', 0, 0, 1);
+  who.braceAt(yoke);
   let walk = 0;
   return {
     root, skins: [skin, who.skin], pilot: who, drop: () => { skin.dispose(); who.dispose(); },
     pose: (t, dt, s) => {
-      const go = min(1, s.speed / 200);
-      walk += dt * (4.5 + s.speed / 60) * go;
-      const up = s.leap > 0 ? sin(s.leap * PI) * 70 : 0;
-      const bob = abs(sin(walk)) * 7 * go;
-      body.position.y = 104 + up + bob + sin(t * 2) * 1.2 - (s.limp ? 34 : 0);
-      body.rotation.set(sin(walk) * 0.05 * go, 0, -0.1 * go - (s.limp ? 0.4 : 0));
-      legs.forEach((l, i) => {
-        const a = walk + i * PI;
-        l.hip.position.y = 78 + up + bob * 0.5 - (s.limp ? 30 : 0);
-        l.hip.rotation.z = up ? 0.7 : sin(a) * 0.6 * go;
-        l.knee.rotation.z = up ? -1.1 : -Math.max(0, cos(a)) * 0.75 * go;
-        l.foot.rotation.z = -l.hip.rotation.z - l.knee.rotation.z;
+      if (!s.leap && !s.limp) walk = (walk + dt*s.speed/stride)%1;
+      const spring = suspension(walk,s.speed,s.leap,s.limp);
+      const { travel, height } = spring;
+      const angle = -(s.course ?? 0)-bogie.rotation.y;
+      bogie.rotation.y += Math.atan2(sin(angle),Math.cos(angle))*(1-Math.exp(-dt*11));
+      bogie.position.set(-4,height,0);
+      body.position.y = height + 26 + sin(t*2)*.84;
+      body.rotation.set(sin(walk*2*PI)*.038*travel,0,-.094*travel-(s.limp?.4:0));
+      legs.forEach((l,i)=>{
+        const angles=tread(walk+i*.5,spring);
+        l.hip.rotation.z=angles.hip;
+        l.knee.rotation.z=angles.knee;
+        l.foot.rotation.z=angles.ankle;
       });
       arms.forEach((g, i) => { g.rotation.y = -s.aim; g.position.x = -(s.fire && Math.floor(t * 20) % 2 === i ? 7 : 0); });
-      jets.forEach((j) => j.set(up ? 1.4 : 0.12, t));
-      who.play(s.limp ? 'hurt' : 'sit', 0, t, dt, 0);
+      jets.forEach((j) => j.set(s.leap ? 1.4 : 0.12, t));
+      who.root.rotation.y=-s.aim*.2;
+      yoke.rotation.x=-s.aim*.27;
+      who.play('sit', 0, t, dt, 0);
+      who.braceAt(yoke);
+      who.glance(-s.aim*1.35, -.1+.24*spring.air);
     },
   };
 }
@@ -102,30 +132,29 @@ export function skiff(hero: HeroId, color: string): Ride3 {
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
-  body.add(part(skin, `skiff:${color}`, (k) => {
-    k.loft([[-58, 13, -4, 7, 1.6], [-20, 22, -9, 9, 1.8], [30, 18, -8, 8, 1.6], [66, 5, -3, 5, 1.2]], '#f0e9dc', { gloss: 0.5, n: 22 });
-    k.loft([[-54, 14, -7, 1, 1.6], [-20, 23, -13, 0, 1.8], [30, 19, -11, 0, 1.6], [70, 4, -3, 2, 1.2]], color, { gloss: 0.5, n: 22 });
-    k.slab([[52, -3], [92, 1], [56, 7]], 7, '#e8b04a', { gloss: 0.9, bevel: 2 });
-    k.slab([[-54, 4], [-78, 46], [-66, 46], [-30, 6]], 4, color, { bevel: 1.5 });
-    for (const z of [-1, 1]) k.slab([[-30, 0], [-52, 30], [-34, 32], [16, 0]], 4, NAVY, { at: [0, -4, z * 18], rot: [z * 1.75, 0, 0], bevel: 1 });
-    k.tube(9, 11, 26, '#5a648c', { at: [-58, 0, 13], rot: [0, 0, PI / 2], mirror: true, gloss: 0.6 });
-    for (const z of [-12, 12]) k.tube(3, 2.6, 34, '#4a5272', { at: [44, 9, z], rot: [0, 0, -PI / 2], gloss: 0.7 });
-    k.limb([14, 6, 0], [22, 44, 0], 2, 2, NAVY).limb([22, 44, -13], [22, 44, 13], 2, 2, '#e8b04a');
-    k.box(5, 3, 26, '#8fe6ff', { at: [60, 3, 0], glow: 1.6, r: 0 });
-  }));
-  for (const z of [-12, 12]) body.add(mark('gun', 62, 9, z));
-  const jets = [-13, 13].map((z) => { const p = new Plume(58, 13, '#8fe6ff'); p.root.position.set(-72, 0, z); body.add(p.root); return p; });
+  body.add(chassis(skin,'Skiff',color));
+  const yoke=handle(skin);
+  yoke.position.set(14,68,0);
+  body.add(yoke);
+  for (const z of [-12, 12]) body.add(mark('gun', 64.82, 7, z));
+  const jets = [-22, 22].map((z) => { const p = new Plume(58, 13, '#8fe6ff'); p.root.position.set(-76, 0, z); body.add(p.root); return p; });
   const who = pilot(hero, color);
-  who.root.position.set(-14, 6, 0);
+  who.root.position.set(-13, 11.2, 0);
   who.root.scale.setScalar(0.86);
   body.add(who.root);
+  who.play('ride',0,0,1);
+  who.braceAt(yoke);
   return {
     root, skins: [skin, who.skin], pilot: who, drop: () => { skin.dispose(); who.dispose(); },
     pose: (t, dt, s) => {
       body.position.y = 22 + sin(t * 3.4) * 3 - (s.limp ? 14 : 0);
       body.rotation.set(s.lean, 0, min(0.13, s.speed / 3600) + (s.leap ? 0.08 : 0));
       jets.forEach((j) => j.set(s.limp ? 0 : 0.3 + s.speed / 480 + (s.leap ? 0.7 : 0), t));
-      who.play(s.limp ? 'hurt' : s.fire ? 'aim' : 'thread', 0, t, dt, 0);
+      yoke.rotation.y = -s.aim*.46;
+      yoke.rotation.x = -.38*s.lean;
+      who.play(s.limp ? 'hurt' : 'ride', min(1,s.speed/490), t, dt);
+      if (!s.limp) who.braceAt(yoke);
+      who.glance(-s.aim*1.43,-.12+.23*s.leap);
     },
   };
 }

@@ -16,6 +16,8 @@ export interface Move {
   pose: Pose;
   windup: number;
   active: number;
+  /** Active ticks between volleys, also drives the casting motion. */
+  cadence?: { gap:number; waves:number };
   recover: number;
   /** Distance to the target at which it is considered. */
   min: number;
@@ -26,7 +28,11 @@ export interface Move {
   /** Turning speed during windup, radians per tick. Locks in for the last few ticks. */
   turn: number;
   /** Shape the client paints on the floor during windup. */
-  tell?: { range: number; half: number; pink?: boolean };
+  tell?:
+    | { kind: 'fan'; range: number; half: number; pink: boolean; step?: number }
+    | { kind: 'charge'; step: number }
+    | { kind: 'leap' | 'burrow'; radius: number }
+    | { kind: 'beam'; warn: number };
   start?: (w: World, e: Enemy, target: Player | undefined, area: Shape) => void;
   /** Runs every active tick, t starting at 0. */
   tick: (w: World, e: Enemy, t: number, target: Player | undefined, area: Shape) => void;
@@ -34,26 +40,39 @@ export interface Move {
   chain?: string;
   only?: (w: World, e: Enemy) => boolean;
 }
+/** Active ticks from the windup to the first possible injury. */
+export function impactDelay(tell: Move['tell']): number {
+  switch (tell?.kind) {
+    case 'leap': return LEAP_FLIGHT;
+    case 'burrow': return BURROW_TRACK + BURROW_DELAY;
+    case 'beam': return tell.warn;
+    default: return 0;
+  }
+}
+
 type Opts = Partial<Omit<Move, 'tick'>>;
 const make = (pose: Pose, base: Opts, o: Opts, tick: Move['tick']): Move =>
   ({ pose, windup: 36, active: 7, recover: 44, min: 0, max: 900, weight: 4, phase: 1, cooldown: 90, turn: 0.07, ...base, ...o, tick });
 
 export const sweep = (range: number, half: number, k: number, o: Opts & { pink?: boolean; hold?: boolean } = {}): Move =>
-  make('swing', { max: range + 20, turn: 0.05, tell: { range, half, pink: !!o.pink } }, o, (w, e) => strikeArc(w, e, range, half, { k, knock: 420, pink: !!o.pink, hold: !!o.hold }));
+  make('swing', { max: range + 20, turn: 0.05, tell: { kind: 'fan', range, half, pink: !!o.pink } }, o, (w, e) => strikeArc(w, e, range, half, { k, knock: 420, pink: !!o.pink, hold: !!o.hold }));
 
-export const thrust = (range: number, k: number, o: Opts & { pink?: boolean; hold?: boolean; dash?: number } = {}): Move =>
-  make('thrust', { windup: 42, active: 9, recover: 52, min: 90, max: range + 30, cooldown: 130, turn: 0.08, tell: { range, half: 0.17, pink: o.pink ?? true } }, o, (w, e, t) => {
-    if (t < 6) {
-      e.x += e.dx * (o.dash ?? 9);
-      e.y += e.dy * (o.dash ?? 9);
+export const LUNGE_STEPS = 6;
+export const thrust = (range: number, k: number, o: Opts & { pink?: boolean; hold?: boolean; dash?: number } = {}): Move => {
+  const tell = { kind: 'fan' as const, range: range * 0.86, half: 0.19, pink: o.pink ?? true, step: o.dash ?? 9 };
+  return make('thrust', { windup: 42, active: 9, recover: 52, min: 90, max: range + 30, cooldown: 130, turn: 0.08, tell }, o, (w, e, t) => {
+    if (t < LUNGE_STEPS) {
+      e.x += e.dx * tell.step;
+      e.y += e.dy * tell.step;
     }
-    strikeArc(w, e, range * 0.86, 0.19, { k, knock: 520, pink: o.pink ?? true, hold: !!o.hold });
+    strikeArc(w, e, tell.range, tell.half, { k, knock: 520, pink: tell.pink, hold: !!o.hold });
   });
+};
 
 /** Aimed fans of shots. One in each fan is magenta unless `pink` is false. */
 export const volley = (count: number, spread: number, speed: number, o: Opts & { waves?: number; gap?: number; k?: number; kind?: ShotKind; pink?: boolean; homing?: number; gun?: [number, number][] } = {}): Move => {
   const { waves = 1, gap = 16, k = 0.65, kind, homing = 0, gun } = o;
-  return make('shoot', { windup: 34, active: 2 + (waves - 1) * gap, recover: 44, min: 160, max: 1400, cooldown: 150, turn: 0.09 }, o, (w, e, t, target) => {
+  return make('shoot', { windup: 34, active: 2 + (waves - 1) * gap, cadence: { gap, waves }, recover: 44, min: 160, max: 1400, cooldown: 150, turn: 0.09 }, o, (w, e, t, target) => {
     if (t % gap || t / gap >= waves) return;
     if (target && t) [e.dx, e.dy] = normalize(target.x - e.x, target.y - e.y);
     const odd = Math.floor(random(w) * count);
@@ -73,7 +92,7 @@ export const volley = (count: number, spread: number, speed: number, o: Opts & {
 
 export const radial = (count: number, waves: number, speed: number, o: Opts & { gap?: number; k?: number; twist?: number } = {}): Move => {
   const { gap = 24, k = 0.6, twist = 0.5 } = o;
-  return make('cast', { windup: 54, active: 2 + (waves - 1) * gap, recover: 72, cooldown: 480, weight: 3, turn: 0 }, o, (w, e, t) => {
+  return make('cast', { windup: 54, active: 2 + (waves - 1) * gap, cadence: { gap, waves }, recover: 72, cooldown: 480, weight: 3, turn: 0 }, o, (w, e, t) => {
     if (t % gap || t / gap >= waves) return;
     const n = t / gap;
     for (let i = 0; i < count; i++) shoot(w, e, ((i + n * twist) / count) * TAU, speed, { k, pink: i % 6 === n % 6 });
@@ -81,16 +100,18 @@ export const radial = (count: number, waves: number, speed: number, o: Opts & { 
   });
 };
 
+export const LEAP_FLIGHT = 48, LEAP_TRACK = 26;
+export const PARRY_LANDS = 26;
 /** Jump on somebody; a shockwave rolls out. */
 export const leap = (radius: number, k: number, o: Opts & { rings?: number; height?: number } = {}): Move =>
   make('slam', {
     windup: 26, active: 52, recover: 60, min: 140, cooldown: 280, turn: 0.1, weight: 3,
-    start: (_w, e, target) => { [e.tx, e.ty] = [target?.x ?? e.x, target?.y ?? e.y]; },
-  }, o, (w, e, t, target) => {
-    const fly = 48;
-    if (t < 26 && target) {
-      e.tx += clamp(target.x - e.tx, -6, 6);
-      e.ty += clamp(target.y - e.ty, -6, 6);
+    tell: { kind: 'leap', radius },
+    start: (_w, e, target, area) => { [e.tx, e.ty] = nearestInside(area, target?.x ?? e.x, target?.y ?? e.y, e.radius); },
+  }, o, (w, e, t, target, area) => {
+    const fly = LEAP_FLIGHT;
+    if (t < LEAP_TRACK && target) {
+      [e.tx, e.ty] = nearestInside(area, e.tx + clamp(target.x - e.tx, -6, 6), e.ty + clamp(target.y - e.ty, -6, 6), e.radius);
     }
     if (t < fly) {
       e.x += (e.tx - e.x) / (fly - t);
@@ -108,13 +129,14 @@ export const leap = (radius: number, k: number, o: Opts & { rings?: number; heig
 export const ring = (w: World, e: Enemy, delay: number, k: number, speed = 430, max = 800) =>
   addHazard(w, { kind: 'ring', x: e.x, y: e.y, r: e.radius, speed, max, damage: k * e.mem.damage, delay, life: 600 });
 
+export const RAM_EDGE = 8;
 /** Barrel at the target. Hitting the wall stuns it: a free opening. */
 export const charge = (speed: number, k: number, o: Opts & { stun?: number; trail?: boolean } = {}): Move =>
-  make('charge', { windup: 44, active: 95, recover: 40, min: 200, max: 1600, cooldown: 400, turn: 0.08, weight: 3, tell: { range: 900, half: 0.1 } }, o, (w, e, t, _target, area) => {
+  make('charge', { windup: 44, active: 95, recover: 40, min: 200, max: 1600, cooldown: 400, turn: 0.08, weight: 3, tell: { kind: 'charge', step: speed * DT } }, o, (w, e, t, _target, area) => {
     if (t === 0) emit(w, { e: 'whoosh', x: e.x, y: e.y });
     e.x += e.dx * speed * DT;
     e.y += e.dy * speed * DT;
-    strikeCircle(w, e, e.radius + 8, { k, knock: 680 });
+    strikeCircle(w, e, e.radius + RAM_EDGE, { k, knock: 680 });
     if (o.trail && t % 9 === 0) addHazard(w, { kind: 'pool', x: e.x, y: e.y, r: 46, damage: 0.35 * e.mem.damage, life: 200, delay: 14 });
     const [x, y] = nearestInside(area, e.x, e.y, e.radius);
     if (Math.abs(x - e.x) + Math.abs(y - e.y) > 1) {
@@ -140,7 +162,7 @@ export const barrage = (count: number, radius: number, k: number, o: Opts & { ga
 /** Beams from the body; `spin` in radians per tick. */
 export const beams = (count: number, width: number, spin: number, k: number, o: Opts & { warn?: number; life?: number; len?: number } = {}): Move => {
   const { warn = 52, life = 110, len = 1500 } = o;
-  return make('cast', { windup: 30, active: warn + life, recover: 60, cooldown: 460, weight: 3, turn: 0.05 }, o, (w, e, t, target) => {
+  return make('cast', { windup: 30, active: warn + life, tell: { kind: 'beam', warn }, recover: 60, cooldown: 460, weight: 3, turn: 0.05 }, o, (w, e, t, target) => {
     if (t !== 0) return;
     const side = random(w) < 0.5 ? -1 : 1;
     // Start a little off the target so a still player is swept, not skewered.
@@ -175,10 +197,11 @@ export const blink = (gap: number, o: Opts = {}): Move =>
     emit(w, { e: 'warp', x: e.x, y: e.y });
   });
 
+export const BURROW_TRACK = 92, BURROW_DELAY = 34;
 /** Go under, follow the footsteps, come up under them. */
 export const burrow = (radius: number, k: number, o: Opts = {}): Move =>
-  make('dive', { windup: 30, active: 130, recover: 58, cooldown: 330, weight: 4 }, o, (w, e, t, target, area) => {
-    if (t < 92) {
+  make('dive', { windup: 30, active: 130, tell: { kind: 'burrow', radius }, recover: 58, cooldown: 330, weight: 4 }, o, (w, e, t, target, area) => {
+    if (t < BURROW_TRACK) {
       e.z = -40;
       if (target) {
         const [nx, ny] = normalize(target.x - e.x, target.y - e.y);
@@ -186,8 +209,8 @@ export const burrow = (radius: number, k: number, o: Opts = {}): Move =>
         [e.x, e.y] = nearestInside(area, e.x + nx * v * DT, e.y + ny * v * DT, e.radius);
       }
       if (t % 16 === 0) emit(w, { e: 'poof', x: e.x, y: e.y });
-    } else if (t === 92) {
-      addHazard(w, { kind: 'blast', x: e.x, y: e.y, r: radius, damage: k * e.mem.damage, delay: 34 });
+    } else if (t === BURROW_TRACK) {
+      addHazard(w, { kind: 'blast', x: e.x, y: e.y, r: radius, damage: k * e.mem.damage, delay: BURROW_DELAY });
     } else if (t === 127) {
       e.z = 0;
       emit(w, { e: 'slam', x: e.x, y: e.y });

@@ -83,7 +83,9 @@ test('no two missions running are fought the same way, and never three in a row 
   const main = (['saturn', 'mars', 'harbor', 'moon', 'jupiter', 'nightforge', 'reef', 'kharis', 'choir', 'gate'] as const).map((id) => STAGES[id]);
   for (let i = 1; i < main.length; i++) {
     expect(main[i]!.style).not.toBe(main[i - 1]!.style);
-    expect(main[i]!.days).toBeLessThan(main[i - 1]!.days);
+    // The courier's fold gets the Magpie through in minutes. The countdown starts at drydock.
+    if (i <= 2) expect(main[i]!.days).toBe(main[i - 1]!.days);
+    else expect(main[i]!.days).toBeLessThan(main[i - 1]!.days);
     if (i > 1) expect(main.slice(i - 2, i + 1).every((s) => s.mode === 'space')).toBe(false);
   }
   expect(ENEMIES.mirage.boss).toBe('mini');
